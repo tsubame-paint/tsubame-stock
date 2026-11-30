@@ -405,9 +405,11 @@
             </div>
           </div>
           <div class="field">
-            <label for="deliveryRequest">配達依頼（選択・入力）</label>
+            <label for="deliveryRequest">配達依頼（選択のみ）</label>
             <div class="input-clear-wrap">
-              <input id="deliveryRequest" name="配達依頼" type="text" list="deliveryReqList" placeholder="選択または入力" />
+              <select id="deliveryRequest" name="配達依頼">
+                <option value="">指定なし</option>
+              </select>
               <button type="button" class="field-clear-btn" data-clear-target="deliveryRequest" data-label="配達依頼" title="配達依頼を削除">×</button>
             </div>
           </div>
@@ -495,7 +497,6 @@
   <datalist id="phoneList"></datalist>
   <datalist id="siteNameList"></datalist>
   <datalist id="siteAddressList"></datalist>
-  <datalist id="deliveryReqList"></datalist>
   <datalist id="orderSourceList"></datalist>
   <datalist id="makerList"></datalist>
   <datalist id="detailList">
@@ -749,8 +750,7 @@
     const siteAddressInput = document.getElementById('siteAddress');
     const siteAddressListEl = document.getElementById('siteAddressList');
     const destinationSelect = document.getElementById('destination');
-    const deliveryRequestInput = document.getElementById('deliveryRequest');
-    const deliveryReqListEl = document.getElementById('deliveryReqList');
+    const deliveryRequestSelect = document.getElementById('deliveryRequest');
     const orderSourceInput = document.getElementById('orderSource');
     const orderSourceListEl = document.getElementById('orderSourceList');
 
@@ -763,6 +763,43 @@
     const clearBasicBtn = document.getElementById('clearBasicBtn');
     const statusText = document.getElementById('statusText');
     const orderForm = document.getElementById('orderForm');
+
+    function setDeliveryRequestSelectValue(value) {
+      if (!deliveryRequestSelect) return;
+      const target = String(value || '').trim();
+      if (!target) {
+        deliveryRequestSelect.value = '';
+        return;
+      }
+      const exists = Array.from(deliveryRequestSelect.options).some((opt) => opt.value === target);
+      if (!exists) {
+        const extraOpt = document.createElement('option');
+        extraOpt.value = target;
+        extraOpt.textContent = target;
+        deliveryRequestSelect.appendChild(extraOpt);
+      }
+      deliveryRequestSelect.value = target;
+    }
+
+    function syncDeliveryRequestOptions(values) {
+      if (!deliveryRequestSelect) return;
+      const currentVal = String(deliveryRequestSelect.value || '').trim();
+      const cleanList = uniqueValues(values);
+
+      deliveryRequestSelect.innerHTML = '<option value="">指定なし</option>';
+      cleanList.forEach((val) => {
+        const opt = document.createElement('option');
+        opt.value = val;
+        opt.textContent = val;
+        deliveryRequestSelect.appendChild(opt);
+      });
+
+      if (currentVal) {
+        setDeliveryRequestSelectValue(currentVal);
+      } else {
+        deliveryRequestSelect.value = '';
+      }
+    }
 
     function syncActiveDetailUI() {
       const cards = Array.from(itemsContainer.querySelectorAll('.item-card'));
@@ -1103,7 +1140,7 @@
       document.getElementById('deliveryDate').value = /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : '';
       document.getElementById('deliveryTime').value = p['納期時間帯'] || '';
       destinationSelect.value = p['届け先'] || '貴社';
-      deliveryRequestInput.value = p['配達依頼'] || '';
+      setDeliveryRequestSelectValue(p['配達依頼'] || '');
       orderSourceInput.value = p['発注先'] || '';
       siteAddressInput.value = p['現場住所'] || '';
       document.getElementById('etcNote').value = p['etc.'] || '';
@@ -1152,9 +1189,10 @@
       if (!keepCustomerAndSite) {
         linkCancelled.phone = false;
         linkCancelled.destination = false;
-        ['userName', 'contactPerson', 'phone', 'siteName', 'deliveryDate', 'deliveryRequest', 'orderSource', 'siteAddress', 'etcNote'].forEach((id) => {
+        ['userName', 'contactPerson', 'phone', 'siteName', 'deliveryDate', 'orderSource', 'siteAddress', 'etcNote'].forEach((id) => {
           document.getElementById(id).value = '';
         });
+        setDeliveryRequestSelectValue('');
         setDatalistOptions(phoneListEl, []);
         document.getElementById('deliveryTime').value = '';
         destinationSelect.value = '貴社';
@@ -1300,7 +1338,7 @@
       syncContactDatalist(userNameInput.value.trim());
       setDatalistOptions(siteNameListEl, getFilteredSiteNames(userNameInput.value.trim(), contactPersonInput.value.trim()));
       setDatalistOptions(siteAddressListEl, getAllSiteAddressCandidates());
-      setDatalistOptions(deliveryReqListEl, uniqueValues(catalogState.deliveryRequests || []));
+      syncDeliveryRequestOptions(catalogState.deliveryRequests || []);
       setDatalistOptions(orderSourceListEl, uniqueValues(catalogState.orderSources || []));
       syncScopedPhoneList();
     }
@@ -1440,7 +1478,7 @@
       const targetForMeta = basePool[0] || latestOrder || {};
       applyDestinationIfAllowed(targetForMeta.destination);
       if (targetForMeta.deliveryRequest !== undefined) {
-        deliveryRequestInput.value = targetForMeta.deliveryRequest || '';
+        setDeliveryRequestSelectValue(targetForMeta.deliveryRequest || '');
       }
 
       const siteCandidates = getFilteredSiteNames(selectedUser, activeContact);
@@ -1486,7 +1524,7 @@
 
       applyDestinationIfAllowed(targetRow.destination);
       if (targetRow.deliveryRequest !== undefined) {
-        deliveryRequestInput.value = targetRow.deliveryRequest || '';
+        setDeliveryRequestSelectValue(targetRow.deliveryRequest || '');
       }
 
       syncScopedPhoneList();
@@ -1554,7 +1592,7 @@
         ? targetRow.deliveryRequest
         : '';
       if (nextDeliveryRequest) {
-        deliveryRequestInput.value = nextDeliveryRequest;
+        setDeliveryRequestSelectValue(nextDeliveryRequest);
       }
 
       syncScopedPhoneList();
@@ -2181,6 +2219,7 @@
         payload[key] = value;
       }
       payload['担当者'] = contactPersonInput.value.trim();
+      payload['配達依頼'] = deliveryRequestSelect ? deliveryRequestSelect.value : '';
       if (payload['希望納期']) {
         payload['希望納期'] = payload['希望納期'].replace(/-/g, '/');
       }
@@ -2356,9 +2395,10 @@
     clearBasicBtn.addEventListener('click', () => {
       linkCancelled.phone = false;
       linkCancelled.destination = false;
-      ['userName', 'contactPerson', 'phone', 'siteName', 'deliveryDate', 'deliveryRequest', 'orderSource', 'siteAddress', 'etcNote'].forEach((id) => {
+      ['userName', 'contactPerson', 'phone', 'siteName', 'deliveryDate', 'orderSource', 'siteAddress', 'etcNote'].forEach((id) => {
         document.getElementById(id).value = '';
       });
+      setDeliveryRequestSelectValue('');
       if (customerHistoryFilterEl) {
         customerHistoryFilterEl.value = '';
       }
