@@ -982,7 +982,17 @@
         map.set(item.orderId, item);
       });
 
-      return Array.from(map.values()).slice(0, 30);
+      const toMs = (item) => {
+        if (!item) return 0;
+        if (typeof item.sortMs === 'number' && item.sortMs > 0) return item.sortMs;
+        const raw = (item.payload && (item.payload['タイムスタンプ'] || item.payload['送信日時'])) || item.savedAt || '';
+        const ms = Date.parse(String(raw).trim().replace(/\//g, '-').replace(' ', 'T'));
+        return Number.isNaN(ms) ? 0 : ms;
+      };
+
+      return Array.from(map.values())
+        .sort((a, b) => toMs(b) - toMs(a))
+        .slice(0, 30);
     }
 
     function getCombinedRecentOrders() {
@@ -993,11 +1003,13 @@
 
     function saveRecentOrder(payload) {
       if (!payload || !payload.orderId) return;
+      const now = new Date();
       const list = getRecentOrders().filter((item) => item.orderId !== payload.orderId);
       list.unshift({
         orderId: payload.orderId,
         issuer: payload['発行者'] || '',
-        savedAt: new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' }),
+        sortMs: now.getTime(),
+        savedAt: now.toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' }),
         userName: payload['ユーザー名'] || '',
         siteName: payload['現場名'] || '',
         firstProduct: payload['品名1'] || '',
@@ -2358,7 +2370,6 @@
       const sentSite = data['現場名'] || '';
       const sentItem = [data['品名1'], data['色1']].filter(Boolean).join(' / ');
 
-      // 「直近の送信履歴から選択」へ即座に反映し、完了を待たずに次の明細へ進む
       saveRecentOrder(data);
       lastSyncedIssuerKey = `${gasUrl}::${deviceId}::${sentIssuer}`;
 
