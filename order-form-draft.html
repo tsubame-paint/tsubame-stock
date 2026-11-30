@@ -1193,6 +1193,7 @@
           document.getElementById(id).value = '';
         });
         setDeliveryRequestSelectValue('');
+        setDatalistOptions(contactListEl, []);
         setDatalistOptions(phoneListEl, []);
         document.getElementById('deliveryTime').value = '';
         destinationSelect.value = '貴社';
@@ -1260,16 +1261,23 @@
 
     function getMasterContactEntries(selectedUser) {
       const user = String(selectedUser || '').trim();
-      if (!user) return { names: [], hasBlank: false };
+      if (!user) return { names: [], hasBlank: false, matchedUser: false };
 
       const sameUserRows = (catalogState.customerOrders || []).filter(
         (o) => String(o.userName || '').trim() === user
       );
+      const hasContactsEntry = Boolean(
+        catalogState.contactsByUser && Object.prototype.hasOwnProperty.call(catalogState.contactsByUser, user)
+      );
+
+      if (sameUserRows.length === 0 && !hasContactsEntry) {
+        return { names: [], hasBlank: false, matchedUser: false };
+      }
 
       let names = [];
       let hasBlank = false;
 
-      if (catalogState.contactsByUser && Object.prototype.hasOwnProperty.call(catalogState.contactsByUser, user)) {
+      if (hasContactsEntry) {
         const rawList = Array.isArray(catalogState.contactsByUser[user]) ? catalogState.contactsByUser[user] : [];
         rawList.forEach((item) => {
           const trimmed = String(item || '').trim();
@@ -1290,17 +1298,22 @@
         }
       });
 
-      return { names, hasBlank };
+      return { names, hasBlank, matchedUser: true };
     }
 
     function syncContactDatalist(selectedUser) {
       const user = String(selectedUser || '').trim();
       if (!user) {
         setDatalistOptions(contactListEl, []);
-        return;
+        return [];
       }
       const info = getMasterContactEntries(user);
+      if (!info.matchedUser) {
+        setDatalistOptions(contactListEl, []);
+        return [];
+      }
       setDatalistOptions(contactListEl, info.names);
+      return info.names;
     }
 
     function getFilteredSiteNames(selectedUser, selectedContact = '') {
@@ -1435,6 +1448,7 @@
         phoneInput.value = '';
         siteNameInput.value = '';
         siteAddressInput.value = '';
+        setDatalistOptions(contactListEl, []);
         setDatalistOptions(phoneListEl, []);
         refreshGlobalSuggestions();
         refreshAllItemProductLists();
@@ -1442,8 +1456,20 @@
         return;
       }
 
-      syncContactDatalist(selectedUser);
       const contactInfo = getMasterContactEntries(selectedUser);
+      syncContactDatalist(selectedUser);
+
+      if (!contactInfo.matchedUser) {
+        contactPersonInput.value = '';
+        applyPhoneIfAllowed('');
+        setDatalistOptions(phoneListEl, []);
+        refreshGlobalSuggestions();
+        refreshAllItemProductLists();
+        renderCustomerHistoryLookup();
+        statusText.textContent = `「${selectedUser}」は顧客マスター未登録のため、担当者・電話番号の候補は表示しません（手入力可）`;
+        return;
+      }
+
       const defaultContact = contactInfo.names.length > 0 ? contactInfo.names[0] : '';
       contactPersonInput.value = defaultContact;
 
@@ -1495,10 +1521,13 @@
       const selectedContact = contactPersonInput.value.trim();
 
       if (!selectedUser) {
+        setDatalistOptions(contactListEl, []);
         setDatalistOptions(phoneListEl, []);
         refreshGlobalSuggestions();
         return;
       }
+
+      syncContactDatalist(selectedUser);
 
       const orders = catalogState.customerOrders || [];
       const sameUserRows = orders.filter((o) => String(o.userName || '').trim() === selectedUser);
@@ -2280,6 +2309,23 @@
         const el = document.getElementById(targetId);
         if (!el) return;
 
+        if (targetId === 'userName') {
+          linkCancelled.phone = false;
+          linkCancelled.destination = false;
+          el.value = '';
+          contactPersonInput.value = '';
+          phoneInput.value = '';
+          siteNameInput.value = '';
+          siteAddressInput.value = '';
+          setDatalistOptions(contactListEl, []);
+          setDatalistOptions(phoneListEl, []);
+          refreshGlobalSuggestions();
+          refreshAllItemProductLists();
+          renderCustomerHistoryLookup();
+          statusText.textContent = '「ユーザー名」を削除しました';
+          return;
+        }
+
         if (targetId === 'phone') {
           linkCancelled.phone = true;
           el.value = '';
@@ -2333,6 +2379,17 @@
         remoteIssuerOrders = [];
         renderRecentOrderSelect();
         statusText.textContent = '端末の発行者記憶をクリアしました';
+      }
+    });
+
+    userNameInput.addEventListener('input', () => {
+      const currentUser = userNameInput.value.trim();
+      if (!currentUser) {
+        setDatalistOptions(contactListEl, []);
+        setDatalistOptions(phoneListEl, []);
+      } else {
+        syncContactDatalist(currentUser);
+        syncScopedPhoneList();
       }
     });
 
@@ -2398,6 +2455,7 @@
       if (customerHistoryFilterEl) {
         customerHistoryFilterEl.value = '';
       }
+      setDatalistOptions(contactListEl, []);
       setDatalistOptions(phoneListEl, []);
       document.getElementById('deliveryTime').value = '';
       destinationSelect.value = '貴社';
