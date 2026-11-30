@@ -299,7 +299,7 @@
         </div>
         <div class="grid-2">
           <div class="field">
-            <label for="recentOrderSelect">直近の送信履歴から選択（ID不要）</label>
+            <label for="recentOrderSelect">直近の送信履歴から選択（ID不要・同一発行者共有）</label>
             <select id="recentOrderSelect">
               <option value="">-- 選択するとフォームに読込 --</option>
             </select>
@@ -640,6 +640,7 @@
     let lastSyncedIssuerKey = '';
     let editingOrderId = '';
     let activeItemCard = null;
+    let remoteIssuerOrders = [];
 
     const linkCancelled = {
       phone: false,
@@ -963,11 +964,39 @@
       }
     }
 
+    function mergeOrdersById(remoteList = [], localList = [], issuerFilter = '') {
+      const targetIssuer = String(issuerFilter || '').trim();
+      const map = new Map();
+
+      (Array.isArray(localList) ? localList : []).forEach((item) => {
+        if (!item || !item.orderId) return;
+        const itemIssuer = String((item.payload && item.payload['発行者']) || item.issuer || '').trim();
+        if (targetIssuer && itemIssuer && itemIssuer !== targetIssuer) return;
+        map.set(item.orderId, item);
+      });
+
+      (Array.isArray(remoteList) ? remoteList : []).forEach((item) => {
+        if (!item || !item.orderId) return;
+        const itemIssuer = String((item.payload && item.payload['発行者']) || item.issuer || '').trim();
+        if (targetIssuer && itemIssuer && itemIssuer !== targetIssuer) return;
+        map.set(item.orderId, item);
+      });
+
+      return Array.from(map.values()).slice(0, 30);
+    }
+
+    function getCombinedRecentOrders() {
+      const currentIssuer = issuerInput.value.trim();
+      const localList = getRecentOrders();
+      return mergeOrdersById(remoteIssuerOrders, localList, currentIssuer);
+    }
+
     function saveRecentOrder(payload) {
       if (!payload || !payload.orderId) return;
       const list = getRecentOrders().filter((item) => item.orderId !== payload.orderId);
       list.unshift({
         orderId: payload.orderId,
+        issuer: payload['発行者'] || '',
         savedAt: new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' }),
         userName: payload['ユーザー名'] || '',
         siteName: payload['現場名'] || '',
@@ -975,25 +1004,53 @@
         payload
       });
       try {
-        localStorage.setItem(STORAGE_KEY_RECENT_ORDERS, JSON.stringify(list.slice(0, 20)));
+        localStorage.setItem(STORAGE_KEY_RECENT_ORDERS, JSON.stringify(list.slice(0, 30)));
       } catch (e) {}
       renderRecentOrderSelect();
     }
 
     function renderRecentOrderSelect() {
-      const list = getRecentOrders();
+      const currentIssuer = issuerInput.value.trim();
+      const list = getCombinedRecentOrders();
       const currentVal = recentOrderSelect.value;
-      recentOrderSelect.innerHTML = '<option value="">-- 選択するとフォームに読込 --</option>';
+
+      recentOrderSelect.innerHTML = currentIssuer
+        ? `<option value="">-- ${currentIssuer} の送信履歴から選択 --</option>`
+        : '<option value="">-- 選択するとフォームに読込 --</option>';
+
       list.forEach((entry) => {
         const opt = document.createElement('option');
         opt.value = entry.orderId;
         const summary = [entry.userName, entry.siteName, entry.firstProduct].filter(Boolean).join(' / ');
-        opt.textContent = `[${entry.savedAt}] ${summary || entry.orderId}`;
+        opt.textContent = `[${entry.savedAt || ''}] ${summary || entry.orderId}`;
         recentOrderSelect.appendChild(opt);
       });
+
       if (currentVal && Array.from(recentOrderSelect.options).some((o) => o.value === currentVal)) {
         recentOrderSelect.value = currentVal;
       }
+    }
+
+    async function fetchOrdersByIssuerFromGas(issuerName) {
+      const url = getGasUrl();
+      const target = String(issuerName || '').trim();
+      if (!url || !target) {
+        remoteIssuerOrders = [];
+        renderRecentOrderSelect();
+        return;
+      }
+
+      try {
+        const sep = url.includes('?') ? '&' : '?';
+        const reqUrl = `${url}${sep}action=recentByIssuer&issuer=${encodeURIComponent(target)}`;
+        const res = await fetch(reqUrl, { method: 'GET' });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data && data.ok && Array.isArray(data.orders)) {
+          remoteIssuerOrders = data.orders;
+          renderRecentOrderSelect();
+        }
+      } catch (e) {}
     }
 
     function setEditMode(orderId = '') {
@@ -1522,6 +1579,11 @@
         saveCatalogCache(data);
         refreshGlobalSuggestions();
         restoreIssuerIfMissing(data);
+        renderRecentOrderSelect();
+
+        if (issuerInput.value.trim()) {
+          fetchOrdersByIssuerFromGas(issuerInput.value.trim());
+        }
 
         if (userNameInput.value.trim() && !editingOrderId) {
           applyCustomerHistoryAutofill();
@@ -2117,7 +2179,7 @@
         statusText.textContent = '新規作成モードに戻しました';
         return;
       }
-      const entry = getRecentOrders().find((item) => item.orderId === selectedId);
+      const entry = getCombinedRecentOrders().find((item) => item.orderId === selectedId);
       if (!entry || !entry.payload) {
         statusText.textContent = '選択した履歴データが見つかりませんでした';
         return;
@@ -2189,12 +2251,18 @@
         try {
           localStorage.setItem(STORAGE_KEY_DEVICE_ISSUER, val);
         } catch (e) {}
-        await syncIssuerToSheet(true);
+        renderRecentOrderSelect();
+        await Promise.all([
+          syncIssuerToSheet(true),
+          fetchOrdersByIssuerFromGas(val)
+        ]);
         statusText.textContent = `この端末の発行者を「${val}」として保存し、発行者マスターへ保管しました`;
       } else {
         try {
           localStorage.removeItem(STORAGE_KEY_DEVICE_ISSUER);
         } catch (e) {}
+        remoteIssuerOrders = [];
+        renderRecentOrderSelect();
         statusText.textContent = '端末の発行者記憶をクリアしました';
       }
     });
@@ -2273,7 +2341,7 @@
       addItemRow({ 数量: '1', 単位: '缶' }, { setActive: true, scrollIntoView: true });
     });
 
-    orderForm.addEventListener('submit', async (e) => {
+    orderForm.addEventListener('submit', (e) => {
       e.preventDefault();
       const gasUrl = getGasUrl();
       if (!gasUrl) {
@@ -2285,39 +2353,47 @@
       const targetOrderId = isUpdate ? editingOrderId : generateClientOrderId();
       const mode = isUpdate ? 'update' : 'create';
       const data = buildPayload(targetOrderId, mode);
+      const sentIssuer = String(data['発行者'] || '').trim();
+      const sentUser = data['ユーザー名'] || '';
+      const sentSite = data['現場名'] || '';
+      const sentItem = [data['品名1'], data['色1']].filter(Boolean).join(' / ');
 
-      statusText.textContent = isUpdate ? '変更を送信中...' : '送信中...';
-      submitBtn.disabled = true;
+      // 「直近の送信履歴から選択」へ即座に反映し、完了を待たずに次の明細へ進む
+      saveRecentOrder(data);
+      lastSyncedIssuerKey = `${gasUrl}::${deviceId}::${sentIssuer}`;
 
-      try {
-        await fetch(gasUrl, {
-          method: 'POST',
-          mode: 'no-cors',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify(data)
+      resetForNextOrder({ keepCustomerAndSite: true, focusTarget: 'maker1' });
+      statusText.textContent = `バックグラウンド送信中（${sentUser} ${sentSite} ${sentItem}）— そのまま次の明細を入力できます`;
+
+      fetch(gasUrl, {
+        method: 'POST',
+        mode: 'no-cors',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(data)
+      })
+        .then(() => {
+          statusText.textContent = isUpdate
+            ? `更新送信完了（${sentUser} ${sentSite} ${sentItem}）— 次の明細を入力中`
+            : `送信完了（${sentUser} ${sentSite} ${sentItem}）— 次の明細を入力中`;
+          if (sentIssuer) {
+            setTimeout(() => fetchOrdersByIssuerFromGas(sentIssuer), 1200);
+          }
+        })
+        .catch((err) => {
+          statusText.textContent = `送信エラー（${sentUser} ${sentSite}）: ${err.message}`;
         });
-
-        saveRecentOrder(data);
-        lastSyncedIssuerKey = `${gasUrl}::${deviceId}::${issuerInput.value.trim()}`;
-
-        resetForNextOrder({ keepCustomerAndSite: false, focusTarget: 'userName' });
-        statusText.textContent = isUpdate
-          ? `更新送信を実行しました（${data['ユーザー名'] || ''} ${data['現場名'] || ''}）— 次の入力が可能です`
-          : `送信を実行しました（${data['ユーザー名'] || ''} ${data['現場名'] || ''}）— 次の入力が可能です`;
-      } catch (err) {
-        statusText.textContent = `送信エラー: ${err.message}`;
-      } finally {
-        submitBtn.disabled = false;
-      }
     });
 
-    renderRecentOrderSelect();
     setEditMode('');
     restoreIssuerIfMissing({});
     restoreCatalogCache();
+    renderRecentOrderSelect();
     refreshGlobalSuggestions();
     addItemRow({ 数量: '1', 単位: '缶' }, { setActive: true, scrollIntoView: false });
     renderCustomerHistoryLookup();
+    if (issuerInput.value.trim()) {
+      fetchOrdersByIssuerFromGas(issuerInput.value.trim());
+    }
     if (getGasUrl()) {
       loadCatalogFromGas(false);
     }
