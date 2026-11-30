@@ -1296,12 +1296,7 @@
     function syncContactDatalist(selectedUser) {
       const user = String(selectedUser || '').trim();
       if (!user) {
-        const allContacts = uniqueValues(
-          Object.values(catalogState.contactsByUser || {})
-            .flat()
-            .concat((catalogState.customerOrders || []).map((o) => o.contactPerson))
-        );
-        setDatalistOptions(contactListEl, allContacts);
+        setDatalistOptions(contactListEl, []);
         return;
       }
       const info = getMasterContactEntries(user);
