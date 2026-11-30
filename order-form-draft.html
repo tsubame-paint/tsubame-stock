@@ -233,6 +233,15 @@
       display: inline-block;
     }
     .item-actions { display: flex; gap: 6px; align-items: center; }
+    .item-footer-actions {
+      display: flex;
+      justify-content: flex-start;
+      align-items: center;
+      gap: 8px;
+      margin-top: 10px;
+      padding-top: 8px;
+      border-top: 1px dashed #cbd5e1;
+    }
     .item-row-upper {
       display: grid;
       grid-template-columns: 1.1fr 1.6fr 1.1fr 0.9fr 1.2fr;
@@ -438,9 +447,6 @@
       <div class="card">
         <div class="card-head">
           <h2 class="card-title">2. 受注明細（1〜6行）</h2>
-          <div class="btn-group">
-            <button type="button" class="btn-secondary" id="addItemBtn">＋ 明細を追加</button>
-          </div>
         </div>
 
         <!-- 過去履歴からの確認・ワンクリック入力パネル -->
@@ -754,7 +760,6 @@
     const customerHistoryListEl = document.getElementById('customerHistoryList');
 
     const itemsContainer = document.getElementById('itemsContainer');
-    const addItemBtn = document.getElementById('addItemBtn');
     const clearBasicBtn = document.getElementById('clearBasicBtn');
     const statusText = document.getElementById('statusText');
     const orderForm = document.getElementById('orderForm');
@@ -2011,6 +2016,10 @@
             </div>
           </div>
         </div>
+
+        <div class="item-footer-actions">
+          <button type="button" class="btn-secondary add-item-below-btn">＋ 明細を追加</button>
+        </div>
       `;
 
       const makerInput = card.querySelector('[data-field="メーカー"]');
@@ -2055,6 +2064,10 @@
           : `明細${card.dataset.index}：履歴から艶・色・容量を絞り込み、前回値を反映しました`;
       });
 
+      card.querySelector('.add-item-below-btn').addEventListener('click', () => {
+        addItemRow({ 数量: '1', 単位: '缶' }, { setActive: true, scrollIntoView: true });
+      });
+
       card.querySelector('.copy-item-btn').addEventListener('click', () => {
         const currentCards = itemsContainer.querySelectorAll('.item-card').length;
         if (currentCards >= MAX_ITEMS) {
@@ -2066,7 +2079,7 @@
           values[field] = card.querySelector(`[data-field="${field}"]`).value;
         });
         const newCard = createItemCard(currentCards + 1, values);
-        itemsContainer.appendChild(newCard);
+        card.insertAdjacentElement('afterend', newCard);
         renumberItems();
         setActiveItemCard(newCard, { scrollIntoView: true });
         statusText.textContent = `明細${card.dataset.index}を複製し、反映先を明細${newCard.dataset.index}に切り替えました`;
@@ -2095,6 +2108,7 @@
 
     function renumberItems() {
       const cards = Array.from(itemsContainer.querySelectorAll('.item-card'));
+      const isMax = cards.length >= MAX_ITEMS;
       cards.forEach((card, idx) => {
         const num = idx + 1;
         card.dataset.index = num;
@@ -2113,6 +2127,12 @@
             input.setAttribute('list', dl.id);
           }
         });
+
+        const addBelowBtn = card.querySelector('.add-item-below-btn');
+        if (addBelowBtn) {
+          addBelowBtn.disabled = isMax;
+          addBelowBtn.style.display = isMax ? 'none' : 'inline-flex';
+        }
 
         const actions = card.querySelector('.item-actions');
         const hasRemove = Boolean(actions.querySelector('.remove-item-btn'));
@@ -2136,13 +2156,15 @@
           actions.querySelector('.remove-item-btn').remove();
         }
       });
-      addItemBtn.disabled = cards.length >= MAX_ITEMS;
       syncActiveDetailUI();
     }
 
     function addItemRow(initial = {}, { setActive = true, scrollIntoView = true } = {}) {
       const currentCards = itemsContainer.querySelectorAll('.item-card').length;
-      if (currentCards >= MAX_ITEMS) return;
+      if (currentCards >= MAX_ITEMS) {
+        statusText.textContent = `明細は最大${MAX_ITEMS}行までです`;
+        return;
+      }
       const card = createItemCard(currentCards + 1, initial);
       itemsContainer.appendChild(card);
       renumberItems();
@@ -2347,10 +2369,6 @@
       refreshAllItemProductLists();
       renderCustomerHistoryLookup();
       statusText.textContent = '基本情報をクリアしました（端末の発行者設定は維持）';
-    });
-
-    addItemBtn.addEventListener('click', () => {
-      addItemRow({ 数量: '1', 単位: '缶' }, { setActive: true, scrollIntoView: true });
     });
 
     orderForm.addEventListener('submit', (e) => {
