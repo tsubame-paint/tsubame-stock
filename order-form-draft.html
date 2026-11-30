@@ -2411,6 +2411,15 @@
       statusText.textContent = '基本情報をクリアしました（端末の発行者設定は維持）';
     });
 
+    orderForm.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter') return;
+      const target = e.target;
+      if (!target) return;
+      if (target.tagName === 'TEXTAREA') return;
+      if (target.id === 'submitBtn') return;
+      e.preventDefault();
+    });
+
     orderForm.addEventListener('submit', (e) => {
       e.preventDefault();
       const gasUrl = getGasUrl();
