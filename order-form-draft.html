@@ -1136,7 +1136,7 @@
       destinationSelect.value = p['届け先'] || '貴社';
       setDeliveryRequestSelectValue(p['配達依頼'] || '');
       orderSourceInput.value = p['発注先'] || '';
-      siteAddressInput.value = p['現場住所'] || '';
+      siteAddressInput.value = siteNameInput.value.trim() ? (p['現場住所'] || '') : '';
       document.getElementById('etcNote').value = p['etc.'] || '';
 
       const rows = [];
@@ -1175,7 +1175,7 @@
       const savedContact = contactPersonInput.value;
       const savedPhone = phoneInput.value;
       const savedSite = siteNameInput.value;
-      const savedAddress = siteAddressInput.value;
+      const savedAddress = savedSite.trim() ? siteAddressInput.value : '';
       const savedDest = destinationSelect.value;
 
       setEditMode('');
@@ -1236,13 +1236,14 @@
       const orders = catalogState.customerOrders || [];
       const selectedUser = userNameInput.value.trim();
       const selectedSite = siteNameInput.value.trim();
+      if (!selectedSite) {
+        return [];
+      }
       if (!selectedUser) {
         return uniqueValues(orders.map((o) => o.siteAddress));
       }
       const sameUserRows = orders.filter((o) => String(o.userName || '').trim() === selectedUser);
-      const siteRows = selectedSite
-        ? sameUserRows.filter((o) => String(o.siteName || '').trim() === selectedSite)
-        : [];
+      const siteRows = sameUserRows.filter((o) => String(o.siteName || '').trim() === selectedSite);
       const preferred = siteRows.length > 0 ? siteRows : sameUserRows;
       return uniqueValues(
         preferred.map((r) => r.siteAddress)
@@ -1409,6 +1410,7 @@
       if (!contactInfo.matchedUser) {
         contactPersonInput.value = '';
         applyPhoneIfAllowed('');
+        siteAddressInput.value = '';
         refreshGlobalSuggestions();
         refreshAllItemProductLists();
         renderCustomerHistoryLookup();
@@ -1423,6 +1425,7 @@
       const latestOrder = sameUserRows[0];
 
       siteNameInput.value = '';
+      siteAddressInput.value = '';
 
       if (!latestOrder && contactInfo.names.length === 0 && !contactInfo.hasBlank) {
         applyPhoneIfAllowed('');
@@ -1501,6 +1504,16 @@
       const selectedUser = userNameInput.value.trim();
       const selectedContact = contactPersonInput.value.trim();
       const selectedSite = siteNameInput.value.trim();
+
+      if (!selectedSite) {
+        siteAddressInput.value = '';
+        refreshGlobalSuggestions();
+        refreshAllItemProductLists();
+        renderCustomerHistoryLookup();
+        statusText.textContent = '「現場名」が外れたため、「現場住所」もクリアしました';
+        return;
+      }
+
       if (!selectedUser) {
         refreshGlobalSuggestions();
         refreshAllItemProductLists();
@@ -1510,9 +1523,7 @@
 
       const orders = catalogState.customerOrders || [];
       const sameUserRows = orders.filter((o) => String(o.userName || '').trim() === selectedUser);
-      if (sameUserRows.length === 0) return;
-
-      if (!selectedSite) {
+      if (sameUserRows.length === 0) {
         refreshGlobalSuggestions();
         refreshAllItemProductLists();
         renderCustomerHistoryLookup();
@@ -2176,6 +2187,7 @@
       }
       payload['担当者'] = contactPersonInput.value.trim();
       payload['現場名'] = siteNameInput.value.trim();
+      payload['現場住所'] = payload['現場名'] ? siteAddressInput.value.trim() : '';
       payload['配達依頼'] = deliveryRequestSelect ? deliveryRequestSelect.value : '';
       if (payload['希望納期']) {
         payload['希望納期'] = payload['希望納期'].replace(/-/g, '/');
@@ -2256,6 +2268,16 @@
           return;
         }
 
+        if (targetId === 'siteName') {
+          el.value = '';
+          siteAddressInput.value = '';
+          refreshGlobalSuggestions();
+          refreshAllItemProductLists();
+          renderCustomerHistoryLookup();
+          statusText.textContent = '「現場名」を削除し、「現場住所」も連動してクリアしました';
+          return;
+        }
+
         if (targetId === 'phone') {
           linkCancelled.phone = true;
           el.value = '';
@@ -2315,6 +2337,12 @@
 
     contactPersonInput.addEventListener('change', () => {
       applyCustomerByContactAutofill();
+    });
+
+    siteNameInput.addEventListener('input', () => {
+      if (!siteNameInput.value.trim()) {
+        siteAddressInput.value = '';
+      }
     });
 
     siteNameInput.addEventListener('change', () => {
