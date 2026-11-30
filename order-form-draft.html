@@ -903,6 +903,18 @@
       return items.slice(0, 50);
     }
 
+    function formatShortMonthDay(timestampStr) {
+      const raw = String(timestampStr || '').trim();
+      if (!raw) return '';
+
+      const match = raw.match(/(?:\d{4}[\/\-])?(\d{1,2})[\/\-](\d{1,2})/);
+      if (!match) return '';
+
+      const month = String(Number(match[1]));
+      const day = String(Number(match[2]));
+      return `${month}/${day}`;
+    }
+
     function applyHistoryRecordToCard(card, rec) {
       if (!card || !rec) return;
       setActiveItemCard(card, { scrollIntoView: false });
@@ -920,6 +932,10 @@
       setField('容量', rec.size);
       if (rec.unit) setField('単位', rec.unit);
 
+      const shortDate = formatShortMonthDay(rec.timestamp);
+      const remarkText = shortDate ? `追加${shortDate}` : '追加';
+      setField('摘要', remarkText);
+
       const qtyEl = card.querySelector('[data-field="数量"]');
       if (qtyEl && !String(qtyEl.value || '').trim()) {
         qtyEl.value = '1';
@@ -927,7 +943,7 @@
 
       applyMakerFilter(card, false);
       applyProductHistoryFilter(card, false);
-      statusText.textContent = `明細${card.dataset.index}に履歴を反映しました（${rec.timestamp || '日付不明'} / ${rec.name} / ${rec.color || '色なし'}）`;
+      statusText.textContent = `明細${card.dataset.index}に履歴を反映しました（${rec.timestamp || '日付不明'} / ${rec.name} / 摘要:${remarkText}）`;
     }
 
     function renderCustomerHistoryLookup() {
