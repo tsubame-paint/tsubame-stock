@@ -1364,8 +1364,7 @@
       const exactContactRows = sameUserRows.filter(
         (o) => String(o.contactPerson || '').trim() === contact
       );
-      const targetRows = exactContactRows.length > 0 ? exactContactRows : sameUserRows;
-      return uniqueValues(targetRows.map((r) => r.phone));
+      return uniqueValues(exactContactRows.map((r) => r.phone));
     }
 
     function syncScopedPhoneList() {
@@ -1433,6 +1432,7 @@
 
       if (!selectedUser) {
         contactPersonInput.value = '';
+        phoneInput.value = '';
         siteNameInput.value = '';
         siteAddressInput.value = '';
         setDatalistOptions(phoneListEl, []);
@@ -1453,6 +1453,7 @@
       siteNameInput.value = '';
 
       if (!latestOrder && contactInfo.names.length === 0 && !contactInfo.hasBlank) {
+        applyPhoneIfAllowed('');
         setDatalistOptions(phoneListEl, []);
         refreshGlobalSuggestions();
         refreshAllItemProductLists();
@@ -1467,7 +1468,7 @@
       );
       const basePool = exactContactRows.length > 0 ? exactContactRows : sameUserRows;
 
-      const latestPhone = ((basePool.find((r) => r.phone) || {}).phone || (latestOrder && latestOrder.phone) || '');
+      const latestPhone = ((exactContactRows.find((r) => r.phone) || {}).phone || '');
       applyPhoneIfAllowed(latestPhone);
 
       const targetForMeta = basePool[0] || latestOrder || {};
@@ -1502,6 +1503,7 @@
       const orders = catalogState.customerOrders || [];
       const sameUserRows = orders.filter((o) => String(o.userName || '').trim() === selectedUser);
       if (sameUserRows.length === 0) {
+        applyPhoneIfAllowed('');
         setDatalistOptions(phoneListEl, []);
         refreshGlobalSuggestions();
         return;
@@ -1512,9 +1514,8 @@
       );
 
       const targetRow = exactRows[0] || sameUserRows[0];
-      const pool = exactRows.length > 0 ? exactRows : sameUserRows;
 
-      const nextPhone = targetRow.phone || (pool.find((r) => r.phone) || {}).phone || '';
+      const nextPhone = ((exactRows.find((r) => r.phone) || {}).phone || '');
       applyPhoneIfAllowed(nextPhone);
 
       applyDestinationIfAllowed(targetRow.destination);
@@ -1530,7 +1531,7 @@
       } else if (!selectedContact) {
         statusText.textContent = `「${selectedUser}」の担当者を空白に設定しました`;
       } else {
-        statusText.textContent = `「${selectedContact}」の個別一致データがないため、「${selectedUser}」の登録情報を反映しました`;
+        statusText.textContent = `「${selectedContact}」の個別登録番号がないため、電話番号候補は表示しません（手入力可）`;
       }
     }
 
@@ -1575,7 +1576,7 @@
         contactPersonInput.value = targetRow.contactPerson;
       }
 
-      const nextPhone = targetRow ? (targetRow.phone || '') : '';
+      const nextPhone = exactSiteAndContactRow ? (exactSiteAndContactRow.phone || '') : '';
       if (nextPhone) {
         applyPhoneIfAllowed(nextPhone);
       }
