@@ -395,6 +395,7 @@
             <div class="input-clear-wrap">
               <select id="destination" name="届け先">
                 <option value="貴社">貴社</option>
+                <option value="貴社直送">貴社直送</option>
                 <option value="現場">現場</option>
                 <option value="店渡し">店渡し</option>
                 <option value="直送">直送</option>
@@ -438,6 +439,7 @@
         <div class="chips">
           <span class="chips-label">クイック入力:</span>
           <button type="button" class="chip" data-preset="stock">在庫（貴社）</button>
+          <button type="button" class="chip" data-preset="company-direct">貴社直送</button>
           <button type="button" class="chip" data-preset="store">店渡し（本日）</button>
           <button type="button" class="chip" data-preset="site">現場納品</button>
           <button type="button" class="chip" data-preset="direct">直送</button>
@@ -846,7 +848,6 @@
       return itemsContainer.querySelector('.item-card');
     }
 
-    // 現場名を選んでいないときはユーザーの全履歴を返し、現場名を選んでいるときはその現場に絞り込む
     function collectMatchingOrderHistory(userName, siteName, keyword = '') {
       const u = String(userName || '').trim();
       const s = String(siteName || '').trim();
@@ -968,7 +969,6 @@
           rec.size && `容量:${rec.size}`
         ].filter(Boolean).join(' / ');
 
-        // 現場名を選んでいないときは全履歴を出すため、各行に現場名を表示する
         const siteBadge = (!s && rec.siteName) ? ` <span class="sub">[${rec.siteName}]</span>` : '';
 
         info.innerHTML = `<strong>${rec.timestamp || '日付不明'}</strong> — <strong>${rec.name}</strong>${specText ? ` <span class="sub">(${specText})</span>` : ''}${siteBadge}`;
@@ -1300,7 +1300,6 @@
       return { names, hasBlank, matchedUser: true };
     }
 
-    // 現場名は担当者ではなくユーザーに紐づける
     function getFilteredSiteNames(selectedUser) {
       const orders = catalogState.customerOrders || [];
       const user = String(selectedUser || '').trim();
@@ -2358,6 +2357,9 @@
           destinationSelect.value = '貴社';
           linkCancelled.destination = true;
           applyCustomerHistoryAutofill();
+        } else if (preset === 'company-direct') {
+          destinationSelect.value = '貴社直送';
+          linkCancelled.destination = true;
         } else if (preset === 'store') {
           destinationSelect.value = '店渡し';
           linkCancelled.destination = true;
