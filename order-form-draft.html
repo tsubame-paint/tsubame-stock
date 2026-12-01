@@ -369,12 +369,22 @@
             </div>
           </div>
           <div class="field">
+            <label for="siteAddress">現場住所（選択・入力）</label>
+            <div class="input-clear-wrap">
+              <input id="siteAddress" name="現場住所" type="text" list="siteAddressList" placeholder="選択または入力（例：〒272-0133 千葉県市川市行徳駅前2丁目11−2）" />
+              <button type="button" class="field-clear-btn" data-clear-target="siteAddress" data-label="現場住所" title="現場住所を削除">×</button>
+            </div>
+          </div>
+          <div class="field">
             <label for="deliveryDate">希望納期</label>
             <div class="input-clear-wrap">
               <input id="deliveryDate" name="希望納期" type="date" />
               <button type="button" class="field-clear-btn" data-clear-target="deliveryDate" data-label="希望納期" title="希望納期を削除">×</button>
             </div>
           </div>
+        </div>
+
+        <div class="grid-4" style="margin-top: 10px;">
           <div class="field">
             <label for="deliveryTime">納期時間帯</label>
             <div class="input-clear-wrap">
@@ -387,9 +397,6 @@
               <button type="button" class="field-clear-btn" data-clear-target="deliveryTime" data-label="納期時間帯" title="納期時間帯を削除">×</button>
             </div>
           </div>
-        </div>
-
-        <div class="grid-3" style="margin-top: 10px;">
           <div class="field">
             <label for="destination">届け先</label>
             <div class="input-clear-wrap">
@@ -420,14 +427,6 @@
               <input id="orderSource" name="発注先" type="text" list="orderSourceList" placeholder="選択または入力" />
               <button type="button" class="field-clear-btn" data-clear-target="orderSource" data-label="発注先" title="発注先を削除">×</button>
             </div>
-          </div>
-        </div>
-
-        <div class="field" style="margin-top: 10px;">
-          <label for="siteAddress">現場住所（選択・入力）</label>
-          <div class="input-clear-wrap">
-            <input id="siteAddress" name="現場住所" type="text" list="siteAddressList" placeholder="選択または入力（例：〒272-0133 千葉県市川市行徳駅前2丁目11−2）" />
-            <button type="button" class="field-clear-btn" data-clear-target="siteAddress" data-label="現場住所" title="現場住所を削除">×</button>
           </div>
         </div>
 
@@ -1142,6 +1141,7 @@
       contactPersonInput.value = p['担当者'] || '';
       phoneInput.value = p['電話番号'] || '';
       siteNameInput.value = p['現場名'] || '';
+      siteAddressInput.value = p['現場住所'] || '';
 
       const rawDate = String(p['希望納期'] || '').replace(/\//g, '-');
       document.getElementById('deliveryDate').value = /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : '';
@@ -1149,7 +1149,6 @@
       destinationSelect.value = p['届け先'] || '貴社';
       setDeliveryRequestSelectValue(p['配達依頼'] || '');
       orderSourceInput.value = p['発注先'] || '';
-      siteAddressInput.value = p['現場住所'] || '';
       document.getElementById('etcNote').value = p['etc.'] || '';
 
       const rows = [];
@@ -1195,7 +1194,7 @@
       setEditMode('');
 
       if (!keepCustomerAndSite) {
-        ['userName', 'contactPerson', 'phone', 'siteName', 'deliveryDate', 'orderSource', 'siteAddress', 'etcNote'].forEach((id) => {
+        ['userName', 'contactPerson', 'phone', 'siteName', 'siteAddress', 'deliveryDate', 'orderSource', 'etcNote'].forEach((id) => {
           document.getElementById(id).value = '';
         });
         if (customerHistoryFilterEl) {
@@ -2373,7 +2372,7 @@
     });
 
     clearBasicBtn.addEventListener('click', () => {
-      ['userName', 'contactPerson', 'phone', 'siteName', 'deliveryDate', 'orderSource', 'siteAddress', 'etcNote'].forEach((id) => {
+      ['userName', 'contactPerson', 'phone', 'siteName', 'siteAddress', 'deliveryDate', 'orderSource', 'etcNote'].forEach((id) => {
         document.getElementById(id).value = '';
       });
       setDeliveryRequestSelectValue('');
