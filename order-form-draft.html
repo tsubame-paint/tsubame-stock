@@ -83,7 +83,49 @@
     }
     @media (max-width: 640px) { .grid-4, .grid-3, .grid-2 { grid-template-columns: 1fr; } }
     .field { display: flex; flex-direction: column; gap: 4px; }
+    .label-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
     label { font-size: 12px; font-weight: 700; color: #334155; }
+    .help-btn {
+      flex: 0 0 auto;
+      width: 18px;
+      height: 18px;
+      padding: 0;
+      border-radius: 999px;
+      border: 1px solid #94a3b8;
+      background: #f8fafc;
+      color: #334155;
+      font-size: 11px;
+      font-weight: 700;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .help-btn:hover,
+    .help-btn.is-open {
+      background: #dbeafe;
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+    .field-help-box {
+      display: none;
+      margin-top: 2px;
+      padding: 6px 8px;
+      border-radius: 6px;
+      border: 1px solid #bfdbfe;
+      background: #eff6ff;
+      color: #1e3a8a;
+      font-size: 11px;
+      line-height: 1.45;
+    }
+    .field-help-box.is-open {
+      display: block;
+    }
     .input-clear-wrap {
       position: relative;
       display: flex;
@@ -308,14 +350,22 @@
         </div>
         <div class="grid-2">
           <div class="field">
-            <label for="recentOrderSelect">直近の送信履歴から選択（ID不要・同一発行者共有）</label>
+            <div class="label-row">
+              <label for="recentOrderSelect">直近の送信履歴から選択（ID不要・同一発行者共有）</label>
+              <button type="button" class="help-btn" data-help-key="recentOrder" aria-label="直近の送信履歴の説明">？</button>
+            </div>
             <select id="recentOrderSelect">
               <option value="">-- 選択するとフォームに読込 --</option>
             </select>
+            <div class="field-help-box" data-help-for="recentOrder"></div>
           </div>
           <div class="field">
-            <label>入力モード</label>
+            <div class="label-row">
+              <label>入力モード</label>
+              <button type="button" class="help-btn" data-help-key="editMode" aria-label="入力モードの説明">？</button>
+            </div>
             <div id="editModeBadge" class="sub mode-status" style="padding: 8px 0;">新規作成モード</div>
+            <div class="field-help-box" data-help-for="editMode"></div>
           </div>
         </div>
       </div>
@@ -331,62 +381,93 @@
 
         <div class="grid-4">
           <div class="field">
-            <label for="issuer">発行者（端末ごとに記憶・自動保管）</label>
+            <div class="label-row">
+              <label for="issuer">発行者（端末ごとに記憶・自動保管）</label>
+              <button type="button" class="help-btn" data-help-key="issuer" aria-label="発行者の説明">？</button>
+            </div>
             <div class="input-clear-wrap">
               <input id="issuer" name="発行者" type="text" list="issuerList" placeholder="選択または入力（例：今井 / 佐々木）" />
               <button type="button" class="field-clear-btn" data-clear-target="issuer" data-label="発行者" title="発行者を削除">×</button>
             </div>
+            <div class="field-help-box" data-help-for="issuer"></div>
           </div>
           <div class="field">
-            <label for="userName">ユーザー名（選択・入力）</label>
+            <div class="label-row">
+              <label for="userName">ユーザー名（選択・入力）</label>
+              <button type="button" class="help-btn" data-help-key="userName" aria-label="ユーザー名の説明">？</button>
+            </div>
             <div class="input-clear-wrap">
               <input id="userName" name="ユーザー名" type="text" list="userList" placeholder="選択または入力（例：中澤塗装㈱ / ㈲アベル）" required />
               <button type="button" class="field-clear-btn" data-clear-target="userName" data-label="ユーザー名" title="ユーザー名を削除">×</button>
             </div>
+            <div class="field-help-box" data-help-for="userName"></div>
           </div>
           <div class="field">
-            <label for="contactPerson">担当者（ユーザー連動・選択・入力）</label>
+            <div class="label-row">
+              <label for="contactPerson">担当者（ユーザー連動・選択・入力）</label>
+              <button type="button" class="help-btn" data-help-key="contactPerson" aria-label="担当者の説明">？</button>
+            </div>
             <div class="input-clear-wrap">
               <input id="contactPerson" name="担当者" type="text" list="contactPersonList" autocomplete="off" placeholder="選択または手入力" />
               <button type="button" class="field-clear-btn" data-clear-target="contactPerson" data-label="担当者" title="担当者を削除">×</button>
             </div>
+            <div class="field-help-box" data-help-for="contactPerson"></div>
           </div>
           <div class="field">
-            <label for="phone">電話番号</label>
+            <div class="label-row">
+              <label for="phone">電話番号</label>
+              <button type="button" class="help-btn" data-help-key="phone" aria-label="電話番号の説明">？</button>
+            </div>
             <div class="input-clear-wrap">
               <input id="phone" name="電話番号" type="tel" autocomplete="off" placeholder="顧客マスター連動または手入力" />
               <button type="button" class="field-clear-btn" data-clear-target="phone" data-label="電話番号" title="電話番号を削除">×</button>
             </div>
+            <div class="field-help-box" data-help-for="phone"></div>
           </div>
         </div>
 
         <div class="grid-3" style="margin-top: 10px;">
           <div class="field">
-            <label for="siteName">現場名（ユーザー連動・選択・入力）</label>
+            <div class="label-row">
+              <label for="siteName">現場名（ユーザー連動・選択・入力）</label>
+              <button type="button" class="help-btn" data-help-key="siteName" aria-label="現場名の説明">？</button>
+            </div>
             <div class="input-clear-wrap">
               <input id="siteName" name="現場名" type="text" list="siteNameList" autocomplete="off" placeholder="ユーザーに紐づく現場名を選択または入力" />
               <button type="button" class="field-clear-btn" data-clear-target="siteName" data-label="現場名" title="現場名を削除">×</button>
             </div>
+            <div class="field-help-box" data-help-for="siteName"></div>
           </div>
           <div class="field">
-            <label for="siteAddress">現場住所（選択・入力）</label>
+            <div class="label-row">
+              <label for="siteAddress">現場住所（選択・入力）</label>
+              <button type="button" class="help-btn" data-help-key="siteAddress" aria-label="現場住所の説明">？</button>
+            </div>
             <div class="input-clear-wrap">
               <input id="siteAddress" name="現場住所" type="text" list="siteAddressList" placeholder="選択または入力（例：〒272-0133 千葉県市川市行徳駅前2丁目11−2）" />
               <button type="button" class="field-clear-btn" data-clear-target="siteAddress" data-label="現場住所" title="現場住所を削除">×</button>
             </div>
+            <div class="field-help-box" data-help-for="siteAddress"></div>
           </div>
           <div class="field">
-            <label for="deliveryDate">希望納期</label>
+            <div class="label-row">
+              <label for="deliveryDate">希望納期</label>
+              <button type="button" class="help-btn" data-help-key="deliveryDate" aria-label="希望納期の説明">？</button>
+            </div>
             <div class="input-clear-wrap">
               <input id="deliveryDate" name="希望納期" type="date" />
               <button type="button" class="field-clear-btn" data-clear-target="deliveryDate" data-label="希望納期" title="希望納期を削除">×</button>
             </div>
+            <div class="field-help-box" data-help-for="deliveryDate"></div>
           </div>
         </div>
 
         <div class="grid-4" style="margin-top: 10px;">
           <div class="field">
-            <label for="deliveryTime">納期時間帯</label>
+            <div class="label-row">
+              <label for="deliveryTime">納期時間帯</label>
+              <button type="button" class="help-btn" data-help-key="deliveryTime" aria-label="納期時間帯の説明">？</button>
+            </div>
             <div class="input-clear-wrap">
               <select id="deliveryTime" name="納期時間帯">
                 <option value="">指定なし</option>
@@ -396,9 +477,13 @@
               </select>
               <button type="button" class="field-clear-btn" data-clear-target="deliveryTime" data-label="納期時間帯" title="納期時間帯を削除">×</button>
             </div>
+            <div class="field-help-box" data-help-for="deliveryTime"></div>
           </div>
           <div class="field">
-            <label for="destination">届け先</label>
+            <div class="label-row">
+              <label for="destination">届け先</label>
+              <button type="button" class="help-btn" data-help-key="destination" aria-label="届け先の説明">？</button>
+            </div>
             <div class="input-clear-wrap">
               <select id="destination" name="届け先">
                 <option value="貴社">貴社</option>
@@ -411,28 +496,41 @@
               </select>
               <button type="button" class="field-clear-btn" data-clear-target="destination" data-label="届け先" title="届け先を削除">×</button>
             </div>
+            <div class="field-help-box" data-help-for="destination"></div>
           </div>
           <div class="field">
-            <label for="deliveryRequest">配達依頼（選択のみ）</label>
+            <div class="label-row">
+              <label for="deliveryRequest">配達依頼（選択のみ）</label>
+              <button type="button" class="help-btn" data-help-key="deliveryRequest" aria-label="配達依頼の説明">？</button>
+            </div>
             <div class="input-clear-wrap">
               <select id="deliveryRequest" name="配達依頼">
                 <option value="">指定なし</option>
               </select>
               <button type="button" class="field-clear-btn" data-clear-target="deliveryRequest" data-label="配達依頼" title="配達依頼を削除">×</button>
             </div>
+            <div class="field-help-box" data-help-for="deliveryRequest"></div>
           </div>
           <div class="field">
-            <label for="orderSource">発注先（選択・入力）</label>
+            <div class="label-row">
+              <label for="orderSource">発注先（選択・入力）</label>
+              <button type="button" class="help-btn" data-help-key="orderSource" aria-label="発注先の説明">？</button>
+            </div>
             <div class="input-clear-wrap">
               <input id="orderSource" name="発注先" type="text" list="orderSourceList" placeholder="選択または入力" />
               <button type="button" class="field-clear-btn" data-clear-target="orderSource" data-label="発注先" title="発注先を削除">×</button>
             </div>
+            <div class="field-help-box" data-help-for="orderSource"></div>
           </div>
         </div>
 
         <div class="field" style="margin-top: 10px;">
-          <label for="etcNote">etc.（備考・追加／引き取り／納品条件）</label>
+          <div class="label-row">
+            <label for="etcNote">etc.（備考・追加／引き取り／納品条件）</label>
+            <button type="button" class="help-btn" data-help-key="etcNote" aria-label="備考の説明">？</button>
+          </div>
           <textarea id="etcNote" name="etc." placeholder="例：追加分、引き取り予定、納品条件など"></textarea>
+          <div class="field-help-box" data-help-for="etcNote"></div>
         </div>
 
         <div class="chips">
@@ -527,6 +625,33 @@
     const STORAGE_KEY_RECENT_ORDERS = 'tsubame_recent_orders_v1';
     const STORAGE_KEY_CATALOG_CACHE = 'tsubame_order_catalog_cache_v1';
     const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbzm90lWQziIqNVPqeThucWMkRm84HJ-hZCbjDXOyR8hxIWueGwEJViiPR28qNLm9Q/exec';
+
+    // 各「？」タップ時に表示する説明文（必要に応じてここを書き換えて調整）
+    const FIELD_HELP_TEXTS = {
+      recentOrder: '同じ発行者で最近送信した注文を呼び出せます。選択するとフォームに内容が読み込まれ、再送信で上書き更新できます。',
+      editMode: '新規作成中か、過去送信データの編集中かを表示します。編集をやめる場合は「新規入力モードに戻す」を押してください。',
+      issuer: 'この端末で入力した発行者を記憶します。送信後も維持され、同一発行者の送信履歴や端末登録に連動します。',
+      userName: '注文元の顧客名または「在庫」を選択・入力します。選択すると担当者・電話番号・現場名候補や過去履歴が連動します。',
+      contactPerson: '選択したユーザーに紐づく担当者候補から選ぶか、直接入力できます。変更すると電話番号や届け先も連動します。',
+      phone: '顧客マスターの登録情報から自動反映されます。必要に応じて直接入力・修正できます。',
+      siteName: '選択したユーザーに紐づく現場名候補から選ぶか、手入力できます。現場を選ぶと現場住所や過去履歴の絞り込みに連動します。',
+      siteAddress: '現場名の選択に連動して自動入力されます。未登録の現場や個別指定がある場合は直接入力してください。',
+      deliveryDate: '納品希望日を指定します。クイック入力の「店渡し（本日）」「明日AM」でも自動入力できます。',
+      deliveryTime: '「指定なし」「AM」「PM」「至急」から希望の時間帯を選択します。',
+      destination: '「貴社」「貴社直送」「現場」「現場直送」「店渡し」「直送」「その他」から納品先区分を選択します。',
+      deliveryRequest: '配達手配や拠点の指示がある場合に選択します（フォーム管理マスター連動）。',
+      orderSource: 'メーカーや仕入先など、発注先を指定する場合に選択または入力します。',
+      etcNote: '追加分、引き取り予定、時間指定の補足、納品条件など自由にご記入ください。',
+      'メーカー': '塗料・資材メーカーを選択または入力します。選ぶと品名候補が絞り込まれます。',
+      '品名': '商品名を選択または入力します。過去の注文履歴がある品名は、ユーザー・現場優先で艶・色・容量・単位が自動反映されます。',
+      '詳細': '「生ネタサンプル」「塗板」などの補足区分を入力・選択します。',
+      '艶': '艶指定（例：5F、艶有、艶消し、クリヤーなど）を入力・選択します。',
+      '色': '色番・色名（例：SR-178、白、N-90など）を入力・選択します。',
+      '容量': '荷姿・容量（例：15kg、16L、4kgなど）を入力・選択します。',
+      '数量': '注文数を数値で入力します（初期値は「1」）。',
+      '単位': '「缶」「本」「袋」「ケース」などの単位を入力・選択します（初期値は「缶」）。',
+      '摘要': '「在庫」「追加」などの明細メモを入力・選択します。過去履歴から反映した場合は「追加M/D」が自動入ります。'
+    };
 
     const FALLBACK_DATA = {
       ok: true,
@@ -646,6 +771,67 @@
     let editingOrderId = '';
     let activeItemCard = null;
     let remoteIssuerOrders = [];
+
+    function getHelpMessage(key, itemIndex = '') {
+      const base = FIELD_HELP_TEXTS[key] || '';
+      if (!base) return '';
+      if (itemIndex) {
+        return `【明細${itemIndex}の${key}】${base}`;
+      }
+      return base;
+    }
+
+    function closeAllHelpBoxes(exceptBox = null, exceptBtn = null) {
+      document.querySelectorAll('.field-help-box.is-open').forEach((openBox) => {
+        if (openBox !== exceptBox) {
+          openBox.classList.remove('is-open');
+        }
+      });
+      document.querySelectorAll('.help-btn.is-open').forEach((openBtn) => {
+        if (openBtn !== exceptBtn) {
+          openBtn.classList.remove('is-open');
+        }
+      });
+    }
+
+    function toggleHelpBox(btn, key, itemIndex = '') {
+      const container = btn.closest('.field') || btn.parentElement;
+      if (!container) return;
+      const box = container.querySelector('.field-help-box');
+      if (!box) return;
+
+      const isOpen = box.classList.contains('is-open');
+      closeAllHelpBoxes(isOpen ? null : box, isOpen ? null : btn);
+
+      if (isOpen) {
+        box.classList.remove('is-open');
+        btn.classList.remove('is-open');
+      } else {
+        box.textContent = getHelpMessage(key, itemIndex);
+        box.classList.add('is-open');
+        btn.classList.add('is-open');
+      }
+    }
+
+    function refreshItemHelpTexts(card) {
+      if (!card) return;
+      const idx = card.dataset.index || '';
+      card.querySelectorAll('.help-btn[data-help-key]').forEach((btn) => {
+        const key = btn.dataset.helpKey;
+        const box = card.querySelector(`.field-help-box[data-help-for="${key}"]`);
+        if (box && box.classList.contains('is-open')) {
+          box.textContent = getHelpMessage(key, idx);
+        }
+      });
+    }
+
+    document.querySelectorAll('.help-btn[data-help-key]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        toggleHelpBox(btn, btn.dataset.helpKey);
+      });
+    });
 
     function uniqueValues(arr) {
       return Array.from(new Set((arr || []).map((v) => String(v || '').trim()).filter(Boolean)));
@@ -1969,74 +2155,110 @@
 
         <div class="item-row-upper">
           <div class="field">
-            <label>メーカー${index}</label>
+            <div class="label-row">
+              <label>メーカー${index}</label>
+              <button type="button" class="help-btn" data-help-key="メーカー" aria-label="メーカーの説明">？</button>
+            </div>
             <div class="input-clear-wrap">
               <input type="text" data-field="メーカー" list="makerList" placeholder="例：エスケー" />
               <button type="button" class="field-clear-btn" data-clear-field="メーカー" title="メーカーを削除">×</button>
             </div>
+            <div class="field-help-box" data-help-for="メーカー"></div>
           </div>
           <div class="field">
-            <label>品名${index}</label>
+            <div class="label-row">
+              <label>品名${index}</label>
+              <button type="button" class="help-btn" data-help-key="品名" aria-label="品名の説明">？</button>
+            </div>
             <div class="input-clear-wrap">
               <input type="text" data-field="品名" list="itemNameList-${index}" placeholder="メーカー選択で絞り込み" />
               <button type="button" class="field-clear-btn" data-clear-field="品名" title="品名を削除">×</button>
             </div>
             <datalist id="itemNameList-${index}"></datalist>
+            <div class="field-help-box" data-help-for="品名"></div>
           </div>
           <div class="field">
-            <label>詳細${index}</label>
+            <div class="label-row">
+              <label>詳細${index}</label>
+              <button type="button" class="help-btn" data-help-key="詳細" aria-label="詳細の説明">？</button>
+            </div>
             <div class="input-clear-wrap">
               <input type="text" data-field="詳細" list="detailList" placeholder="生ネタサンプル / 塗板 など" />
               <button type="button" class="field-clear-btn" data-clear-field="詳細" title="詳細を削除">×</button>
             </div>
+            <div class="field-help-box" data-help-for="詳細"></div>
           </div>
           <div class="field">
-            <label>艶${index}</label>
+            <div class="label-row">
+              <label>艶${index}</label>
+              <button type="button" class="help-btn" data-help-key="艶" aria-label="艶の説明">？</button>
+            </div>
             <div class="input-clear-wrap">
               <input type="text" data-field="艶" list="itemGlossList-${index}" placeholder="履歴から絞り込み" />
               <button type="button" class="field-clear-btn" data-clear-field="艶" title="艶を削除">×</button>
             </div>
             <datalist id="itemGlossList-${index}"></datalist>
+            <div class="field-help-box" data-help-for="艶"></div>
           </div>
           <div class="field">
-            <label>色${index}</label>
+            <div class="label-row">
+              <label>色${index}</label>
+              <button type="button" class="help-btn" data-help-key="色" aria-label="色の説明">？</button>
+            </div>
             <div class="input-clear-wrap">
               <input type="text" data-field="色" list="itemColorList-${index}" placeholder="履歴から絞り込み" />
               <button type="button" class="field-clear-btn" data-clear-field="色" title="色を削除">×</button>
             </div>
             <datalist id="itemColorList-${index}"></datalist>
+            <div class="field-help-box" data-help-for="色"></div>
           </div>
         </div>
 
         <div class="item-row-lower">
           <div class="field">
-            <label>容量${index}</label>
+            <div class="label-row">
+              <label>容量${index}</label>
+              <button type="button" class="help-btn" data-help-key="容量" aria-label="容量の説明">？</button>
+            </div>
             <div class="input-clear-wrap">
               <input type="text" data-field="容量" list="itemSizeList-${index}" placeholder="履歴から絞り込み" />
               <button type="button" class="field-clear-btn" data-clear-field="容量" title="容量を削除">×</button>
             </div>
             <datalist id="itemSizeList-${index}"></datalist>
+            <div class="field-help-box" data-help-for="容量"></div>
           </div>
           <div class="field">
-            <label>数量${index}</label>
+            <div class="label-row">
+              <label>数量${index}</label>
+              <button type="button" class="help-btn" data-help-key="数量" aria-label="数量の説明">？</button>
+            </div>
             <div class="input-clear-wrap">
               <input type="number" step="any" data-field="数量" placeholder="1" />
               <button type="button" class="field-clear-btn" data-clear-field="数量" title="数量を削除">×</button>
             </div>
+            <div class="field-help-box" data-help-for="数量"></div>
           </div>
           <div class="field">
-            <label>単位${index}</label>
+            <div class="label-row">
+              <label>単位${index}</label>
+              <button type="button" class="help-btn" data-help-key="単位" aria-label="単位の説明">？</button>
+            </div>
             <div class="input-clear-wrap">
               <input type="text" data-field="単位" list="unitList" placeholder="例：缶" />
               <button type="button" class="field-clear-btn" data-clear-field="単位" title="単位を削除">×</button>
             </div>
+            <div class="field-help-box" data-help-for="単位"></div>
           </div>
           <div class="field">
-            <label>摘要${index}</label>
+            <div class="label-row">
+              <label>摘要${index}</label>
+              <button type="button" class="help-btn" data-help-key="摘要" aria-label="摘要の説明">？</button>
+            </div>
             <div class="input-clear-wrap">
               <input type="text" data-field="摘要" list="remarkList" placeholder="例：在庫 / 追加" />
               <button type="button" class="field-clear-btn" data-clear-field="摘要" title="摘要を削除">×</button>
             </div>
+            <div class="field-help-box" data-help-for="摘要"></div>
           </div>
         </div>
 
@@ -2056,6 +2278,15 @@
         } else if (field === '数量') {
           input.value = '1';
         }
+      });
+
+      card.querySelectorAll('.help-btn[data-help-key]').forEach((btn) => {
+        btn.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          setActiveItemCard(card, { scrollIntoView: false });
+          toggleHelpBox(btn, btn.dataset.helpKey, card.dataset.index);
+        });
       });
 
       card.querySelectorAll('.field-clear-btn[data-clear-field]').forEach((btn) => {
@@ -2140,6 +2371,7 @@
           const base = lbl.textContent.replace(/[1-6]$/, '');
           lbl.textContent = `${base}${num}`;
         });
+        refreshItemHelpTexts(card);
 
         ['品名:itemNameList', '艶:itemGlossList', '色:itemColorList', '容量:itemSizeList'].forEach((pair) => {
           const [fieldName, prefix] = pair.split(':');
