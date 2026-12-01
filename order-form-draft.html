@@ -636,7 +636,7 @@
       userName: '注文元の顧客名または「在庫」を選択・入力します。選択すると担当者・電話番号・現場名候補や過去履歴が連動します。',
       contactPerson: '選択したユーザーに紐づく担当者候補から選ぶか、直接入力できます。変更すると電話番号や届け先も連動します。',
       phone: '顧客マスターの登録情報から自動反映されます。必要に応じて直接入力・修正できます。',
-      siteName: '選択したユーザーに紐づく現場名候補から選ぶか、手入力できます。現場を選ぶと現場住所や過去履歴の絞り込みに連動します。',
+      siteName: '選択したユーザーに紐づく現場名候補から選ぶか、手入力できます。現場を選ぶと現場住所や過去履歴に連動し、空にすると現場住所も空になります。',
       siteAddress: '現場名の選択に連動して自動入力されます。未登録の現場や個別指定がある場合は直接入力してください。',
       deliveryDate: '納品希望日を指定します。クイック入力の「店渡し（本日）」「明日AM」でも自動入力できます。',
       deliveryTime: '「指定なし」「AM」「PM」「至急」から希望の時間帯を選択します。',
@@ -646,7 +646,7 @@
       etcNote: '追加分、引き取り予定、時間指定の補足、納品条件など自由にご記入ください。',
       'メーカー': '塗料・資材メーカーを選択または入力します。選ぶと品名候補が絞り込まれます。',
       '品名': '商品名を選択または入力します。過去の注文履歴がある品名は、ユーザー・現場優先で艶・色・容量・単位が自動反映されます。',
-      '詳細': '「生ネタサンプル」「塗板」「カタログ」「見本帳」などを選択・入力します。「塗板」は容量20×30・単位枚、「カタログ」「見本帳」は容量空白・単位部が自動設定されます。',
+      '詳細': '「生ネタサンプル」「塗板」「カタログ」「見本帳」などを選択・入力します。「塗板」は容量20×30・単位枚、「カタログ」「見本帳」は容量空白・単位部が自動設定され、空にすると連動リセットされます。',
       '艶': '艶指定（例：5F、艶有、艶消し、クリヤーなど）を入力・選択します。',
       '色': '色番・色名（例：SR-178、白、N-90など）を入力・選択します。',
       '容量': '荷姿・容量（例：15kg、16L、4kg、20×30など）を入力・選択します。',
@@ -1725,10 +1725,11 @@
       const selectedSite = siteNameInput.value.trim();
 
       if (!selectedSite) {
+        siteAddressInput.value = '';
         refreshGlobalSuggestions();
         refreshAllItemProductLists();
         renderCustomerHistoryLookup();
-        statusText.textContent = '「現場名」が空のため、現場住所は入力値を維持し、ユーザーの全履歴を表示しています';
+        statusText.textContent = '「現場名」が空のため「現場住所」も空にしました（ユーザーの全履歴を表示中）';
         return;
       }
 
@@ -2121,6 +2122,7 @@
     function applyDetailPreset(card) {
       if (!card) return;
       const detailInput = card.querySelector('[data-field="詳細"]');
+      const nameInput = card.querySelector('[data-field="品名"]');
       const sizeInput = card.querySelector('[data-field="容量"]');
       const unitInput = card.querySelector('[data-field="単位"]');
       if (!detailInput || !sizeInput || !unitInput) return;
@@ -2134,6 +2136,13 @@
         sizeInput.value = '';
         unitInput.value = '部';
         statusText.textContent = `明細${card.dataset.index}：「${detailVal}」に合わせて容量を空白、単位を「部」に設定しました`;
+      } else if (!detailVal) {
+        sizeInput.value = '';
+        const productName = nameInput ? nameInput.value.trim() : '';
+        const hist = productName ? catalogState.historyByProduct[productName] : null;
+        const spec = hist ? getPreferredProductSpec(hist, userNameInput.value.trim(), siteNameInput.value.trim()) : null;
+        unitInput.value = (spec && spec.unit) || (hist && hist.defaultUnit) || '缶';
+        statusText.textContent = `明細${card.dataset.index}：「詳細」が空になったため容量を空白、単位を「${unitInput.value}」に連動リセットしました`;
       }
     }
 
@@ -2338,7 +2347,9 @@
           if (!targetInput) return;
           targetInput.value = '';
           targetInput.dispatchEvent(new Event('change', { bubbles: true }));
-          statusText.textContent = `明細${card.dataset.index}の「${fieldName}」を削除しました`;
+          if (fieldName !== '詳細') {
+            statusText.textContent = `明細${card.dataset.index}の「${fieldName}」を削除しました`;
+          }
         });
       });
 
@@ -2352,7 +2363,9 @@
 
       nameInput.addEventListener('change', () => {
         applyProductHistoryFilter(card, true);
-        applyDetailPreset(card);
+        if (detailInput && detailInput.value.trim()) {
+          applyDetailPreset(card);
+        }
         const autoMaker = makerInput.value.trim();
         const activeUser = userNameInput.value.trim();
         statusText.textContent = activeUser
@@ -2564,10 +2577,11 @@
 
         if (targetId === 'siteName') {
           el.value = '';
+          siteAddressInput.value = '';
           refreshGlobalSuggestions();
           refreshAllItemProductLists();
           renderCustomerHistoryLookup();
-          statusText.textContent = '「現場名」を削除しました（現場住所は維持・ユーザーの全履歴を表示中）';
+          statusText.textContent = '「現場名」を削除し、「現場住所」も空にしました（ユーザーの全履歴を表示中）';
           return;
         }
 
@@ -2609,6 +2623,7 @@
 
     siteNameInput.addEventListener('input', () => {
       if (!siteNameInput.value.trim()) {
+        siteAddressInput.value = '';
         renderCustomerHistoryLookup();
       }
     });
