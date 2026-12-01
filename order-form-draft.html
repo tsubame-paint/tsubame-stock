@@ -345,9 +345,9 @@
             </div>
           </div>
           <div class="field">
-            <label for="contactPerson">担当者（空白・手入力）</label>
+            <label for="contactPerson">担当者（ユーザー連動・選択・入力）</label>
             <div class="input-clear-wrap">
-              <input id="contactPerson" name="担当者" type="text" autocomplete="off" placeholder="空白・手入力" />
+              <input id="contactPerson" name="担当者" type="text" list="contactPersonList" autocomplete="off" placeholder="選択または手入力" />
               <button type="button" class="field-clear-btn" data-clear-target="contactPerson" data-label="担当者" title="担当者を削除">×</button>
             </div>
           </div>
@@ -493,6 +493,7 @@
     <option value="佐々木"></option>
   </datalist>
   <datalist id="userList"></datalist>
+  <datalist id="contactPersonList"></datalist>
   <datalist id="siteNameList"></datalist>
   <datalist id="siteAddressList"></datalist>
   <datalist id="orderSourceList"></datalist>
@@ -647,11 +648,6 @@
     let activeItemCard = null;
     let remoteIssuerOrders = [];
 
-    const linkCancelled = {
-      phone: false,
-      destination: false
-    };
-
     function uniqueValues(arr) {
       return Array.from(new Set((arr || []).map((v) => String(v || '').trim()).filter(Boolean)));
     }
@@ -738,6 +734,7 @@
     const issuerInput = document.getElementById('issuer');
     const userNameInput = document.getElementById('userName');
     const contactPersonInput = document.getElementById('contactPerson');
+    const contactPersonListEl = document.getElementById('contactPersonList');
     const phoneInput = document.getElementById('phone');
     const siteNameInput = document.getElementById('siteName');
     const siteNameListEl = document.getElementById('siteNameList');
@@ -1137,8 +1134,6 @@
 
     function populateFormFromPayload(p) {
       if (!p) return;
-      linkCancelled.phone = true;
-      linkCancelled.destination = true;
 
       if (p['発行者']) {
         issuerInput.value = p['発行者'];
@@ -1182,6 +1177,7 @@
       });
       renumberItems();
       syncActiveDetailUI();
+      refreshContactPersonSuggestions(userNameInput.value.trim());
       refreshGlobalSuggestions();
       refreshAllItemProductLists();
       renderCustomerHistoryLookup();
@@ -1199,8 +1195,6 @@
       setEditMode('');
 
       if (!keepCustomerAndSite) {
-        linkCancelled.phone = false;
-        linkCancelled.destination = false;
         ['userName', 'contactPerson', 'phone', 'siteName', 'deliveryDate', 'orderSource', 'siteAddress', 'etcNote'].forEach((id) => {
           document.getElementById(id).value = '';
         });
@@ -1210,6 +1204,7 @@
         setDeliveryRequestSelectValue('');
         document.getElementById('deliveryTime').value = '';
         destinationSelect.value = '貴社';
+        refreshContactPersonSuggestions('');
       } else {
         userNameInput.value = savedUser;
         contactPersonInput.value = savedContact;
@@ -1218,6 +1213,7 @@
         siteAddressInput.value = savedAddress;
         destinationSelect.value = savedDest || '貴社';
         document.getElementById('etcNote').value = '';
+        refreshContactPersonSuggestions(savedUser);
       }
 
       issuerInput.value = savedIssuer;
@@ -1244,6 +1240,17 @@
         opt.value = val;
         datalistEl.appendChild(opt);
       });
+    }
+
+    function refreshContactPersonSuggestions(selectedUser = userNameInput.value.trim()) {
+      if (!contactPersonListEl) return;
+      const user = String(selectedUser || '').trim();
+      if (!user) {
+        setDatalistOptions(contactPersonListEl, []);
+        return;
+      }
+      const contactInfo = getMasterContactEntries(user);
+      setDatalistOptions(contactPersonListEl, contactInfo.names || []);
     }
 
     function getAllUserCandidates() {
@@ -1330,22 +1337,19 @@
       );
       setDatalistOptions(document.getElementById('makerList'), catalogState.makers);
       setDatalistOptions(document.getElementById('userList'), getAllUserCandidates());
+      refreshContactPersonSuggestions(userNameInput.value.trim());
       setDatalistOptions(siteNameListEl, getFilteredSiteNames(userNameInput.value.trim()));
       setDatalistOptions(siteAddressListEl, getAllSiteAddressCandidates());
       syncDeliveryRequestOptions(catalogState.deliveryRequests || []);
       setDatalistOptions(orderSourceListEl, uniqueValues(catalogState.orderSources || []));
     }
 
-    function applyPhoneIfAllowed(nextPhone) {
-      if (linkCancelled.phone) return;
-      phoneInput.value = nextPhone || '';
-    }
-
-    function applyDestinationIfAllowed(nextDestination) {
-      if (linkCancelled.destination || !nextDestination) return;
-      const hasOption = Array.from(destinationSelect.options).some((opt) => opt.value === nextDestination);
+    function applyDestinationValue(nextDestination) {
+      const dest = String(nextDestination || '').trim();
+      if (!dest) return;
+      const hasOption = Array.from(destinationSelect.options).some((opt) => opt.value === dest);
       if (hasOption) {
-        destinationSelect.value = nextDestination;
+        destinationSelect.value = dest;
       }
     }
 
@@ -1409,6 +1413,7 @@
         phoneInput.value = '';
         siteNameInput.value = '';
         siteAddressInput.value = '';
+        refreshContactPersonSuggestions('');
         refreshGlobalSuggestions();
         refreshAllItemProductLists();
         renderCustomerHistoryLookup();
@@ -1416,10 +1421,11 @@
       }
 
       const contactInfo = getMasterContactEntries(selectedUser);
+      refreshContactPersonSuggestions(selectedUser);
 
       if (!contactInfo.matchedUser) {
         contactPersonInput.value = '';
-        applyPhoneIfAllowed('');
+        phoneInput.value = '';
         siteAddressInput.value = '';
         refreshGlobalSuggestions();
         refreshAllItemProductLists();
@@ -1438,7 +1444,7 @@
       siteAddressInput.value = '';
 
       if (!latestOrder && contactInfo.names.length === 0 && !contactInfo.hasBlank) {
-        applyPhoneIfAllowed('');
+        phoneInput.value = '';
         refreshGlobalSuggestions();
         refreshAllItemProductLists();
         renderCustomerHistoryLookup();
@@ -1452,11 +1458,13 @@
       );
       const basePool = exactContactRows.length > 0 ? exactContactRows : sameUserRows;
 
-      const latestPhone = ((exactContactRows.find((r) => r.phone) || {}).phone || '');
-      applyPhoneIfAllowed(latestPhone);
+      const latestPhone =
+        ((exactContactRows.find((r) => String(r.phone || '').trim()) || {}).phone || '') ||
+        ((sameUserRows.find((r) => String(r.phone || '').trim()) || {}).phone || '');
+      phoneInput.value = String(latestPhone || '').trim();
 
       const targetForMeta = basePool[0] || latestOrder || {};
-      applyDestinationIfAllowed(targetForMeta.destination);
+      applyDestinationValue(targetForMeta.destination);
       if (targetForMeta.deliveryRequest !== undefined) {
         setDeliveryRequestSelectValue(targetForMeta.deliveryRequest || '');
       }
@@ -1478,40 +1486,50 @@
       const selectedContact = contactPersonInput.value.trim();
 
       if (!selectedUser) {
+        refreshContactPersonSuggestions('');
         refreshGlobalSuggestions();
         return;
       }
+
+      refreshContactPersonSuggestions(selectedUser);
 
       const orders = catalogState.customerOrders || [];
       const sameUserRows = orders.filter((o) => String(o.userName || '').trim() === selectedUser);
       if (sameUserRows.length === 0) {
-        applyPhoneIfAllowed('');
+        phoneInput.value = '';
         refreshGlobalSuggestions();
         return;
       }
 
-      const exactRows = sameUserRows.filter(
-        (o) => String(o.contactPerson || '').trim() === selectedContact
-      );
+      const exactRows = selectedContact
+        ? sameUserRows.filter((o) => String(o.contactPerson || '').trim() === selectedContact)
+        : sameUserRows.filter((o) => !String(o.contactPerson || '').trim());
 
       const targetRow = exactRows[0] || sameUserRows[0];
 
-      const nextPhone = ((exactRows.find((r) => r.phone) || {}).phone || '');
-      applyPhoneIfAllowed(nextPhone);
+      const nextPhone =
+        ((exactRows.find((r) => String(r.phone || '').trim()) || {}).phone || '') ||
+        ((sameUserRows.find((r) => String(r.phone || '').trim()) || {}).phone || '');
+      phoneInput.value = String(nextPhone || '').trim();
 
-      applyDestinationIfAllowed(targetRow.destination);
-      if (targetRow.deliveryRequest !== undefined) {
-        setDeliveryRequestSelectValue(targetRow.deliveryRequest || '');
+      const nextDestination = String((targetRow && targetRow.destination) || '').trim();
+      if (nextDestination) {
+        applyDestinationValue(nextDestination);
+      }
+
+      const nextDeliveryRequest = String((targetRow && targetRow.deliveryRequest) || '').trim();
+      if (nextDeliveryRequest) {
+        setDeliveryRequestSelectValue(nextDeliveryRequest);
       }
 
       refreshGlobalSuggestions();
 
       if (selectedContact && exactRows.length > 0) {
-        statusText.textContent = `「${selectedUser} / ${selectedContact}」に一致する電話番号・届け先を反映しました`;
-      } else if (!selectedContact) {
-        statusText.textContent = `「${selectedUser}」の担当者を空白に設定しました`;
+        statusText.textContent = `「${selectedUser} / ${selectedContact}」に合わせて電話番号・届け先を反映しました`;
+      } else if (selectedContact) {
+        statusText.textContent = `「${selectedContact}」の個別行がないため、「${selectedUser}」の登録情報を反映しました`;
       } else {
-        statusText.textContent = `「${selectedContact}」の個別登録番号がないため、手入力のまま維持しました`;
+        statusText.textContent = `「${selectedUser}」の担当者（空白）に合わせて情報を反映しました`;
       }
     }
 
@@ -1554,7 +1572,7 @@
       }
 
       const nextDestination = targetRow ? (targetRow.destination || '') : '';
-      applyDestinationIfAllowed(nextDestination);
+      applyDestinationValue(nextDestination);
 
       const nextDeliveryRequest = targetRow && targetRow.deliveryRequest !== undefined
         ? targetRow.deliveryRequest
@@ -1610,6 +1628,7 @@
         if (userNameInput.value.trim() && !editingOrderId) {
           applyCustomerHistoryAutofill();
         } else {
+          refreshContactPersonSuggestions(userNameInput.value.trim());
           renderCustomerHistoryLookup();
         }
 
@@ -2244,17 +2263,23 @@
         if (!el) return;
 
         if (targetId === 'userName') {
-          linkCancelled.phone = false;
-          linkCancelled.destination = false;
           el.value = '';
           contactPersonInput.value = '';
           phoneInput.value = '';
           siteNameInput.value = '';
           siteAddressInput.value = '';
+          refreshContactPersonSuggestions('');
           refreshGlobalSuggestions();
           refreshAllItemProductLists();
           renderCustomerHistoryLookup();
           statusText.textContent = '「ユーザー名」を削除しました';
+          return;
+        }
+
+        if (targetId === 'contactPerson') {
+          el.value = '';
+          applyCustomerByContactAutofill();
+          statusText.textContent = '「担当者」を削除しました';
           return;
         }
 
@@ -2267,33 +2292,10 @@
           return;
         }
 
-        if (targetId === 'phone') {
-          linkCancelled.phone = true;
-          el.value = '';
-          phoneInput.focus();
-          statusText.textContent = '「電話番号」をキャンセルしました（自動連動停止中・手入力してください）';
-          return;
-        }
-
-        if (targetId === 'destination') {
-          linkCancelled.destination = true;
-          el.value = '';
-          statusText.textContent = '「届け先」をキャンセルしました（自動連動停止中）';
-          return;
-        }
-
         el.value = '';
         el.dispatchEvent(new Event('change', { bubbles: true }));
         statusText.textContent = `「${labelText}」を削除しました`;
       });
-    });
-
-    phoneInput.addEventListener('change', () => {
-      linkCancelled.phone = true;
-    });
-
-    destinationSelect.addEventListener('change', () => {
-      linkCancelled.destination = true;
     });
 
     issuerInput.addEventListener('change', async () => {
@@ -2319,8 +2321,6 @@
     });
 
     userNameInput.addEventListener('change', () => {
-      linkCancelled.phone = false;
-      linkCancelled.destination = false;
       applyCustomerHistoryAutofill();
     });
 
@@ -2352,25 +2352,18 @@
         tomorrow.setDate(today.getDate() + 1);
 
         if (preset === 'stock') {
-          linkCancelled.phone = false;
-          linkCancelled.destination = false;
           userNameInput.value = '在庫';
-          destinationSelect.value = '貴社';
-          linkCancelled.destination = true;
           applyCustomerHistoryAutofill();
+          destinationSelect.value = '貴社';
         } else if (preset === 'company-direct') {
           destinationSelect.value = '貴社直送';
-          linkCancelled.destination = true;
         } else if (preset === 'store') {
           destinationSelect.value = '店渡し';
-          linkCancelled.destination = true;
           document.getElementById('deliveryDate').value = formatDateYmd(today);
         } else if (preset === 'site') {
           destinationSelect.value = '現場';
-          linkCancelled.destination = true;
         } else if (preset === 'direct') {
           destinationSelect.value = '直送';
-          linkCancelled.destination = true;
         } else if (preset === 'tomorrow-am') {
           document.getElementById('deliveryDate').value = formatDateYmd(tomorrow);
           document.getElementById('deliveryTime').value = 'AM';
@@ -2380,8 +2373,6 @@
     });
 
     clearBasicBtn.addEventListener('click', () => {
-      linkCancelled.phone = false;
-      linkCancelled.destination = false;
       ['userName', 'contactPerson', 'phone', 'siteName', 'deliveryDate', 'orderSource', 'siteAddress', 'etcNote'].forEach((id) => {
         document.getElementById(id).value = '';
       });
@@ -2391,6 +2382,7 @@
       }
       document.getElementById('deliveryTime').value = '';
       destinationSelect.value = '貴社';
+      refreshContactPersonSuggestions('');
       refreshGlobalSuggestions();
       refreshAllItemProductLists();
       renderCustomerHistoryLookup();
