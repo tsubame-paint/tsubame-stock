@@ -598,6 +598,8 @@
   <datalist id="detailList">
     <option value="生ネタサンプル"></option>
     <option value="塗板"></option>
+    <option value="カタログ"></option>
+    <option value="見本帳"></option>
   </datalist>
   <datalist id="unitList">
     <option value="缶"></option>
@@ -643,12 +645,12 @@
       etcNote: '追加分、引き取り予定、時間指定の補足、納品条件など自由にご記入ください。',
       'メーカー': '塗料・資材メーカーを選択または入力します。選ぶと品名候補が絞り込まれます。',
       '品名': '商品名を選択または入力します。過去の注文履歴がある品名は、ユーザー・現場優先で艶・色・容量・単位が自動反映されます。',
-      '詳細': '「生ネタサンプル」「塗板」などの補足区分を入力・選択します。',
+      '詳細': '「生ネタサンプル」「塗板」「カタログ」「見本帳」などを選択・入力します。「塗板」は容量20×30・単位枚、「カタログ」「見本帳」は容量空白・単位枚が自動設定されます。',
       '艶': '艶指定（例：5F、艶有、艶消し、クリヤーなど）を入力・選択します。',
       '色': '色番・色名（例：SR-178、白、N-90など）を入力・選択します。',
-      '容量': '荷姿・容量（例：15kg、16L、4kgなど）を入力・選択します。',
+      '容量': '荷姿・容量（例：15kg、16L、4kg、20×30など）を入力・選択します。',
       '数量': 'カーソルが入ると自動で全選択されるため、そのまま数字を打ち換えられます（初期値は「1」）。',
-      '単位': '「缶」「本」「袋」「ケース」などの単位を入力・選択します（初期値は「缶」）。',
+      '単位': '「缶」「本」「袋」「ケース」「枚」などの単位を入力・選択します（初期値は「缶」）。',
       '摘要': '「在庫」「追加」などの明細メモを入力・選択します。過去履歴から反映した場合は「追加M/D」が自動入ります。'
     };
 
@@ -2115,6 +2117,25 @@
       }
     }
 
+    function applyDetailPreset(card) {
+      if (!card) return;
+      const detailInput = card.querySelector('[data-field="詳細"]');
+      const sizeInput = card.querySelector('[data-field="容量"]');
+      const unitInput = card.querySelector('[data-field="単位"]');
+      if (!detailInput || !sizeInput || !unitInput) return;
+
+      const detailVal = detailInput.value.trim();
+      if (detailVal === '塗板') {
+        sizeInput.value = '20×30';
+        unitInput.value = '枚';
+        statusText.textContent = `明細${card.dataset.index}：「塗板」に合わせて容量を「20×30」、単位を「枚」に設定しました`;
+      } else if (detailVal === 'カタログ' || detailVal === '見本帳') {
+        sizeInput.value = '';
+        unitInput.value = '枚';
+        statusText.textContent = `明細${card.dataset.index}：「${detailVal}」に合わせて容量を空白、単位を「枚」に設定しました`;
+      }
+    }
+
     function clearItemCard(card) {
       if (!card) return;
       ITEM_FIELDS.forEach((field) => {
@@ -2182,7 +2203,7 @@
               <button type="button" class="help-btn" data-help-key="詳細" aria-label="詳細の説明">？</button>
             </div>
             <div class="input-clear-wrap">
-              <input type="text" data-field="詳細" list="detailList" placeholder="生ネタサンプル / 塗板 など" />
+              <input type="text" data-field="詳細" list="detailList" placeholder="生ネタサンプル / 塗板 / カタログ / 見本帳" />
               <button type="button" class="field-clear-btn" data-clear-field="詳細" title="詳細を削除">×</button>
             </div>
             <div class="field-help-box" data-help-for="詳細"></div>
@@ -2268,6 +2289,7 @@
 
       const makerInput = card.querySelector('[data-field="メーカー"]');
       const nameInput = card.querySelector('[data-field="品名"]');
+      const detailInput = card.querySelector('[data-field="詳細"]');
       const qtyInput = card.querySelector('[data-field="数量"]');
 
       ITEM_FIELDS.forEach((field) => {
@@ -2329,12 +2351,19 @@
 
       nameInput.addEventListener('change', () => {
         applyProductHistoryFilter(card, true);
+        applyDetailPreset(card);
         const autoMaker = makerInput.value.trim();
         const activeUser = userNameInput.value.trim();
         statusText.textContent = activeUser
           ? `明細${card.dataset.index}：「${activeUser}」の履歴を優先して艶・色・容量を反映しました${autoMaker ? `（${autoMaker}）` : ''}`
           : `明細${card.dataset.index}：履歴から艶・色・容量を絞り込み、前回値を反映しました`;
       });
+
+      if (detailInput) {
+        detailInput.addEventListener('change', () => {
+          applyDetailPreset(card);
+        });
+      }
 
       card.querySelector('.add-item-below-btn').addEventListener('click', () => {
         addItemRow({ 数量: '1', 単位: '缶' }, { setActive: true, scrollIntoView: true });
