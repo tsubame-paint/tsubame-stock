@@ -475,13 +475,11 @@
         <div id="itemsContainer"></div>
       </div>
 
-      <!-- 3. 送信・次の入力 -->
+      <!-- 3. 送信 -->
       <div class="card">
         <div class="footer-bar">
           <div class="btn-group">
             <button type="submit" class="btn-primary" id="submitBtn">フォーム送信</button>
-            <button type="button" class="btn-secondary" id="nextOrderBtn">次の入力へ（発行者維持）</button>
-            <button type="button" class="btn-ghost" id="nextSameSiteBtn">同じ顧客・現場で明細だけ次へ</button>
           </div>
           <span id="statusText" class="sub">準備完了</span>
         </div>
@@ -735,8 +733,6 @@
     const recentOrderSelect = document.getElementById('recentOrderSelect');
     const editModeBadge = document.getElementById('editModeBadge');
     const exitEditModeBtn = document.getElementById('exitEditModeBtn');
-    const nextOrderBtn = document.getElementById('nextOrderBtn');
-    const nextSameSiteBtn = document.getElementById('nextSameSiteBtn');
     const submitBtn = document.getElementById('submitBtn');
 
     const issuerInput = document.getElementById('issuer');
@@ -1208,6 +1204,9 @@
         ['userName', 'contactPerson', 'phone', 'siteName', 'deliveryDate', 'orderSource', 'siteAddress', 'etcNote'].forEach((id) => {
           document.getElementById(id).value = '';
         });
+        if (customerHistoryFilterEl) {
+          customerHistoryFilterEl.value = '';
+        }
         setDeliveryRequestSelectValue('');
         document.getElementById('deliveryTime').value = '';
         destinationSelect.value = '貴社';
@@ -2239,16 +2238,6 @@
       statusText.textContent = '新規作成モードに戻しました';
     });
 
-    nextOrderBtn.addEventListener('click', () => {
-      resetForNextOrder({ keepCustomerAndSite: false, focusTarget: 'userName' });
-      statusText.textContent = '次の入力へ進みました（発行者設定は維持）';
-    });
-
-    nextSameSiteBtn.addEventListener('click', () => {
-      resetForNextOrder({ keepCustomerAndSite: true, focusTarget: 'maker1' });
-      statusText.textContent = '同じ顧客・現場のまま明細をリセットしました';
-    });
-
     document.querySelectorAll('.field-clear-btn[data-clear-target]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const targetId = btn.dataset.clearTarget;
@@ -2441,8 +2430,8 @@
       saveRecentOrder(data);
       lastSyncedIssuerKey = `${gasUrl}::${deviceId}::${sentIssuer}`;
 
-      resetForNextOrder({ keepCustomerAndSite: true, focusTarget: 'maker1' });
-      statusText.textContent = `バックグラウンド送信中（${sentUser} ${sentSite} ${sentItem}）— そのまま次の明細を入力できます`;
+      resetForNextOrder({ keepCustomerAndSite: false, focusTarget: 'userName' });
+      statusText.textContent = `バックグラウンド送信中（${sentUser} ${sentSite} ${sentItem}）— 発行者を維持し次の注文を入力できます`;
 
       fetch(gasUrl, {
         method: 'POST',
@@ -2452,8 +2441,8 @@
       })
         .then(() => {
           statusText.textContent = isUpdate
-            ? `更新送信完了（${sentUser} ${sentSite} ${sentItem}）— 次の明細を入力中`
-            : `送信完了（${sentUser} ${sentSite} ${sentItem}）— 次の明細を入力中`;
+            ? `更新送信完了（${sentUser} ${sentSite} ${sentItem}）— 次の注文を入力できます`
+            : `送信完了（${sentUser} ${sentSite} ${sentItem}）— 次の注文を入力できます`;
           if (sentIssuer) {
             setTimeout(() => fetchOrdersByIssuerFromGas(sentIssuer), 1200);
           }
