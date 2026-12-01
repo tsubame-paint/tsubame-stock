@@ -626,7 +626,6 @@
     const STORAGE_KEY_CATALOG_CACHE = 'tsubame_order_catalog_cache_v1';
     const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbzm90lWQziIqNVPqeThucWMkRm84HJ-hZCbjDXOyR8hxIWueGwEJViiPR28qNLm9Q/exec';
 
-    // 各「？」タップ時に表示する説明文（必要に応じてここを書き換えて調整）
     const FIELD_HELP_TEXTS = {
       recentOrder: '同じ発行者で最近送信した注文を呼び出せます。選択するとフォームに内容が読み込まれ、再送信で上書き更新できます。',
       editMode: '新規作成中か、過去送信データの編集中かを表示します。編集をやめる場合は「新規入力モードに戻す」を押してください。',
@@ -648,7 +647,7 @@
       '艶': '艶指定（例：5F、艶有、艶消し、クリヤーなど）を入力・選択します。',
       '色': '色番・色名（例：SR-178、白、N-90など）を入力・選択します。',
       '容量': '荷姿・容量（例：15kg、16L、4kgなど）を入力・選択します。',
-      '数量': '注文数を数値で入力します（初期値は「1」）。',
+      '数量': 'カーソルが入ると自動で全選択されるため、そのまま数字を打ち換えられます（初期値は「1」）。',
       '単位': '「缶」「本」「袋」「ケース」などの単位を入力・選択します（初期値は「缶」）。',
       '摘要': '「在庫」「追加」などの明細メモを入力・選択します。過去履歴から反映した場合は「追加M/D」が自動入ります。'
     };
@@ -2269,6 +2268,7 @@
 
       const makerInput = card.querySelector('[data-field="メーカー"]');
       const nameInput = card.querySelector('[data-field="品名"]');
+      const qtyInput = card.querySelector('[data-field="数量"]');
 
       ITEM_FIELDS.forEach((field) => {
         const input = card.querySelector(`[data-field="${field}"]`);
@@ -2279,6 +2279,24 @@
           input.value = '1';
         }
       });
+
+      if (qtyInput) {
+        const selectQtyValue = () => {
+          if (!String(qtyInput.value || '').trim()) return;
+          try {
+            qtyInput.select();
+          } catch (e) {}
+        };
+        qtyInput.addEventListener('focus', () => {
+          requestAnimationFrame(selectQtyValue);
+        });
+        qtyInput.addEventListener('mouseup', (e) => {
+          if (qtyInput.selectionStart === qtyInput.selectionEnd) {
+            e.preventDefault();
+            selectQtyValue();
+          }
+        });
+      }
 
       card.querySelectorAll('.help-btn[data-help-key]').forEach((btn) => {
         btn.addEventListener('click', (e) => {
