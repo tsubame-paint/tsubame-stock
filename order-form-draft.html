@@ -1154,7 +1154,7 @@
       destinationSelect.value = p['届け先'] || '貴社';
       setDeliveryRequestSelectValue(p['配達依頼'] || '');
       orderSourceInput.value = p['発注先'] || '';
-      siteAddressInput.value = siteNameInput.value.trim() ? (p['現場住所'] || '') : '';
+      siteAddressInput.value = p['現場住所'] || '';
       document.getElementById('etcNote').value = p['etc.'] || '';
 
       const rows = [];
@@ -1193,7 +1193,7 @@
       const savedContact = contactPersonInput.value;
       const savedPhone = phoneInput.value;
       const savedSite = siteNameInput.value;
-      const savedAddress = savedSite.trim() ? siteAddressInput.value : '';
+      const savedAddress = siteAddressInput.value;
       const savedDest = destinationSelect.value;
 
       setEditMode('');
@@ -1257,14 +1257,13 @@
       const orders = catalogState.customerOrders || [];
       const selectedUser = userNameInput.value.trim();
       const selectedSite = siteNameInput.value.trim();
-      if (!selectedSite) {
-        return [];
-      }
       if (!selectedUser) {
         return uniqueValues(orders.map((o) => o.siteAddress));
       }
       const sameUserRows = orders.filter((o) => String(o.userName || '').trim() === selectedUser);
-      const siteRows = sameUserRows.filter((o) => String(o.siteName || '').trim() === selectedSite);
+      const siteRows = selectedSite
+        ? sameUserRows.filter((o) => String(o.siteName || '').trim() === selectedSite)
+        : [];
       const preferred = siteRows.length > 0 ? siteRows : sameUserRows;
       return uniqueValues(
         preferred.map((r) => r.siteAddress)
@@ -1425,7 +1424,7 @@
         refreshGlobalSuggestions();
         refreshAllItemProductLists();
         renderCustomerHistoryLookup();
-        statusText.textContent = `「${selectedUser}」は顧客マスター未登録です（担当者・電話番号・現場名は手入力可）`;
+        statusText.textContent = `「${selectedUser}」は顧客マスター未登録です（担当者・電話番号・現場名・現場住所は手入力可）`;
         return;
       }
 
@@ -1521,11 +1520,10 @@
       const selectedSite = siteNameInput.value.trim();
 
       if (!selectedSite) {
-        siteAddressInput.value = '';
         refreshGlobalSuggestions();
         refreshAllItemProductLists();
         renderCustomerHistoryLookup();
-        statusText.textContent = '「現場名」が外れたため、「現場住所」をクリアし、ユーザーの全履歴を表示しています';
+        statusText.textContent = '「現場名」が空のため、現場住所は入力値を維持し、ユーザーの全履歴を表示しています';
         return;
       }
 
@@ -2189,7 +2187,7 @@
       }
       payload['担当者'] = contactPersonInput.value.trim();
       payload['現場名'] = siteNameInput.value.trim();
-      payload['現場住所'] = payload['現場名'] ? siteAddressInput.value.trim() : '';
+      payload['現場住所'] = siteAddressInput.value.trim();
       payload['配達依頼'] = deliveryRequestSelect ? deliveryRequestSelect.value : '';
       if (payload['希望納期']) {
         payload['希望納期'] = payload['希望納期'].replace(/-/g, '/');
@@ -2262,11 +2260,10 @@
 
         if (targetId === 'siteName') {
           el.value = '';
-          siteAddressInput.value = '';
           refreshGlobalSuggestions();
           refreshAllItemProductLists();
           renderCustomerHistoryLookup();
-          statusText.textContent = '「現場名」を削除し、「現場住所」をクリアしました（ユーザーの全履歴を表示中）';
+          statusText.textContent = '「現場名」を削除しました（現場住所は維持・ユーザーの全履歴を表示中）';
           return;
         }
 
@@ -2333,7 +2330,6 @@
 
     siteNameInput.addEventListener('input', () => {
       if (!siteNameInput.value.trim()) {
-        siteAddressInput.value = '';
         renderCustomerHistoryLookup();
       }
     });
