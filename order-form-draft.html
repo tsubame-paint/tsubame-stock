@@ -650,7 +650,7 @@
       '艶': '艶指定（例：5F、艶有、艶消し、クリヤーなど）を入力・選択します。',
       '色': '色番・色名（例：SR-178、白、N-90など）を入力・選択します。',
       '容量': '荷姿・容量（例：15kg、16L、4kg、20×30など）を入力・選択します。',
-      '数量': '数値を直接入力できます（初期値は「1」）。マウスホイールでの誤増減は抑止しています。',
+      '数量': 'カーソルを当てると自動で全選択されます（初期値は「1」）。マウスホイールでの誤増減は抑止しています。',
       '単位': '「缶」「本」「袋」「ケース」「枚」「部」などの単位を入力・選択します（初期値は「缶」）。',
       '摘要': '「在庫」「追加」などの明細メモを入力・選択します。過去履歴から反映した場合は「追加M/D」が自動入ります。'
     };
@@ -2313,11 +2313,39 @@
       });
 
       if (qtyInput) {
+        let blockNextMouseUp = false;
+
         qtyInput.addEventListener('wheel', (e) => {
           if (document.activeElement === qtyInput) {
             e.preventDefault();
           }
         }, { passive: false });
+
+        qtyInput.addEventListener('mousedown', () => {
+          if (document.activeElement !== qtyInput) {
+            blockNextMouseUp = true;
+          }
+        });
+
+        qtyInput.addEventListener('mouseup', (e) => {
+          if (blockNextMouseUp) {
+            blockNextMouseUp = false;
+            e.preventDefault();
+            try {
+              qtyInput.select();
+            } catch (err) {}
+          }
+        });
+
+        qtyInput.addEventListener('focus', () => {
+          setTimeout(() => {
+            if (document.activeElement === qtyInput && String(qtyInput.value || '').trim() !== '') {
+              try {
+                qtyInput.select();
+              } catch (err) {}
+            }
+          }, 0);
+        });
       }
 
       card.querySelectorAll('.help-btn[data-help-key]').forEach((btn) => {
