@@ -191,6 +191,33 @@
       cursor: pointer;
     }
     .chip:hover { background: #eff6ff; border-color: #93c5fd; color: var(--primary); }
+    .direct-delivery-box {
+      display: none;
+      margin-top: 10px;
+      padding: 12px;
+      border: 1px solid #93c5fd;
+      border-radius: 8px;
+      background: #eff6ff;
+    }
+    .direct-delivery-head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .direct-delivery-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: #1e40af;
+    }
+    .direct-delivery-tools {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
     .history-lookup-box {
       margin-bottom: 12px;
       padding: 10px 12px;
@@ -594,6 +621,45 @@
           </div>
         </div>
 
+        <!-- 「届け先：直送」選択時のみ表示される専用エリア（端末控え保存対応） -->
+        <div id="directDeliveryFields" class="direct-delivery-box">
+          <div class="direct-delivery-head">
+            <strong class="direct-delivery-title">
+              直送先情報（「届け先：直送」選択時のみ入力・端末控え保存）
+            </strong>
+            <div class="direct-delivery-tools">
+              <select id="savedDirectPresetSelect" style="width: auto; max-width: 300px; padding: 4px 8px; font-size: 12px;">
+                <option value="">-- 端末の控えから呼出 --</option>
+              </select>
+              <button type="button" class="btn-ghost" id="copyFromSiteBtn">現場住所・電話を反映</button>
+            </div>
+          </div>
+          <div class="grid-2">
+            <div class="field">
+              <div class="label-row">
+                <label for="directAddress">直送住所</label>
+                <button type="button" class="help-btn" data-help-key="directAddress" aria-label="直送住所の説明">？</button>
+              </div>
+              <div class="input-clear-wrap">
+                <input id="directAddress" name="直送住所" type="text" list="siteAddressList" placeholder="直送先の住所を入力" />
+                <button type="button" class="field-clear-btn" data-clear-target="directAddress" data-label="直送住所" title="直送住所を削除">×</button>
+              </div>
+              <div class="field-help-box" data-help-for="directAddress"></div>
+            </div>
+            <div class="field">
+              <div class="label-row">
+                <label for="directPhone">直送先電話番号</label>
+                <button type="button" class="help-btn" data-help-key="directPhone" aria-label="直送先電話番号の説明">？</button>
+              </div>
+              <div class="input-clear-wrap">
+                <input id="directPhone" name="直送先電話番号" type="tel" autocomplete="off" placeholder="直送先の電話番号を入力" />
+                <button type="button" class="field-clear-btn" data-clear-target="directPhone" data-label="直送先電話番号" title="直送先電話番号を削除">×</button>
+              </div>
+              <div class="field-help-box" data-help-for="directPhone"></div>
+            </div>
+          </div>
+        </div>
+
         <div class="field" style="margin-top: 10px;">
           <div class="label-row">
             <label for="etcNote">etc.（備考・追加／引き取り／納品条件）</label>
@@ -704,6 +770,7 @@
     const STORAGE_KEY_RECENT_ORDERS = 'tsubame_recent_orders_v1';
     const STORAGE_KEY_CATALOG_CACHE = 'tsubame_order_catalog_cache_v1';
     const STORAGE_KEY_BACKUP_PAYLOAD = 'tsubame_order_backup_payload_v1';
+    const STORAGE_KEY_DIRECT_HISTORY = 'tsubame_direct_delivery_history_v1';
     const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbzm90lWQziIqNVPqeThucWMkRm84HJ-hZCbjDXOyR8hxIWueGwEJViiPR28qNLm9Q/exec';
 
     const FIELD_HELP_TEXTS = {
@@ -717,9 +784,11 @@
       siteAddress: '現場名の選択に連動して自動入力されます。未登録の現場や個別指定がある場合は直接入力してください。',
       deliveryDate: '納品希望日を指定します。クイック入力の「店渡し（本日）」「明日AM」でも自動入力できます。',
       deliveryTime: '「指定なし」「AM」「PM」「至急」から希望の時間帯を選択します。',
-      destination: '「貴社」「貴社直送」「現場」「現場直送」「店渡し」「直送」「その他」から納品先区分を選択します。',
+      destination: '「貴社」「貴社直送」「現場」「現場直送」「店渡し」「直送」「その他」から納品先区分を選択します。「直送」を選ぶと直送住所・直送先電話番号欄が表示されます。',
       deliveryRequest: '配達手配や拠点の指示がある場合に選択します（フォーム管理マスター連動）。',
       orderSource: 'メーカーや仕入先など、発注先を指定する場合に選択または入力します。',
+      directAddress: '「届け先」で「直送」を選んだときに入力する直送先の住所です。入力・送信時に端末内へ控え保存されます。',
+      directPhone: '「届け先」で「直送」を選んだときに入力する直送先の電話番号です。入力・送信時に端末内へ控え保存されます。',
       etcNote: '追加分、引き取り予定、時間指定の補足、納品条件など自由にご記入ください。',
       'メーカー': '塗料・資材メーカーを選択または入力します。選ぶと品名候補が絞り込まれます。',
       '品名': '商品名を選択または入力します。過去の注文履歴がある品名は、ユーザー・現場優先で艶・色・容量・単位が自動反映されます。',
@@ -1101,6 +1170,12 @@
     const orderSourceInput = document.getElementById('orderSource');
     const orderSourceListEl = document.getElementById('orderSourceList');
 
+    const directDeliveryFieldsEl = document.getElementById('directDeliveryFields');
+    const directAddressInput = document.getElementById('directAddress');
+    const directPhoneInput = document.getElementById('directPhone');
+    const savedDirectPresetSelect = document.getElementById('savedDirectPresetSelect');
+    const copyFromSiteBtn = document.getElementById('copyFromSiteBtn');
+
     const customerHistoryTitleEl = document.getElementById('customerHistoryTitle');
     const activeDetailTargetBadgeEl = document.getElementById('activeDetailTargetBadge');
     const customerHistoryFilterEl = document.getElementById('customerHistoryFilter');
@@ -1110,6 +1185,68 @@
     const clearBasicBtn = document.getElementById('clearBasicBtn');
     const statusText = document.getElementById('statusText');
     const orderForm = document.getElementById('orderForm');
+
+    function getSavedDirectHistory() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY_DIRECT_HISTORY);
+        const list = raw ? JSON.parse(raw) : [];
+        return Array.isArray(list) ? list : [];
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function saveDirectHistoryEntry(entry = {}) {
+      const address = String(entry.address || (directAddressInput && directAddressInput.value) || '').trim();
+      const phone = String(entry.phone || (directPhoneInput && directPhoneInput.value) || '').trim();
+      if (!address && !phone) return;
+
+      const userName = String(entry.userName || (userNameInput && userNameInput.value) || '').trim();
+      const siteName = String(entry.siteName || (siteNameInput && siteNameInput.value) || '').trim();
+      const key = `${normalizeText(userName)}::${normalizeText(siteName)}::${normalizeText(address)}::${normalizeText(phone)}`;
+
+      const list = getSavedDirectHistory().filter((item) => item.key !== key);
+      list.unshift({
+        key,
+        userName,
+        siteName,
+        address,
+        phone,
+        updatedAt: new Date().toLocaleDateString('ja-JP', { month: 'numeric', day: 'numeric' })
+      });
+
+      try {
+        localStorage.setItem(STORAGE_KEY_DIRECT_HISTORY, JSON.stringify(list.slice(0, 30)));
+      } catch (e) {}
+
+      renderSavedDirectPresetSelect();
+    }
+
+    function renderSavedDirectPresetSelect() {
+      if (!savedDirectPresetSelect) return;
+      const list = getSavedDirectHistory();
+      savedDirectPresetSelect.innerHTML = '<option value="">-- 端末の控えから呼出 --</option>';
+
+      list.forEach((item, idx) => {
+        const opt = document.createElement('option');
+        opt.value = String(idx);
+        const head = [item.userName, item.siteName].filter(Boolean).join(' / ');
+        const spec = [item.address, item.phone].filter(Boolean).join(' / ');
+        opt.textContent = `[${item.updatedAt || ''}] ${head ? head + ' : ' : ''}${spec}`;
+        savedDirectPresetSelect.appendChild(opt);
+      });
+    }
+
+    function syncDirectDeliveryVisibility({ clearWhenHidden = true } = {}) {
+      if (!directDeliveryFieldsEl || !destinationSelect) return;
+      const isDirect = destinationSelect.value.trim() === '直送';
+      directDeliveryFieldsEl.style.display = isDirect ? 'block' : 'none';
+
+      if (!isDirect && clearWhenHidden) {
+        if (directAddressInput) directAddressInput.value = '';
+        if (directPhoneInput) directPhoneInput.value = '';
+      }
+    }
 
     function setDeliveryRequestSelectValue(value) {
       if (!deliveryRequestSelect) return;
@@ -1472,6 +1609,8 @@
         p['届け先'],
         p['配達依頼'],
         p['発注先'],
+        p['直送住所'],
+        p['直送先電話番号'],
         p['etc.']
       ];
 
@@ -1605,6 +1744,9 @@
       destinationSelect.value = p['届け先'] || '貴社';
       setDeliveryRequestSelectValue(p['配達依頼'] || '');
       orderSourceInput.value = p['発注先'] || '';
+      if (directAddressInput) directAddressInput.value = p['直送住所'] || '';
+      if (directPhoneInput) directPhoneInput.value = p['直送先電話番号'] || '';
+      syncDirectDeliveryVisibility({ clearWhenHidden: false });
       document.getElementById('etcNote').value = p['etc.'] || '';
 
       const rows = [];
@@ -1653,7 +1795,7 @@
       }
 
       if (!keepCustomerAndSite) {
-        ['userName', 'contactPerson', 'phone', 'siteName', 'siteAddress', 'deliveryDate', 'orderSource', 'etcNote'].forEach((id) => {
+        ['userName', 'contactPerson', 'phone', 'siteName', 'siteAddress', 'deliveryDate', 'orderSource', 'directAddress', 'directPhone', 'etcNote'].forEach((id) => {
           document.getElementById(id).value = '';
         });
         if (customerHistoryFilterEl) {
@@ -1662,6 +1804,7 @@
         setDeliveryRequestSelectValue('');
         document.getElementById('deliveryTime').value = '';
         destinationSelect.value = '貴社';
+        syncDirectDeliveryVisibility({ clearWhenHidden: true });
         refreshContactPersonSuggestions('');
       } else {
         userNameInput.value = savedUser;
@@ -1670,6 +1813,11 @@
         siteNameInput.value = savedSite;
         siteAddressInput.value = savedAddress;
         destinationSelect.value = savedDest || '貴社';
+        if (destinationSelect.value.trim() !== '直送') {
+          if (directAddressInput) directAddressInput.value = '';
+          if (directPhoneInput) directPhoneInput.value = '';
+        }
+        syncDirectDeliveryVisibility({ clearWhenHidden: true });
         document.getElementById('etcNote').value = '';
         refreshContactPersonSuggestions(savedUser);
       }
@@ -1933,6 +2081,7 @@
       if (targetForMeta.deliveryRequest !== undefined) {
         setDeliveryRequestSelectValue(targetForMeta.deliveryRequest || '');
       }
+      syncDirectDeliveryVisibility({ clearWhenHidden: true });
 
       const siteCandidates = getFilteredSiteNames(selectedUser);
       refreshGlobalSuggestions();
@@ -1980,6 +2129,7 @@
       const nextDestination = String((targetRow && targetRow.destination) || '').trim();
       if (nextDestination) {
         applyDestinationValue(nextDestination);
+        syncDirectDeliveryVisibility({ clearWhenHidden: true });
       }
 
       const nextDeliveryRequest = String((targetRow && targetRow.deliveryRequest) || '').trim();
@@ -2046,6 +2196,7 @@
       if (nextDeliveryRequest) {
         setDeliveryRequestSelectValue(nextDeliveryRequest);
       }
+      syncDirectDeliveryVisibility({ clearWhenHidden: true });
 
       refreshGlobalSuggestions();
       refreshAllItemProductLists();
@@ -2852,6 +3003,9 @@
       payload['現場名'] = siteNameInput.value.trim();
       payload['現場住所'] = siteAddressInput.value.trim();
       payload['配達依頼'] = deliveryRequestSelect ? deliveryRequestSelect.value : '';
+      const isDirect = String(destinationSelect.value || '').trim() === '直送';
+      payload['直送住所'] = isDirect && directAddressInput ? directAddressInput.value.trim() : '';
+      payload['直送先電話番号'] = isDirect && directPhoneInput ? directPhoneInput.value.trim() : '';
       if (payload['希望納期']) {
         payload['希望納期'] = payload['希望納期'].replace(/-/g, '/');
       }
@@ -2991,6 +3145,48 @@
       setStatus('新規作成モードに戻しました');
     });
 
+    destinationSelect.addEventListener('change', () => {
+      syncDirectDeliveryVisibility({ clearWhenHidden: true });
+    });
+
+    if (directAddressInput) {
+      directAddressInput.addEventListener('change', () => {
+        saveDirectHistoryEntry();
+      });
+    }
+
+    if (directPhoneInput) {
+      directPhoneInput.addEventListener('change', () => {
+        saveDirectHistoryEntry();
+      });
+    }
+
+    if (savedDirectPresetSelect) {
+      savedDirectPresetSelect.addEventListener('change', () => {
+        const idx = Number(savedDirectPresetSelect.value);
+        const list = getSavedDirectHistory();
+        const picked = Number.isInteger(idx) && idx >= 0 ? list[idx] : null;
+        if (!picked) return;
+        if (directAddressInput) directAddressInput.value = picked.address || '';
+        if (directPhoneInput) directPhoneInput.value = picked.phone || '';
+        savedDirectPresetSelect.value = '';
+        setStatus('端末の控えから直送住所・直送先電話番号を呼び出しました');
+      });
+    }
+
+    if (copyFromSiteBtn) {
+      copyFromSiteBtn.addEventListener('click', () => {
+        if (directAddressInput && siteAddressInput) {
+          directAddressInput.value = siteAddressInput.value.trim();
+        }
+        if (directPhoneInput && phoneInput) {
+          directPhoneInput.value = phoneInput.value.trim();
+        }
+        saveDirectHistoryEntry();
+        setStatus('現在の現場住所・電話番号を直送先欄へ反映しました');
+      });
+    }
+
     document.querySelectorAll('.field-clear-btn[data-clear-target]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const targetId = btn.dataset.clearTarget;
@@ -3093,15 +3289,20 @@
           userNameInput.value = '在庫';
           applyCustomerHistoryAutofill();
           destinationSelect.value = '貴社';
+          syncDirectDeliveryVisibility({ clearWhenHidden: true });
         } else if (preset === 'company-direct') {
           destinationSelect.value = '貴社直送';
+          syncDirectDeliveryVisibility({ clearWhenHidden: true });
         } else if (preset === 'store') {
           destinationSelect.value = '店渡し';
           document.getElementById('deliveryDate').value = formatDateYmd(today);
+          syncDirectDeliveryVisibility({ clearWhenHidden: true });
         } else if (preset === 'site') {
           destinationSelect.value = '現場';
+          syncDirectDeliveryVisibility({ clearWhenHidden: true });
         } else if (preset === 'direct') {
           destinationSelect.value = '直送';
+          syncDirectDeliveryVisibility({ clearWhenHidden: false });
         } else if (preset === 'tomorrow-am') {
           document.getElementById('deliveryDate').value = formatDateYmd(tomorrow);
           document.getElementById('deliveryTime').value = 'AM';
@@ -3111,7 +3312,7 @@
     });
 
     clearBasicBtn.addEventListener('click', () => {
-      ['userName', 'contactPerson', 'phone', 'siteName', 'siteAddress', 'deliveryDate', 'orderSource', 'etcNote'].forEach((id) => {
+      ['userName', 'contactPerson', 'phone', 'siteName', 'siteAddress', 'deliveryDate', 'orderSource', 'directAddress', 'directPhone', 'etcNote'].forEach((id) => {
         document.getElementById(id).value = '';
       });
       setDeliveryRequestSelectValue('');
@@ -3120,11 +3321,12 @@
       }
       document.getElementById('deliveryTime').value = '';
       destinationSelect.value = '貴社';
+      syncDirectDeliveryVisibility({ clearWhenHidden: true });
       refreshContactPersonSuggestions('');
       refreshGlobalSuggestions();
       refreshAllItemProductLists();
       renderCustomerHistoryLookup();
-      setStatus('基本情報をクリアしました（端末の発行者設定は維持）');
+      setStatus('基本情報をクリアしました（端末の発行者設定・直送控えは維持）');
     });
 
     orderForm.addEventListener('keydown', (e) => {
@@ -3156,6 +3358,14 @@
       const targetOrderId = isUpdate ? editingOrderId : generateClientOrderId();
       const mode = isUpdate ? 'update' : 'create';
       const data = buildPayload(targetOrderId, mode);
+      if (data['届け先'] === '直送') {
+        saveDirectHistoryEntry({
+          userName: data['ユーザー名'],
+          siteName: data['現場名'],
+          address: data['直送住所'],
+          phone: data['直送先電話番号']
+        });
+      }
       const sentIssuer = String(data['発行者'] || '').trim();
       const sentUser = data['ユーザー名'] || '';
       const sentSite = data['現場名'] || '';
@@ -3205,6 +3415,8 @@
     restoreIssuerIfMissing({});
     restoreCatalogCache();
     refreshRestoreDraftButton();
+    renderSavedDirectPresetSelect();
+    syncDirectDeliveryVisibility({ clearWhenHidden: false });
     renderRecentOrderSelect();
     refreshGlobalSuggestions();
     addItemRow({ 数量: '1', 単位: '缶' }, { setActive: true, scrollIntoView: false, silent: true });
