@@ -415,6 +415,15 @@
               <label for="recentOrderSelect">直近の送信履歴から選択（ID不要・同一発行者共有）</label>
               <button type="button" class="help-btn" data-help-key="recentOrder" aria-label="直近の送信履歴の説明">？</button>
             </div>
+            <div class="input-clear-wrap" style="margin-bottom: 6px;">
+              <input
+                type="text"
+                id="recentOrderFilter"
+                placeholder="履歴を絞り込み（例：中澤 現場 ケンエース / 半角・全角・空白区切り対応）"
+                autocomplete="off"
+              />
+              <button type="button" class="field-clear-btn" id="clearRecentOrderFilterBtn" title="絞り込み条件をクリア">×</button>
+            </div>
             <select id="recentOrderSelect">
               <option value="">-- 選択するとフォームに読込 --</option>
             </select>
@@ -625,7 +634,7 @@
             <input
               type="text"
               id="customerHistoryFilter"
-              placeholder="品名・色・艶・容量・現場名・日付などで絞り込み..."
+              placeholder="スペース区切りで複数条件検索（例：N-90 15kg）..."
               style="max-width: 280px; padding: 5px 8px; font-size: 12px;"
             />
           </div>
@@ -698,7 +707,7 @@
     const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbzm90lWQziIqNVPqeThucWMkRm84HJ-hZCbjDXOyR8hxIWueGwEJViiPR28qNLm9Q/exec';
 
     const FIELD_HELP_TEXTS = {
-      recentOrder: '同じ発行者で最近送信した注文を呼び出せます。選択するとフォームに内容が読み込まれ、再送信で上書き更新できます。',
+      recentOrder: '同じ発行者で最近送信した注文を呼び出せます。上部の絞り込み欄でスペース区切りの複数条件検索（半角・全角対応）もできます。',
       editMode: '新規作成中か、過去送信データの編集中かを表示します。編集をやめる場合は「新規入力モードに戻す」を押してください。',
       issuer: 'この端末で入力した発行者を記憶します。送信後も維持され、同一発行者の送信履歴や端末登録に連動します。',
       userName: '注文元の顧客名または「在庫」を選択・入力します。選択すると担当者・電話番号・現場名候補や過去履歴が連動します。',
@@ -849,13 +858,21 @@
     const restoreDraftBtn = document.getElementById('restoreDraftBtn');
     const historyAutoAdvanceCheck = document.getElementById('historyAutoAdvanceCheck');
 
+    // 全角・半角、全角/半角カタカナ、空白・ハイフン表記ゆれを統一
     function normalizeText(str) {
       return String(str || '')
         .normalize('NFKC')
+        .replace(/[\u30a1-\u30f6]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0x60))
         .replace(/[\u3000\s]+/g, ' ')
         .replace(/[‐‑‒–—―−－]/g, '-')
         .trim()
         .toLowerCase();
+    }
+
+    function splitSearchKeywords(keyword) {
+      return normalizeText(keyword)
+        .split(/\s+/)
+        .filter(Boolean);
     }
 
     function showToast(message, type = 'info', durationMs = 3200) {
@@ -1063,6 +1080,8 @@
     const deviceId = getOrCreateDeviceId();
 
     const editHistoryCard = document.getElementById('editHistoryCard');
+    const recentOrderFilterInput = document.getElementById('recentOrderFilter');
+    const clearRecentOrderFilterBtn = document.getElementById('clearRecentOrderFilterBtn');
     const recentOrderSelect = document.getElementById('recentOrderSelect');
     const editModeBadge = document.getElementById('editModeBadge');
     const exitEditModeBtn = document.getElementById('exitEditModeBtn');
@@ -1217,7 +1236,7 @@
     function collectMatchingOrderHistory(userName, siteName, keyword = '') {
       const u = normalizeText(userName);
       const s = normalizeText(siteName);
-      const kw = normalizeText(keyword);
+      const keywords = splitSearchKeywords(keyword);
       const items = [];
 
       const histMap = catalogState.historyByProduct || {};
@@ -1247,18 +1266,22 @@
             unit: String(entry.unit || hist.defaultUnit || '缶').trim()
           };
 
-          if (kw) {
+          if (keywords.length > 0) {
             const hay = normalizeText([
               record.timestamp,
               record.userName,
               record.siteName,
               record.maker,
               record.name,
-              record.color,
+              record.detail,
               record.gloss,
-              record.size
+              record.color,
+              record.size,
+              record.unit
             ].join(' '));
-            if (!hay.includes(kw)) return;
+
+            const allMatched = keywords.every((kw) => hay.includes(kw));
+            if (!allMatched) return;
           }
 
           items.push(record);
@@ -1431,6 +1454,38 @@
       return mergeOrdersById(remoteIssuerOrders, localList, currentIssuer);
     }
 
+    function buildRecentOrderSearchText(entry) {
+      if (!entry || typeof entry !== 'object') return '';
+      const p = entry.payload && typeof entry.payload === 'object' ? entry.payload : {};
+      const parts = [
+        entry.savedAt,
+        entry.issuer,
+        entry.userName,
+        entry.siteName,
+        entry.firstProduct,
+        p['発行者'],
+        p['ユーザー名'],
+        p['担当者'],
+        p['電話番号'],
+        p['現場名'],
+        p['現場住所'],
+        p['届け先'],
+        p['配達依頼'],
+        p['発注先'],
+        p['etc.']
+      ];
+
+      for (let i = 1; i <= MAX_ITEMS; i++) {
+        ITEM_FIELDS.forEach((field) => {
+          if (p[`${field}${i}`]) {
+            parts.push(p[`${field}${i}`]);
+          }
+        });
+      }
+
+      return normalizeText(parts.join(' '));
+    }
+
     function saveRecentOrder(payload) {
       if (!payload || !payload.orderId) return;
       const now = new Date();
@@ -1455,12 +1510,31 @@
       const currentIssuer = issuerInput.value.trim();
       const list = getCombinedRecentOrders();
       const currentVal = recentOrderSelect.value;
+      const keywords = splitSearchKeywords(recentOrderFilterInput ? recentOrderFilterInput.value : '');
 
-      recentOrderSelect.innerHTML = currentIssuer
-        ? `<option value="">-- ${currentIssuer} の送信履歴から選択 --</option>`
-        : '<option value="">-- 選択するとフォームに読込 --</option>';
+      const filteredList = keywords.length === 0
+        ? list
+        : list.filter((entry) => {
+            const hay = buildRecentOrderSearchText(entry);
+            return keywords.every((kw) => hay.includes(kw));
+          });
 
-      list.forEach((entry) => {
+      recentOrderSelect.innerHTML = '';
+
+      const placeholderOpt = document.createElement('option');
+      placeholderOpt.value = '';
+      if (keywords.length > 0) {
+        placeholderOpt.textContent = filteredList.length > 0
+          ? `-- 絞り込み結果 ${filteredList.length}件から選択 --`
+          : '-- 一致する送信履歴がありません --';
+      } else if (currentIssuer) {
+        placeholderOpt.textContent = `-- ${currentIssuer} の送信履歴から選択（${list.length}件） --`;
+      } else {
+        placeholderOpt.textContent = `-- 選択するとフォームに読込（${list.length}件） --`;
+      }
+      recentOrderSelect.appendChild(placeholderOpt);
+
+      filteredList.forEach((entry) => {
         const opt = document.createElement('option');
         opt.value = entry.orderId;
         const summary = [entry.userName, entry.siteName, entry.firstProduct].filter(Boolean).join(' / ');
@@ -1470,6 +1544,8 @@
 
       if (currentVal && Array.from(recentOrderSelect.options).some((o) => o.value === currentVal)) {
         recentOrderSelect.value = currentVal;
+      } else {
+        recentOrderSelect.value = '';
       }
     }
 
@@ -1572,6 +1648,9 @@
       const savedDest = destinationSelect.value;
 
       setEditMode('');
+      if (recentOrderFilterInput) {
+        recentOrderFilterInput.value = '';
+      }
 
       if (!keepCustomerAndSite) {
         ['userName', 'contactPerson', 'phone', 'siteName', 'siteAddress', 'deliveryDate', 'orderSource', 'etcNote'].forEach((id) => {
@@ -1596,6 +1675,7 @@
       }
 
       issuerInput.value = savedIssuer;
+      renderRecentOrderSelect();
       itemsContainer.innerHTML = '';
       activeItemCard = null;
       addItemRow({ 数量: '1', 単位: '缶' }, { setActive: true, scrollIntoView: false, silent: true });
@@ -2870,6 +2950,22 @@
         clearBackupPayload();
         setStatus('退避していた未送信データを復元しました', 'success');
         showToast('退避データを復元しました', 'success');
+      });
+    }
+
+    if (recentOrderFilterInput) {
+      recentOrderFilterInput.addEventListener('input', () => {
+        renderRecentOrderSelect();
+      });
+    }
+
+    if (clearRecentOrderFilterBtn) {
+      clearRecentOrderFilterBtn.addEventListener('click', () => {
+        if (recentOrderFilterInput) {
+          recentOrderFilterInput.value = '';
+        }
+        renderRecentOrderSelect();
+        recentOrderFilterInput?.focus();
       });
     }
 
