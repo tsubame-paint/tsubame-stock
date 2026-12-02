@@ -14,6 +14,8 @@
       --primary: #1d4ed8;
       --primary-hover: #1e40af;
       --danger: #dc2626;
+      --success: #15803d;
+      --warn: #b45309;
       --chip-bg: #f8fafc;
       --chip-border: #cbd5e1;
       --edit-bg: #eff6ff;
@@ -216,6 +218,21 @@
       font-size: 11px;
       font-weight: 700;
     }
+    .history-auto-advance-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 12px;
+      font-weight: 600;
+      color: #334155;
+      cursor: pointer;
+      user-select: none;
+    }
+    .history-auto-advance-label input[type="checkbox"] {
+      width: auto;
+      margin: 0;
+      cursor: pointer;
+    }
     .history-lookup-list {
       max-height: 220px;
       overflow-y: auto;
@@ -319,6 +336,8 @@
     .btn-ghost:hover { background: #f1f5f9; }
     .btn-danger { background: #fee2e2; color: var(--danger); padding: 4px 9px; font-size: 12px; }
     .btn-danger:hover { background: #fecaca; }
+    .btn-restore { background: #fef3c7; border: 1px solid #f59e0b; color: #92400e; padding: 6px 11px; font-size: 12px; }
+    .btn-restore:hover { background: #fde68a; }
     .footer-bar {
       display: flex;
       flex-wrap: wrap;
@@ -328,14 +347,56 @@
     }
     .btn-group { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
     .mode-status { font-weight: 700; color: var(--primary); }
+    #statusText.is-sending { color: var(--primary); font-weight: 700; }
+    #statusText.is-success { color: var(--success); font-weight: 700; }
+    #statusText.is-error { color: var(--danger); font-weight: 700; }
+    #statusText.is-warn { color: var(--warn); font-weight: 700; }
+
+    .toast-container {
+      position: fixed;
+      top: 16px;
+      right: 16px;
+      z-index: 9999;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-width: min(380px, calc(100vw - 32px));
+      pointer-events: none;
+    }
+    .toast {
+      pointer-events: auto;
+      padding: 11px 14px;
+      border-radius: 8px;
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 700;
+      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.22);
+      background: #1e293b;
+      opacity: 0;
+      transform: translateY(-8px);
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+    .toast.is-visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    .toast.info { background: #1d4ed8; }
+    .toast.success { background: #15803d; }
+    .toast.warn { background: #b45309; }
+    .toast.error { background: #dc2626; }
   </style>
 </head>
 <body>
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
   <div class="container">
     <div class="topbar">
       <div>
         <h1>受注フォーム（GAS連動・v5）</h1>
         <div class="sub">端末ごとの発行者記憶・発行者マスター自動保管・送信後連続入力・履歴からの再編集対応</div>
+      </div>
+      <div class="btn-group">
+        <button type="button" class="btn-ghost" id="reloadCatalogBtn">マスター再読込</button>
       </div>
     </div>
 
@@ -556,6 +617,10 @@
             <div style="display:flex; flex-wrap:wrap; align-items:center; gap:8px;">
               <strong id="customerHistoryTitle" style="font-size: 13px;">過去の注文履歴（ユーザー・現場連動）</strong>
               <span class="history-target-pill" id="activeDetailTargetBadge">反映先：明細1</span>
+              <label class="history-auto-advance-label" title="履歴を反映したあと、次の空行（または次の明細）へ自動で反映先を進めます">
+                <input type="checkbox" id="historyAutoAdvanceCheck" checked />
+                連続反映（次行へ自動移動）
+              </label>
             </div>
             <input
               type="text"
@@ -577,6 +642,8 @@
         <div class="footer-bar">
           <div class="btn-group">
             <button type="submit" class="btn-primary" id="submitBtn">フォーム送信</button>
+            <button type="button" class="btn-secondary" id="submitKeepCustomerBtn">送信して同顧客で連続入力</button>
+            <button type="button" class="btn-restore" id="restoreDraftBtn" style="display:none;">退避データを復元</button>
           </div>
           <span id="statusText" class="sub">準備完了</span>
         </div>
@@ -627,6 +694,7 @@
     const STORAGE_KEY_DEVICE_ID = 'tsubame_device_id_v1';
     const STORAGE_KEY_RECENT_ORDERS = 'tsubame_recent_orders_v1';
     const STORAGE_KEY_CATALOG_CACHE = 'tsubame_order_catalog_cache_v1';
+    const STORAGE_KEY_BACKUP_PAYLOAD = 'tsubame_order_backup_payload_v1';
     const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbzm90lWQziIqNVPqeThucWMkRm84HJ-hZCbjDXOyR8hxIWueGwEJViiPR28qNLm9Q/exec';
 
     const FIELD_HELP_TEXTS = {
@@ -773,6 +841,88 @@
     let editingOrderId = '';
     let activeItemCard = null;
     let remoteIssuerOrders = [];
+    let keepCustomerOnNextSubmit = false;
+
+    const toastContainer = document.getElementById('toastContainer');
+    const reloadCatalogBtn = document.getElementById('reloadCatalogBtn');
+    const submitKeepCustomerBtn = document.getElementById('submitKeepCustomerBtn');
+    const restoreDraftBtn = document.getElementById('restoreDraftBtn');
+    const historyAutoAdvanceCheck = document.getElementById('historyAutoAdvanceCheck');
+
+    function normalizeText(str) {
+      return String(str || '')
+        .normalize('NFKC')
+        .replace(/[\u3000\s]+/g, ' ')
+        .replace(/[‐‑‒–—―−－]/g, '-')
+        .trim()
+        .toLowerCase();
+    }
+
+    function showToast(message, type = 'info', durationMs = 3200) {
+      if (!toastContainer || !message) return;
+      const el = document.createElement('div');
+      el.className = `toast ${type}`;
+      el.textContent = message;
+      toastContainer.appendChild(el);
+
+      requestAnimationFrame(() => {
+        el.classList.add('is-visible');
+      });
+
+      setTimeout(() => {
+        el.classList.remove('is-visible');
+        setTimeout(() => el.remove(), 220);
+      }, durationMs);
+    }
+
+    function setStatus(message, tone = '') {
+      statusText.textContent = message;
+      statusText.className = tone ? `sub is-${tone}` : 'sub';
+    }
+
+    function getBackupPayload() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY_BACKUP_PAYLOAD);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        return parsed && parsed.payload ? parsed : null;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function refreshRestoreDraftButton() {
+      if (!restoreDraftBtn) return;
+      const backup = getBackupPayload();
+      if (backup && backup.payload) {
+        const label = [backup.payload['ユーザー名'], backup.payload['現場名'], backup.payload['品名1']]
+          .filter(Boolean)
+          .join(' / ');
+        restoreDraftBtn.style.display = 'inline-block';
+        restoreDraftBtn.textContent = `退避データを復元${label ? `（${label}）` : ''}`;
+      } else {
+        restoreDraftBtn.style.display = 'none';
+      }
+    }
+
+    function saveBackupPayload(payload, reason = 'backup') {
+      if (!payload) return;
+      try {
+        localStorage.setItem(STORAGE_KEY_BACKUP_PAYLOAD, JSON.stringify({
+          savedAt: Date.now(),
+          reason,
+          payload
+        }));
+      } catch (e) {}
+      refreshRestoreDraftButton();
+    }
+
+    function clearBackupPayload() {
+      try {
+        localStorage.removeItem(STORAGE_KEY_BACKUP_PAYLOAD);
+      } catch (e) {}
+      refreshRestoreDraftButton();
+    }
 
     function getHelpMessage(key, itemIndex = '') {
       const base = FIELD_HELP_TEXTS[key] || '';
@@ -1028,10 +1178,46 @@
       return itemsContainer.querySelector('.item-card');
     }
 
+    function isItemCardEmpty(card) {
+      if (!card) return true;
+      const nameVal = String((card.querySelector('[data-field="品名"]') || {}).value || '').trim();
+      const makerVal = String((card.querySelector('[data-field="メーカー"]') || {}).value || '').trim();
+      const colorVal = String((card.querySelector('[data-field="色"]') || {}).value || '').trim();
+      const sizeVal = String((card.querySelector('[data-field="容量"]') || {}).value || '').trim();
+      return !nameVal && !makerVal && !colorVal && !sizeVal;
+    }
+
+    function advanceTargetCardAfterHistoryApply(appliedCard) {
+      if (!historyAutoAdvanceCheck || !historyAutoAdvanceCheck.checked) {
+        setActiveItemCard(appliedCard, { scrollIntoView: false });
+        return;
+      }
+
+      const cards = Array.from(itemsContainer.querySelectorAll('.item-card'));
+      const currentPos = cards.indexOf(appliedCard);
+
+      const nextEmpty = cards.slice(currentPos + 1).find((c) => isItemCardEmpty(c));
+      if (nextEmpty) {
+        setActiveItemCard(nextEmpty, { scrollIntoView: true });
+        return;
+      }
+
+      if (cards.length < MAX_ITEMS) {
+        addItemRow({ 数量: '1', 単位: '缶' }, { setActive: true, scrollIntoView: true, silent: true });
+        return;
+      }
+
+      if (currentPos >= 0 && currentPos + 1 < cards.length) {
+        setActiveItemCard(cards[currentPos + 1], { scrollIntoView: true });
+      } else {
+        setActiveItemCard(appliedCard, { scrollIntoView: false });
+      }
+    }
+
     function collectMatchingOrderHistory(userName, siteName, keyword = '') {
-      const u = String(userName || '').trim();
-      const s = String(siteName || '').trim();
-      const kw = String(keyword || '').trim().toLowerCase();
+      const u = normalizeText(userName);
+      const s = normalizeText(siteName);
+      const kw = normalizeText(keyword);
       const items = [];
 
       const histMap = catalogState.historyByProduct || {};
@@ -1044,8 +1230,8 @@
           const eUser = String(entry.userName || '').trim();
           const eSite = String(entry.siteName || '').trim();
 
-          const userMatch = !u || eUser === u;
-          const siteMatch = !s || eSite === s;
+          const userMatch = !u || normalizeText(eUser) === u;
+          const siteMatch = !s || normalizeText(eSite) === s;
           if (!userMatch || !siteMatch) return;
 
           const record = {
@@ -1062,7 +1248,7 @@
           };
 
           if (kw) {
-            const hay = [
+            const hay = normalizeText([
               record.timestamp,
               record.userName,
               record.siteName,
@@ -1071,7 +1257,7 @@
               record.color,
               record.gloss,
               record.size
-            ].join(' ').toLowerCase();
+            ].join(' '));
             if (!hay.includes(kw)) return;
           }
 
@@ -1097,7 +1283,6 @@
 
     function applyHistoryRecordToCard(card, rec) {
       if (!card || !rec) return;
-      setActiveItemCard(card, { scrollIntoView: false });
 
       const setField = (fieldName, val) => {
         const el = card.querySelector(`[data-field="${fieldName}"]`);
@@ -1123,7 +1308,14 @@
 
       applyMakerFilter(card, false);
       applyProductHistoryFilter(card, false);
-      statusText.textContent = `明細${card.dataset.index}に履歴を反映しました（${rec.timestamp || '日付不明'} / ${rec.name} / 摘要:${remarkText}）`;
+
+      const appliedIndex = card.dataset.index;
+      advanceTargetCardAfterHistoryApply(card);
+      const nextIdx = activeItemCard ? activeItemCard.dataset.index : appliedIndex;
+      setStatus(
+        `明細${appliedIndex}に履歴を反映しました（${rec.timestamp || '日付不明'} / ${rec.name} / 摘要:${remarkText}）→ 次の反映先：明細${nextIdx}`,
+        'success'
+      );
     }
 
     function renderCustomerHistoryLookup() {
@@ -1203,19 +1395,19 @@
     }
 
     function mergeOrdersById(remoteList = [], localList = [], issuerFilter = '') {
-      const targetIssuer = String(issuerFilter || '').trim();
+      const targetIssuer = normalizeText(issuerFilter);
       const map = new Map();
 
       (Array.isArray(localList) ? localList : []).forEach((item) => {
         if (!item || !item.orderId) return;
-        const itemIssuer = String((item.payload && item.payload['発行者']) || item.issuer || '').trim();
+        const itemIssuer = normalizeText((item.payload && item.payload['発行者']) || item.issuer || '');
         if (targetIssuer && itemIssuer && itemIssuer !== targetIssuer) return;
         map.set(item.orderId, item);
       });
 
       (Array.isArray(remoteList) ? remoteList : []).forEach((item) => {
         if (!item || !item.orderId) return;
-        const itemIssuer = String((item.payload && item.payload['発行者']) || item.issuer || '').trim();
+        const itemIssuer = normalizeText((item.payload && item.payload['発行者']) || item.issuer || '');
         if (targetIssuer && itemIssuer && itemIssuer !== targetIssuer) return;
         map.set(item.orderId, item);
       });
@@ -1406,7 +1598,7 @@
       issuerInput.value = savedIssuer;
       itemsContainer.innerHTML = '';
       activeItemCard = null;
-      addItemRow({ 数量: '1', 単位: '缶' }, { setActive: true, scrollIntoView: false });
+      addItemRow({ 数量: '1', 単位: '缶' }, { setActive: true, scrollIntoView: false, silent: true });
       refreshGlobalSuggestions();
       refreshAllItemProductLists();
       renderCustomerHistoryLookup();
@@ -1414,6 +1606,9 @@
       if (focusTarget === 'maker1') {
         const firstMaker = itemsContainer.querySelector('.item-card [data-field="メーカー"]');
         firstMaker?.focus();
+      } else if (focusTarget === 'item1') {
+        const firstProduct = itemsContainer.querySelector('.item-card [data-field="品名"]');
+        firstProduct?.focus();
       } else {
         userNameInput.focus();
       }
@@ -1454,9 +1649,9 @@
       if (!selectedUser) {
         return uniqueValues(orders.map((o) => o.siteAddress));
       }
-      const sameUserRows = orders.filter((o) => String(o.userName || '').trim() === selectedUser);
+      const sameUserRows = orders.filter((o) => normalizeText(o.userName) === normalizeText(selectedUser));
       const siteRows = selectedSite
-        ? sameUserRows.filter((o) => String(o.siteName || '').trim() === selectedSite)
+        ? sameUserRows.filter((o) => normalizeText(o.siteName) === normalizeText(selectedSite))
         : [];
       const preferred = siteRows.length > 0 ? siteRows : sameUserRows;
       return uniqueValues(
@@ -1470,12 +1665,14 @@
       const user = String(selectedUser || '').trim();
       if (!user) return { names: [], hasBlank: false, matchedUser: false };
 
+      const normUser = normalizeText(user);
       const sameUserRows = (catalogState.customerOrders || []).filter(
-        (o) => String(o.userName || '').trim() === user
+        (o) => normalizeText(o.userName) === normUser
       );
-      const hasContactsEntry = Boolean(
-        catalogState.contactsByUser && Object.prototype.hasOwnProperty.call(catalogState.contactsByUser, user)
-      );
+      const exactKey = catalogState.contactsByUser
+        ? Object.keys(catalogState.contactsByUser).find((k) => normalizeText(k) === normUser)
+        : '';
+      const hasContactsEntry = Boolean(exactKey);
 
       if (sameUserRows.length === 0 && !hasContactsEntry) {
         return { names: [], hasBlank: false, matchedUser: false };
@@ -1485,7 +1682,7 @@
       let hasBlank = false;
 
       if (hasContactsEntry) {
-        const rawList = Array.isArray(catalogState.contactsByUser[user]) ? catalogState.contactsByUser[user] : [];
+        const rawList = Array.isArray(catalogState.contactsByUser[exactKey]) ? catalogState.contactsByUser[exactKey] : [];
         rawList.forEach((item) => {
           const trimmed = String(item || '').trim();
           if (trimmed) {
@@ -1513,7 +1710,7 @@
       const user = String(selectedUser || '').trim();
       if (!user) return uniqueValues(orders.map((o) => o.siteName));
 
-      const sameUserRows = orders.filter((o) => String(o.userName || '').trim() === user);
+      const sameUserRows = orders.filter((o) => normalizeText(o.userName) === normalizeText(user));
       return uniqueValues(sameUserRows.map((r) => r.siteName));
     }
 
@@ -1617,14 +1814,15 @@
         refreshGlobalSuggestions();
         refreshAllItemProductLists();
         renderCustomerHistoryLookup();
-        statusText.textContent = `「${selectedUser}」は顧客マスター未登録です（担当者・電話番号・現場名・現場住所は手入力可）`;
+        setStatus(`「${selectedUser}」は顧客マスター未登録です（担当者・電話番号・現場名・現場住所は手入力可）`);
         return;
       }
 
       const defaultContact = contactInfo.names.length > 0 ? contactInfo.names[0] : '';
       contactPersonInput.value = defaultContact;
 
-      const sameUserRows = orders.filter((o) => String(o.userName || '').trim() === selectedUser);
+      const normUser = normalizeText(selectedUser);
+      const sameUserRows = orders.filter((o) => normalizeText(o.userName) === normUser);
       const latestOrder = sameUserRows[0];
 
       siteNameInput.value = '';
@@ -1635,13 +1833,13 @@
         refreshGlobalSuggestions();
         refreshAllItemProductLists();
         renderCustomerHistoryLookup();
-        statusText.textContent = `「${selectedUser}」は顧客マスターに担当者が登録されていません（手入力可）`;
+        setStatus(`「${selectedUser}」は顧客マスターに担当者が登録されていません（手入力可）`);
         return;
       }
 
       const activeContact = contactPersonInput.value.trim();
       const exactContactRows = sameUserRows.filter(
-        (r) => String(r.contactPerson || '').trim() === activeContact
+        (r) => normalizeText(r.contactPerson) === normalizeText(activeContact)
       );
       const basePool = exactContactRows.length > 0 ? exactContactRows : sameUserRows;
 
@@ -1662,9 +1860,9 @@
       renderCustomerHistoryLookup();
 
       if (siteCandidates.length > 0) {
-        statusText.textContent = `「${selectedUser}」の現場名候補（${siteCandidates.length}件）から選択または入力できます（過去の全履歴を表示中）`;
+        setStatus(`「${selectedUser}」の現場名候補（${siteCandidates.length}件）から選択または入力できます（過去の全履歴を表示中）`);
       } else {
-        statusText.textContent = `「${selectedUser}」の登録情報を反映しました（現場名・現場住所は選択・入力可）`;
+        setStatus(`「${selectedUser}」の登録情報を反映しました（現場名・現場住所は選択・入力可）`);
       }
     }
 
@@ -1681,7 +1879,7 @@
       refreshContactPersonSuggestions(selectedUser);
 
       const orders = catalogState.customerOrders || [];
-      const sameUserRows = orders.filter((o) => String(o.userName || '').trim() === selectedUser);
+      const sameUserRows = orders.filter((o) => normalizeText(o.userName) === normalizeText(selectedUser));
       if (sameUserRows.length === 0) {
         phoneInput.value = '';
         refreshGlobalSuggestions();
@@ -1689,7 +1887,7 @@
       }
 
       const exactRows = selectedContact
-        ? sameUserRows.filter((o) => String(o.contactPerson || '').trim() === selectedContact)
+        ? sameUserRows.filter((o) => normalizeText(o.contactPerson) === normalizeText(selectedContact))
         : sameUserRows.filter((o) => !String(o.contactPerson || '').trim());
 
       const targetRow = exactRows[0] || sameUserRows[0];
@@ -1712,11 +1910,11 @@
       refreshGlobalSuggestions();
 
       if (selectedContact && exactRows.length > 0) {
-        statusText.textContent = `「${selectedUser} / ${selectedContact}」に合わせて電話番号・届け先を反映しました`;
+        setStatus(`「${selectedUser} / ${selectedContact}」に合わせて電話番号・届け先を反映しました`);
       } else if (selectedContact) {
-        statusText.textContent = `「${selectedContact}」の個別行がないため、「${selectedUser}」の登録情報を反映しました`;
+        setStatus(`「${selectedContact}」の個別行がないため、「${selectedUser}」の登録情報を反映しました`);
       } else {
-        statusText.textContent = `「${selectedUser}」の担当者（空白）に合わせて情報を反映しました`;
+        setStatus(`「${selectedUser}」の担当者（空白）に合わせて情報を反映しました`);
       }
     }
 
@@ -1729,7 +1927,7 @@
         refreshGlobalSuggestions();
         refreshAllItemProductLists();
         renderCustomerHistoryLookup();
-        statusText.textContent = '「現場名」が空のため「現場住所」も空にしました（ユーザーの全履歴を表示中）';
+        setStatus('「現場名」が空のため「現場住所」も空にしました（ユーザーの全履歴を表示中）');
         return;
       }
 
@@ -1741,7 +1939,7 @@
       }
 
       const orders = catalogState.customerOrders || [];
-      const sameUserRows = orders.filter((o) => String(o.userName || '').trim() === selectedUser);
+      const sameUserRows = orders.filter((o) => normalizeText(o.userName) === normalizeText(selectedUser));
       if (sameUserRows.length === 0) {
         refreshGlobalSuggestions();
         refreshAllItemProductLists();
@@ -1749,7 +1947,7 @@
         return;
       }
 
-      const siteRows = sameUserRows.filter((o) => String(o.siteName || '').trim() === selectedSite);
+      const siteRows = sameUserRows.filter((o) => normalizeText(o.siteName) === normalizeText(selectedSite));
       const targetRow = siteRows[0];
       const nextAddress = targetRow
         ? (targetRow.siteAddress || (siteRows.find((r) => r.siteAddress) || {}).siteAddress || '')
@@ -1774,11 +1972,11 @@
       renderCustomerHistoryLookup();
 
       if (siteRows.length > 0 && nextAddress) {
-        statusText.textContent = `「${selectedUser} / ${selectedSite}」に紐づく現場住所を反映しました`;
+        setStatus(`「${selectedUser} / ${selectedSite}」に紐づく現場住所を反映しました`);
       } else if (siteRows.length > 0) {
-        statusText.textContent = `「${selectedUser} / ${selectedSite}」の情報を反映しました`;
+        setStatus(`「${selectedUser} / ${selectedSite}」の情報を反映しました`);
       } else {
-        statusText.textContent = `「${selectedSite}」の登録住所がないため、手入力のまま維持しました`;
+        setStatus(`「${selectedSite}」の登録住所がないため、手入力のまま維持しました`);
       }
     }
 
@@ -1786,10 +1984,18 @@
       const url = getGasUrl();
       if (!url) return;
 
+      if (reloadCatalogBtn) {
+        reloadCatalogBtn.disabled = true;
+        reloadCatalogBtn.textContent = '読込中...';
+      }
+
       const hasCachedUsers = getAllUserCandidates().length > FALLBACK_DATA.rankedUsers.length;
-      statusText.textContent = hasCachedUsers
-        ? 'キャッシュを表示中（最新マスターを同期中...）'
-        : '顧客・商品マスターを読込中...';
+      setStatus(
+        hasCachedUsers
+          ? 'キャッシュを表示中（最新マスターを同期中...）'
+          : '顧客・商品マスターを読込中...',
+        'sending'
+      );
 
       try {
         const separator = url.includes('?') ? '&' : '?';
@@ -1830,22 +2036,47 @@
         }
 
         const userCount = getAllUserCandidates().length;
-        statusText.textContent = showMessage
-          ? `顧客ランキング・商品マスター・顧客マスター・フォーム管理・受注履歴一覧を最新化しました（ユーザー ${userCount}件）`
+        const doneMsg = showMessage
+          ? `マスターを最新化しました（ユーザー ${userCount}件）`
           : `マスター読込完了（ユーザー ${userCount}件）`;
+        setStatus(doneMsg, 'success');
+        if (showMessage) {
+          showToast(doneMsg, 'success');
+        }
       } catch (err) {
         const userCount = getAllUserCandidates().length;
-        statusText.textContent = userCount > FALLBACK_DATA.rankedUsers.length
-          ? `キャッシュ表示中（ユーザー ${userCount}件 / 最新化エラー: ${err.message}）`
+        const errMsg = userCount > FALLBACK_DATA.rankedUsers.length
+          ? `キャッシュ表示中（ユーザー ${userCount}件 / 同期エラー: ${err.message}）`
           : `読み込みエラー: ${err.message}`;
+        setStatus(errMsg, 'error');
+        if (showMessage) {
+          showToast(`マスター再読込に失敗しました: ${err.message}`, 'error');
+        }
+      } finally {
+        if (reloadCatalogBtn) {
+          reloadCatalogBtn.disabled = false;
+          reloadCatalogBtn.textContent = 'マスター再読込';
+        }
       }
+    }
+
+    function findProductHistoryEntry(productName) {
+      const normName = normalizeText(productName);
+      if (!normName || !catalogState.historyByProduct) return null;
+      if (catalogState.historyByProduct[productName]) {
+        return catalogState.historyByProduct[productName];
+      }
+      const matchedKey = Object.keys(catalogState.historyByProduct).find(
+        (k) => normalizeText(k) === normName
+      );
+      return matchedKey ? catalogState.historyByProduct[matchedKey] : null;
     }
 
     function resolveMakerForProduct(productName) {
       const name = String(productName || '').trim();
       if (!name) return '';
 
-      const hist = catalogState.historyByProduct && catalogState.historyByProduct[name];
+      const hist = findProductHistoryEntry(name);
       if (hist) {
         if (hist.latest && hist.latest.maker) {
           return String(hist.latest.maker).trim();
@@ -1855,9 +2086,10 @@
         }
       }
 
+      const normName = normalizeText(name);
       const byMaker = catalogState.productsByMaker || {};
       for (const [makerName, products] of Object.entries(byMaker)) {
-        if (Array.isArray(products) && products.map((p) => String(p || '').trim()).includes(name)) {
+        if (Array.isArray(products) && products.map((p) => normalizeText(p)).includes(normName)) {
           return String(makerName || '').trim();
         }
       }
@@ -1866,8 +2098,8 @@
     }
 
     function getUserHistoryRankMap(selectedUser = '', selectedSite = '') {
-      const user = String(selectedUser || '').trim();
-      const site = String(selectedSite || '').trim();
+      const user = normalizeText(selectedUser);
+      const site = normalizeText(selectedSite);
       const rankMap = new Map();
 
       if (!user && !site) return rankMap;
@@ -1878,10 +2110,10 @@
         if (!cleanName || !hist || typeof hist !== 'object') return;
 
         let score = 0;
-        const users = Array.isArray(hist.users) ? hist.users.map((u) => String(u || '').trim()) : [];
-        const sites = Array.isArray(hist.sites) ? hist.sites.map((s) => String(s || '').trim()) : [];
-        const latestUser = hist.latest && hist.latest.userName ? String(hist.latest.userName).trim() : '';
-        const latestSite = hist.latest && hist.latest.siteName ? String(hist.latest.siteName).trim() : '';
+        const users = Array.isArray(hist.users) ? hist.users.map((u) => normalizeText(u)) : [];
+        const sites = Array.isArray(hist.sites) ? hist.sites.map((s) => normalizeText(s)) : [];
+        const latestUser = hist.latest && hist.latest.userName ? normalizeText(hist.latest.userName) : '';
+        const latestSite = hist.latest && hist.latest.siteName ? normalizeText(hist.latest.siteName) : '';
 
         if (user && (users.includes(user) || latestUser === user)) {
           score += 100;
@@ -1900,8 +2132,8 @@
 
       (catalogState.customerOrders || []).forEach((order) => {
         if (!order || typeof order !== 'object') return;
-        const oUser = String(order.userName || '').trim();
-        const oSite = String(order.siteName || '').trim();
+        const oUser = normalizeText(order.userName);
+        const oSite = normalizeText(order.siteName);
         const isUserMatch = user && oUser === user;
         const isSiteMatch = site && oSite === site;
         if (!isUserMatch && !isSiteMatch) return;
@@ -1936,12 +2168,19 @@
       const optKey = optionKeyMap[specKey] || specKey;
       const allOptions = uniqueValues((hist.options && hist.options[optKey]) || []);
 
-      const user = String(selectedUser || '').trim();
-      const site = String(selectedSite || '').trim();
+      const user = normalizeText(selectedUser);
+      const site = normalizeText(selectedSite);
       const prioritized = [];
 
-      const userScoped = hist.byUser && user ? hist.byUser[user] : null;
-      const siteScoped = hist.bySite && site ? hist.bySite[site] : null;
+      const userKey = hist.byUser
+        ? Object.keys(hist.byUser).find((k) => normalizeText(k) === user)
+        : '';
+      const siteKey = hist.bySite
+        ? Object.keys(hist.bySite).find((k) => normalizeText(k) === site)
+        : '';
+
+      const userScoped = userKey ? hist.byUser[userKey] : null;
+      const siteScoped = siteKey ? hist.bySite[siteKey] : null;
 
       if (siteScoped && siteScoped.latest && siteScoped.latest[specKey]) {
         prioritized.push(String(siteScoped.latest[specKey]).trim());
@@ -1959,8 +2198,8 @@
       if (Array.isArray(hist.recentEntries)) {
         hist.recentEntries.forEach((entry) => {
           if (!entry || typeof entry !== 'object') return;
-          const eUser = String(entry.userName || '').trim();
-          const eSite = String(entry.siteName || '').trim();
+          const eUser = normalizeText(entry.userName);
+          const eSite = normalizeText(entry.siteName);
           const val = String(entry[specKey] || '').trim();
           if (!val) return;
           if ((site && eSite === site) || (user && eUser === user)) {
@@ -1977,18 +2216,25 @@
         return { gloss: '', color: '', size: '', unit: '', matchedScope: '' };
       }
 
-      const user = String(selectedUser || '').trim();
-      const site = String(selectedSite || '').trim();
+      const user = normalizeText(selectedUser);
+      const site = normalizeText(selectedSite);
 
-      const userScoped = hist.byUser && user ? hist.byUser[user] : null;
-      const siteScoped = hist.bySite && site ? hist.bySite[site] : null;
+      const userKey = hist.byUser
+        ? Object.keys(hist.byUser).find((k) => normalizeText(k) === user)
+        : '';
+      const siteKey = hist.bySite
+        ? Object.keys(hist.bySite).find((k) => normalizeText(k) === site)
+        : '';
+
+      const userScoped = userKey ? hist.byUser[userKey] : null;
+      const siteScoped = siteKey ? hist.bySite[siteKey] : null;
 
       let matchedEntry = null;
       let matchedScope = '';
 
       if (site && user && Array.isArray(hist.recentEntries)) {
         matchedEntry = hist.recentEntries.find(
-          (e) => String(e.userName || '').trim() === user && String(e.siteName || '').trim() === site
+          (e) => normalizeText(e.userName) === user && normalizeText(e.siteName) === site
         ) || null;
         if (matchedEntry) matchedScope = 'user+site';
       }
@@ -2024,14 +2270,18 @@
     }
 
     function getPrioritizedProductCandidates(maker = '') {
-      const targetMaker = String(maker || '').trim();
+      const targetMaker = normalizeText(maker);
       const byMaker = catalogState.productsByMaker || {};
       const selectedUser = userNameInput.value.trim();
       const selectedSite = siteNameInput.value.trim();
 
-      const rawCandidates = targetMaker
-        ? (Array.isArray(byMaker[targetMaker]) ? byMaker[targetMaker] : [])
-        : Object.values(byMaker).flat();
+      let rawCandidates = [];
+      if (targetMaker) {
+        const matchedMakerKey = Object.keys(byMaker).find((k) => normalizeText(k) === targetMaker);
+        rawCandidates = matchedMakerKey && Array.isArray(byMaker[matchedMakerKey]) ? byMaker[matchedMakerKey] : [];
+      } else {
+        rawCandidates = Object.values(byMaker).flat();
+      }
 
       const uniqueList = uniqueValues(rawCandidates);
       const rankMap = getUserHistoryRankMap(selectedUser, selectedSite);
@@ -2086,13 +2336,13 @@
       const sizeList = card.querySelector(`#itemSizeList-${idx}`);
 
       const productName = nameInput.value.trim();
-      const hist = productName ? catalogState.historyByProduct[productName] : null;
+      const hist = productName ? findProductHistoryEntry(productName) : null;
       const selectedUser = userNameInput.value.trim();
       const selectedSite = siteNameInput.value.trim();
 
       if (productName) {
         const matchedMaker = resolveMakerForProduct(productName);
-        if (matchedMaker && makerInput.value.trim() !== matchedMaker) {
+        if (matchedMaker && normalizeText(makerInput.value) !== normalizeText(matchedMaker)) {
           makerInput.value = matchedMaker;
           applyMakerFilter(card, false);
         }
@@ -2131,18 +2381,18 @@
       if (detailVal === '塗板') {
         sizeInput.value = '20×30';
         unitInput.value = '枚';
-        statusText.textContent = `明細${card.dataset.index}：「塗板」に合わせて容量を「20×30」、単位を「枚」に設定しました`;
+        setStatus(`明細${card.dataset.index}：「塗板」に合わせて容量を「20×30」、単位を「枚」に設定しました`);
       } else if (detailVal === 'カタログ' || detailVal === '見本帳') {
         sizeInput.value = '';
         unitInput.value = '部';
-        statusText.textContent = `明細${card.dataset.index}：「${detailVal}」に合わせて容量を空白、単位を「部」に設定しました`;
+        setStatus(`明細${card.dataset.index}：「${detailVal}」に合わせて容量を空白、単位を「部」に設定しました`);
       } else if (!detailVal) {
         sizeInput.value = '';
         const productName = nameInput ? nameInput.value.trim() : '';
-        const hist = productName ? catalogState.historyByProduct[productName] : null;
+        const hist = productName ? findProductHistoryEntry(productName) : null;
         const spec = hist ? getPreferredProductSpec(hist, userNameInput.value.trim(), siteNameInput.value.trim()) : null;
         unitInput.value = (spec && spec.unit) || (hist && hist.defaultUnit) || '缶';
-        statusText.textContent = `明細${card.dataset.index}：「詳細」が空になったため容量を空白、単位を「${unitInput.value}」に連動リセットしました`;
+        setStatus(`明細${card.dataset.index}：「詳細」が空になったため容量を空白、単位を「${unitInput.value}」に連動リセットしました`);
       }
     }
 
@@ -2162,7 +2412,7 @@
       applyMakerFilter(card, false);
       applyProductHistoryFilter(card, false);
       setActiveItemCard(card, { scrollIntoView: false });
-      statusText.textContent = `明細${card.dataset.index}をクリアしました`;
+      setStatus(`明細${card.dataset.index}をクリアしました`);
     }
 
     function createItemCard(index, initial = {}) {
@@ -2263,7 +2513,7 @@
               <button type="button" class="help-btn" data-help-key="数量" aria-label="数量の説明">？</button>
             </div>
             <div class="input-clear-wrap">
-              <input type="number" step="any" data-field="数量" placeholder="1" />
+              <input type="number" inputmode="decimal" step="any" data-field="数量" placeholder="1" />
               <button type="button" class="field-clear-btn" data-clear-field="数量" title="数量を削除">×</button>
             </div>
             <div class="field-help-box" data-help-for="数量"></div>
@@ -2366,7 +2616,7 @@
           targetInput.value = '';
           targetInput.dispatchEvent(new Event('change', { bubbles: true }));
           if (fieldName !== '詳細') {
-            statusText.textContent = `明細${card.dataset.index}の「${fieldName}」を削除しました`;
+            setStatus(`明細${card.dataset.index}の「${fieldName}」を削除しました`);
           }
         });
       });
@@ -2376,7 +2626,7 @@
 
       makerInput.addEventListener('change', () => {
         applyMakerFilter(card, false);
-        statusText.textContent = `明細${card.dataset.index}：メーカーに合わせて品名候補を絞り込みました（品名は選択・手入力可）`;
+        setStatus(`明細${card.dataset.index}：メーカーに合わせて品名候補を絞り込みました（品名は選択・手入力可）`);
       });
 
       nameInput.addEventListener('change', () => {
@@ -2386,9 +2636,11 @@
         }
         const autoMaker = makerInput.value.trim();
         const activeUser = userNameInput.value.trim();
-        statusText.textContent = activeUser
-          ? `明細${card.dataset.index}：「${activeUser}」の履歴を優先して艶・色・容量を反映しました${autoMaker ? `（${autoMaker}）` : ''}`
-          : `明細${card.dataset.index}：履歴から艶・色・容量を絞り込み、前回値を反映しました`;
+        setStatus(
+          activeUser
+            ? `明細${card.dataset.index}：「${activeUser}」の履歴を優先して艶・色・容量を反映しました${autoMaker ? `（${autoMaker}）` : ''}`
+            : `明細${card.dataset.index}：履歴から艶・色・容量を絞り込み、前回値を反映しました`
+        );
       });
 
       if (detailInput) {
@@ -2404,7 +2656,7 @@
       card.querySelector('.copy-item-btn').addEventListener('click', () => {
         const currentCards = itemsContainer.querySelectorAll('.item-card').length;
         if (currentCards >= MAX_ITEMS) {
-          statusText.textContent = `明細は最大${MAX_ITEMS}行までです`;
+          setStatus(`明細は最大${MAX_ITEMS}行までです`, 'warn');
           return;
         }
         const values = {};
@@ -2415,7 +2667,7 @@
         card.insertAdjacentElement('afterend', newCard);
         renumberItems();
         setActiveItemCard(newCard, { scrollIntoView: true });
-        statusText.textContent = `明細${card.dataset.index}を複製し、反映先を明細${newCard.dataset.index}に切り替えました`;
+        setStatus(`明細${card.dataset.index}を複製し、反映先を明細${newCard.dataset.index}に切り替えました`);
       });
 
       card.querySelector('.clear-item-btn').addEventListener('click', () => {
@@ -2493,10 +2745,10 @@
       syncActiveDetailUI();
     }
 
-    function addItemRow(initial = {}, { setActive = true, scrollIntoView = true } = {}) {
+    function addItemRow(initial = {}, { setActive = true, scrollIntoView = true, silent = false } = {}) {
       const currentCards = itemsContainer.querySelectorAll('.item-card').length;
       if (currentCards >= MAX_ITEMS) {
-        statusText.textContent = `明細は最大${MAX_ITEMS}行までです`;
+        setStatus(`明細は最大${MAX_ITEMS}行までです`, 'warn');
         return;
       }
       const card = createItemCard(currentCards + 1, initial);
@@ -2504,7 +2756,9 @@
       renumberItems();
       if (setActive || !activeItemCard) {
         setActiveItemCard(card, { scrollIntoView });
-        statusText.textContent = `明細${card.dataset.index}を追加し、反映先を明細${card.dataset.index}に切り替えました`;
+        if (!silent) {
+          setStatus(`明細${card.dataset.index}を追加し、反映先を明細${card.dataset.index}に切り替えました`);
+        }
       }
     }
 
@@ -2543,26 +2797,102 @@
       return `${y}-${m}-${d}`;
     }
 
+    function validateBeforeSubmit() {
+      const firstCard = itemsContainer.querySelector('.item-card');
+      const firstProductInput = firstCard ? firstCard.querySelector('[data-field="品名"]') : null;
+      const firstProduct = firstProductInput ? firstProductInput.value.trim() : '';
+
+      if (!firstProduct) {
+        setStatus('明細1の「品名」が入力されていません。品名を入力してください。', 'error');
+        showToast('明細1の「品名」を入力してください', 'error');
+        firstProductInput?.focus();
+        return false;
+      }
+
+      const destVal = String(destinationSelect.value || '').trim();
+      const siteVal = siteNameInput.value.trim();
+      const addrVal = siteAddressInput.value.trim();
+      if ((destVal === '現場' || destVal === '現場直送') && (!siteVal || !addrVal)) {
+        const missing = [!siteVal && '現場名', !addrVal && '現場住所'].filter(Boolean).join('・');
+        const okSite = window.confirm(
+          `届け先が「${destVal}」ですが、${missing}が未入力です。\nこのまま送信しますか？`
+        );
+        if (!okSite) {
+          setStatus(`送信をキャンセルしました（${missing}を確認してください）`, 'warn');
+          if (!siteVal) siteNameInput.focus();
+          else siteAddressInput.focus();
+          return false;
+        }
+      }
+
+      const deliveryDateVal = String(document.getElementById('deliveryDate').value || '').trim();
+      if (/^\d{4}-\d{2}-\d{2}$/.test(deliveryDateVal)) {
+        const todayStr = formatDateYmd(new Date());
+        if (deliveryDateVal < todayStr) {
+          const okDate = window.confirm(
+            `希望納期に過去の日付（${deliveryDateVal.replace(/-/g, '/')}）が指定されています。\nこのまま送信しますか？`
+          );
+          if (!okDate) {
+            setStatus('送信をキャンセルしました（希望納期を確認してください）', 'warn');
+            document.getElementById('deliveryDate').focus();
+            return false;
+          }
+        }
+      }
+
+      return true;
+    }
+
+    if (reloadCatalogBtn) {
+      reloadCatalogBtn.addEventListener('click', () => {
+        loadCatalogFromGas(true);
+      });
+    }
+
+    if (submitKeepCustomerBtn) {
+      submitKeepCustomerBtn.addEventListener('click', () => {
+        keepCustomerOnNextSubmit = true;
+        orderForm.requestSubmit();
+      });
+    }
+
+    if (restoreDraftBtn) {
+      restoreDraftBtn.addEventListener('click', () => {
+        const backup = getBackupPayload();
+        if (!backup || !backup.payload) {
+          refreshRestoreDraftButton();
+          return;
+        }
+        populateFormFromPayload(backup.payload);
+        if (backup.payload.mode === 'update' && backup.payload.orderId) {
+          setEditMode(backup.payload.orderId);
+        }
+        clearBackupPayload();
+        setStatus('退避していた未送信データを復元しました', 'success');
+        showToast('退避データを復元しました', 'success');
+      });
+    }
+
     recentOrderSelect.addEventListener('change', () => {
       const selectedId = recentOrderSelect.value;
       if (!selectedId) {
         setEditMode('');
-        statusText.textContent = '新規作成モードに戻しました';
+        setStatus('新規作成モードに戻しました');
         return;
       }
       const entry = getCombinedRecentOrders().find((item) => item.orderId === selectedId);
       if (!entry || !entry.payload) {
-        statusText.textContent = '選択した履歴データが見つかりませんでした';
+        setStatus('選択した履歴データが見つかりませんでした', 'error');
         return;
       }
       populateFormFromPayload(entry.payload);
       setEditMode(entry.orderId);
-      statusText.textContent = `履歴から呼び出しました（${entry.userName || ''} ${entry.siteName || ''}）— 修正して送信すると上書き更新されます`;
+      setStatus(`履歴から呼び出しました（${entry.userName || ''} ${entry.siteName || ''}）— 修正して送信すると上書き更新されます`);
     });
 
     exitEditModeBtn.addEventListener('click', () => {
       resetForNextOrder({ keepCustomerAndSite: false, focusTarget: 'userName' });
-      statusText.textContent = '新規作成モードに戻しました';
+      setStatus('新規作成モードに戻しました');
     });
 
     document.querySelectorAll('.field-clear-btn[data-clear-target]').forEach((btn) => {
@@ -2582,14 +2912,14 @@
           refreshGlobalSuggestions();
           refreshAllItemProductLists();
           renderCustomerHistoryLookup();
-          statusText.textContent = '「ユーザー名」を削除しました';
+          setStatus('「ユーザー名」を削除しました');
           return;
         }
 
         if (targetId === 'contactPerson') {
           el.value = '';
           applyCustomerByContactAutofill();
-          statusText.textContent = '「担当者」を削除しました';
+          setStatus('「担当者」を削除しました');
           return;
         }
 
@@ -2599,13 +2929,13 @@
           refreshGlobalSuggestions();
           refreshAllItemProductLists();
           renderCustomerHistoryLookup();
-          statusText.textContent = '「現場名」を削除し、「現場住所」も空にしました（ユーザーの全履歴を表示中）';
+          setStatus('「現場名」を削除し、「現場住所」も空にしました（ユーザーの全履歴を表示中）');
           return;
         }
 
         el.value = '';
         el.dispatchEvent(new Event('change', { bubbles: true }));
-        statusText.textContent = `「${labelText}」を削除しました`;
+        setStatus(`「${labelText}」を削除しました`);
       });
     });
 
@@ -2620,14 +2950,14 @@
           syncIssuerToSheet(true),
           fetchOrdersByIssuerFromGas(val)
         ]);
-        statusText.textContent = `この端末の発行者を「${val}」として保存し、発行者マスターへ保管しました`;
+        setStatus(`この端末の発行者を「${val}」として保存し、発行者マスターへ保管しました`);
       } else {
         try {
           localStorage.removeItem(STORAGE_KEY_DEVICE_ISSUER);
         } catch (e) {}
         remoteIssuerOrders = [];
         renderRecentOrderSelect();
-        statusText.textContent = '端末の発行者記憶をクリアしました';
+        setStatus('端末の発行者記憶をクリアしました');
       }
     });
 
@@ -2680,7 +3010,7 @@
           document.getElementById('deliveryDate').value = formatDateYmd(tomorrow);
           document.getElementById('deliveryTime').value = 'AM';
         }
-        statusText.textContent = `プリセット「${chip.textContent}」を反映しました`;
+        setStatus(`プリセット「${chip.textContent}」を反映しました`);
       });
     });
 
@@ -2698,7 +3028,7 @@
       refreshGlobalSuggestions();
       refreshAllItemProductLists();
       renderCustomerHistoryLookup();
-      statusText.textContent = '基本情報をクリアしました（端末の発行者設定は維持）';
+      setStatus('基本情報をクリアしました（端末の発行者設定は維持）');
     });
 
     orderForm.addEventListener('keydown', (e) => {
@@ -2712,9 +3042,17 @@
 
     orderForm.addEventListener('submit', (e) => {
       e.preventDefault();
+      const keepCustomerAndSite = keepCustomerOnNextSubmit;
+      keepCustomerOnNextSubmit = false;
+
+      if (!validateBeforeSubmit()) {
+        return;
+      }
+
       const gasUrl = getGasUrl();
       if (!gasUrl) {
-        statusText.textContent = '送信先URLが設定されていません';
+        setStatus('送信先URLが設定されていません', 'error');
+        showToast('送信先URLが設定されていません', 'error');
         return;
       }
 
@@ -2727,11 +3065,20 @@
       const sentSite = data['現場名'] || '';
       const sentItem = [data['品名1'], data['色1']].filter(Boolean).join(' / ');
 
+      saveBackupPayload(data, 'inflight');
       saveRecentOrder(data);
       lastSyncedIssuerKey = `${gasUrl}::${deviceId}::${sentIssuer}`;
 
-      resetForNextOrder({ keepCustomerAndSite: false, focusTarget: 'userName' });
-      statusText.textContent = `バックグラウンド送信中（${sentUser} ${sentSite} ${sentItem}）— 発行者を維持し次の注文を入力できます`;
+      resetForNextOrder({
+        keepCustomerAndSite,
+        focusTarget: keepCustomerAndSite ? 'item1' : 'userName'
+      });
+
+      const sendingMsg = keepCustomerAndSite
+        ? `バックグラウンド送信中（${sentUser} ${sentSite} ${sentItem}）— 同顧客・同現場を維持して次の明細を入力できます`
+        : `バックグラウンド送信中（${sentUser} ${sentSite} ${sentItem}）— 発行者を維持し次の注文を入力できます`;
+      setStatus(sendingMsg, 'sending');
+      showToast('送信中...', 'info', 2000);
 
       fetch(gasUrl, {
         method: 'POST',
@@ -2740,24 +3087,31 @@
         body: JSON.stringify(data)
       })
         .then(() => {
-          statusText.textContent = isUpdate
+          clearBackupPayload();
+          const doneMsg = isUpdate
             ? `更新送信完了（${sentUser} ${sentSite} ${sentItem}）— 次の注文を入力できます`
             : `送信完了（${sentUser} ${sentSite} ${sentItem}）— 次の注文を入力できます`;
+          setStatus(doneMsg, 'success');
+          showToast(isUpdate ? `更新送信完了：${sentUser}` : `送信完了：${sentUser}`, 'success', 3200);
           if (sentIssuer) {
             setTimeout(() => fetchOrdersByIssuerFromGas(sentIssuer), 1200);
           }
         })
         .catch((err) => {
-          statusText.textContent = `送信エラー（${sentUser} ${sentSite}）: ${err.message}`;
+          saveBackupPayload(data, 'error');
+          const errMsg = `送信エラー（${sentUser} ${sentSite}）: ${err.message} — 「退避データを復元」から戻せます`;
+          setStatus(errMsg, 'error');
+          showToast(`送信エラー：退避データから復元できます`, 'error', 5000);
         });
     });
 
     setEditMode('');
     restoreIssuerIfMissing({});
     restoreCatalogCache();
+    refreshRestoreDraftButton();
     renderRecentOrderSelect();
     refreshGlobalSuggestions();
-    addItemRow({ 数量: '1', 単位: '缶' }, { setActive: true, scrollIntoView: false });
+    addItemRow({ 数量: '1', 単位: '缶' }, { setActive: true, scrollIntoView: false, silent: true });
     renderCustomerHistoryLookup();
     if (issuerInput.value.trim()) {
       fetchOrdersByIssuerFromGas(issuerInput.value.trim());
