@@ -1021,9 +1021,6 @@
       return Array.from(new Set((arr || []).map((v) => String(v || '').trim()).filter(Boolean)));
     }
 
-    /**
-     * 全候補選択欄に統一適用する独自ドロップダウンコントローラ
-     */
     function createSuggestDropdownController({
       inputEl,
       dropdownEl,
@@ -2248,14 +2245,10 @@
         inputEl: userNameInput,
         dropdownEl: userSuggestListEl,
         getItems: () =>
-          getAllUserCandidates().map((u) => {
-            const kanas = getUserFuriganaList(u);
-            return {
-              label: u,
-              sub: kanas.length > 0 ? kanas.join(' / ') : '',
-              searchText: getUserSearchHaystack(u)
-            };
-          }),
+          getAllUserCandidates().map((u) => ({
+            label: u,
+            searchText: getUserSearchHaystack(u)
+          })),
         onSelect: () => {
           applyCustomerHistoryAutofill();
         }
