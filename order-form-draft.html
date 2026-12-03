@@ -159,6 +159,46 @@
       background: #fee2e2;
       color: var(--danger);
     }
+    .qty-control-wrap {
+      position: relative;
+      display: flex;
+      align-items: stretch;
+      width: 100%;
+    }
+    .qty-control-wrap input[data-field="数量"] {
+      flex: 1 1 auto;
+      min-width: 0;
+      padding-right: 68px;
+    }
+    .qty-step-group {
+      position: absolute;
+      right: 4px;
+      top: 50%;
+      transform: translateY(-50%);
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+    }
+    .qty-step-btn {
+      width: 28px;
+      height: 26px;
+      padding: 0;
+      border-radius: 5px;
+      border: 1px solid var(--border);
+      background: #f1f5f9;
+      color: #0f172a;
+      font-size: 14px;
+      font-weight: 700;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .qty-step-btn:hover {
+      background: #dbeafe;
+      border-color: #93c5fd;
+      color: var(--primary);
+    }
     input, select, textarea {
       width: 100%;
       padding: 8px 10px;
@@ -796,7 +836,7 @@
       '艶': '艶指定（例：5F、艶有、艶消し、クリヤーなど）を入力・選択します。',
       '色': '色番・色名（例：SR-178、白、N-90など）を入力・選択します。',
       '容量': '荷姿・容量（例：15kg、16L、4kg、20×30など）を入力・選択します。',
-      '数量': 'カーソルを当てると自動で全選択されます（初期値は「1」）。マウスホイールでの誤増減は抑止しています。',
+      '数量': '1を基準に「−」「＋」ボタンで1ずつ増減できます（最小値1固定・直接入力や全選択にも対応）。',
       '単位': '「缶」「本」「袋」「ケース」「枚」「部」などの単位を入力・選択します（初期値は「缶」）。',
       '摘要': '「在庫」「追加」などの明細メモを入力・選択します。過去履歴から反映した場合は「追加M/D」が自動入ります。'
     };
@@ -927,7 +967,6 @@
     const restoreDraftBtn = document.getElementById('restoreDraftBtn');
     const historyAutoAdvanceCheck = document.getElementById('historyAutoAdvanceCheck');
 
-    // 全角・半角、全角/半角カタカナ、空白・ハイフン表記ゆれを統一
     function normalizeText(str) {
       return String(str || '')
         .normalize('NFKC')
@@ -2743,9 +2782,12 @@
               <label>数量${index}</label>
               <button type="button" class="help-btn" data-help-key="数量" aria-label="数量の説明">？</button>
             </div>
-            <div class="input-clear-wrap">
-              <input type="number" inputmode="decimal" step="any" data-field="数量" placeholder="1" />
-              <button type="button" class="field-clear-btn" data-clear-field="数量" title="数量を削除">×</button>
+            <div class="qty-control-wrap">
+              <input type="number" inputmode="numeric" step="1" min="1" data-field="数量" placeholder="1" />
+              <div class="qty-step-group">
+                <button type="button" class="qty-step-btn qty-minus-btn" aria-label="数量を1減らす">−</button>
+                <button type="button" class="qty-step-btn qty-plus-btn" aria-label="数量を1増やす">＋</button>
+              </div>
             </div>
             <div class="field-help-box" data-help-for="数量"></div>
           </div>
@@ -2782,6 +2824,8 @@
       const nameInput = card.querySelector('[data-field="品名"]');
       const detailInput = card.querySelector('[data-field="詳細"]');
       const qtyInput = card.querySelector('[data-field="数量"]');
+      const minusBtn = card.querySelector('.qty-minus-btn');
+      const plusBtn = card.querySelector('.qty-plus-btn');
 
       ITEM_FIELDS.forEach((field) => {
         const input = card.querySelector(`[data-field="${field}"]`);
@@ -2793,39 +2837,66 @@
         }
       });
 
-      if (qtyInput) {
-        let blockNextMouseUp = false;
+      let lastStepAt = 0;
+      const stepQuantity = (delta) => {
+        if (!qtyInput) return;
+        const now = Date.now();
+        if (now - lastStepAt < 80) return;
+        lastStepAt = now;
 
+        setActiveItemCard(card, { scrollIntoView: false });
+
+        const raw = String(qtyInput.value ?? '').trim();
+        const parsed = Number(raw);
+        const base = raw !== '' && Number.isFinite(parsed) && parsed >= 1 ? Math.floor(parsed) : 1;
+        const next = Math.max(1, base + delta);
+
+        qtyInput.value = String(next);
+        qtyInput.dispatchEvent(new Event('change', { bubbles: true }));
+      };
+
+      if (minusBtn) {
+        minusBtn.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          stepQuantity(-1);
+        });
+      }
+
+      if (plusBtn) {
+        plusBtn.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          stepQuantity(1);
+        });
+      }
+
+      if (qtyInput) {
         qtyInput.addEventListener('wheel', (e) => {
           if (document.activeElement === qtyInput) {
             e.preventDefault();
           }
         }, { passive: false });
 
-        qtyInput.addEventListener('mousedown', () => {
-          if (document.activeElement !== qtyInput) {
-            blockNextMouseUp = true;
-          }
-        });
-
-        qtyInput.addEventListener('mouseup', (e) => {
-          if (blockNextMouseUp) {
-            blockNextMouseUp = false;
-            e.preventDefault();
-            try {
-              qtyInput.select();
-            } catch (err) {}
+        qtyInput.addEventListener('change', () => {
+          const raw = String(qtyInput.value ?? '').trim();
+          if (raw === '') return;
+          const num = Number(raw);
+          if (!Number.isFinite(num) || num < 1) {
+            qtyInput.value = '1';
           }
         });
 
         qtyInput.addEventListener('focus', () => {
-          setTimeout(() => {
-            if (document.activeElement === qtyInput && String(qtyInput.value || '').trim() !== '') {
-              try {
-                qtyInput.select();
-              } catch (err) {}
-            }
-          }, 0);
+          if (String(qtyInput.value || '').trim() !== '') {
+            requestAnimationFrame(() => {
+              if (document.activeElement === qtyInput) {
+                try {
+                  qtyInput.select();
+                } catch (err) {}
+              }
+            });
+          }
         });
       }
 
