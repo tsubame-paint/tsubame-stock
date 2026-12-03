@@ -830,7 +830,7 @@
       directAddress: '「届け先」で「直送」を選んだときに入力する直送先の住所です。入力・送信時に端末内へ控え保存されます。',
       directPhone: '「届け先」で「直送」を選んだときに入力する直送先の電話番号です。入力・送信時に端末内へ控え保存されます。',
       etcNote: '追加分、引き取り予定、時間指定の補足、納品条件など自由にご記入ください。',
-      'メーカー': '塗料・資材メーカーを選択または入力します。選ぶと品名候補が絞り込まれます。',
+      'メーカー': '塗料・資材メーカーを選択または入力します。選ぶと品名候補が絞り込まれます。メーカー・品名が両方空欄の明細は送信時に除外されます。',
       '品名': '商品名を選択または入力します。過去の注文履歴がある品名は、ユーザー・現場優先で艶・色・容量・単位が自動反映されます。',
       '詳細': '「生ネタサンプル」「塗板」「カタログ」「見本帳」などを選択・入力します。「塗板」は容量20×30・単位枚、「カタログ」「見本帳」は容量空白・単位部が自動設定され、空にすると連動リセットされます。',
       '艶': '艶指定（例：5F、艶有、艶消し、クリヤーなど）を入力・選択します。',
@@ -3085,11 +3085,29 @@
       payload.mode = mode;
 
       const cards = Array.from(itemsContainer.querySelectorAll('.item-card'));
-      for (let i = 1; i <= MAX_ITEMS; i++) {
-        const card = cards[i - 1];
+      const validRows = [];
+
+      cards.forEach((card) => {
+        const rowValues = {};
         ITEM_FIELDS.forEach((field) => {
-          const input = card ? card.querySelector(`[data-field="${field}"]`) : null;
-          payload[`${field}${i}`] = input ? input.value : '';
+          const input = card.querySelector(`[data-field="${field}"]`);
+          rowValues[field] = input ? input.value : '';
+        });
+
+        const makerVal = String(rowValues['メーカー'] ?? '').trim();
+        const productVal = String(rowValues['品名'] ?? '').trim();
+
+        // メーカーと品名が両方とも空欄の明細は送信対象から除外
+        if (!makerVal && !productVal) {
+          return;
+        }
+        validRows.push(rowValues);
+      });
+
+      for (let i = 1; i <= MAX_ITEMS; i++) {
+        const row = validRows[i - 1] || null;
+        ITEM_FIELDS.forEach((field) => {
+          payload[`${field}${i}`] = row ? row[field] : '';
         });
       }
       return payload;
