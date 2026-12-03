@@ -176,6 +176,12 @@
     .kana-suggest-dropdown.is-open {
       display: block;
     }
+    @media (max-width: 768px) {
+      .kana-suggest-dropdown,
+      .kana-suggest-dropdown.is-open {
+        display: none !important;
+      }
+    }
     .kana-suggest-item {
       padding: 7px 10px;
       cursor: pointer;
@@ -569,7 +575,7 @@
               <button type="button" class="help-btn" data-help-key="userName" aria-label="ユーザー名の説明">？</button>
             </div>
             <div class="input-clear-wrap">
-              <input id="userName" name="ユーザー名" type="text" list="userList" placeholder="例：なかざわ / ﾅｶｻﾞﾜ / 中澤塗装㈱" required />
+              <input id="userName" name="ユーザー名" type="text" placeholder="例：なかざわ / ﾅｶｻﾞﾜ / 中澤塗装㈱" required />
               <button type="button" class="field-clear-btn" data-clear-target="userName" data-label="ユーザー名" title="ユーザー名を削除">×</button>
             </div>
             <div id="userSuggestList" class="kana-suggest-dropdown" role="listbox" aria-label="ユーザー名候補"></div>
@@ -1017,6 +1023,10 @@
     const restoreDraftBtn = document.getElementById('restoreDraftBtn');
     const historyAutoAdvanceCheck = document.getElementById('historyAutoAdvanceCheck');
 
+    function isMobileViewport() {
+      return Boolean(window.matchMedia && window.matchMedia('(max-width: 768px)').matches);
+    }
+
     /**
      * ひらがな・全角カタカナ・半角カナ・全角半角・空白・ハイフンゆらぎを吸収して正規化する
      */
@@ -1357,6 +1367,11 @@
 
     function renderUserSuggestDropdown(queryText = '') {
       if (!userSuggestListEl) return;
+      if (isMobileViewport()) {
+        closeUserSuggestDropdown();
+        return;
+      }
+
       const keywords = splitSearchKeywords(queryText);
       const candidates = getAllUserCandidates();
 
@@ -2168,7 +2183,6 @@
         uniqueValues([...FALLBACK_DATA.issuers, ...(catalogState.issuers || [])])
       );
       setDatalistOptions(document.getElementById('makerList'), catalogState.makers);
-      setDatalistOptions(document.getElementById('userList'), getFilteredUserCandidates(userNameInput.value.trim()));
       refreshContactPersonSuggestions(userNameInput.value.trim());
       setDatalistOptions(siteNameListEl, getFilteredSiteNames(userNameInput.value.trim()));
       setDatalistOptions(siteAddressListEl, getAllSiteAddressCandidates());
@@ -3550,7 +3564,6 @@
     });
 
     userNameInput.addEventListener('input', () => {
-      setDatalistOptions(document.getElementById('userList'), getFilteredUserCandidates(userNameInput.value));
       renderUserSuggestDropdown(userNameInput.value);
     });
 
