@@ -176,12 +176,6 @@
     .kana-suggest-dropdown.is-open {
       display: block;
     }
-    @media (max-width: 768px) {
-      .kana-suggest-dropdown,
-      .kana-suggest-dropdown.is-open {
-        display: none !important;
-      }
-    }
     .kana-suggest-item {
       padding: 7px 10px;
       cursor: pointer;
@@ -1023,10 +1017,6 @@
     const restoreDraftBtn = document.getElementById('restoreDraftBtn');
     const historyAutoAdvanceCheck = document.getElementById('historyAutoAdvanceCheck');
 
-    function isMobileViewport() {
-      return Boolean(window.matchMedia && window.matchMedia('(max-width: 768px)').matches);
-    }
-
     /**
      * ひらがな・全角カタカナ・半角カナ・全角半角・空白・ハイフンゆらぎを吸収して正規化する
      */
@@ -1367,10 +1357,6 @@
 
     function renderUserSuggestDropdown(queryText = '') {
       if (!userSuggestListEl) return;
-      if (isMobileViewport()) {
-        closeUserSuggestDropdown();
-        return;
-      }
 
       const keywords = splitSearchKeywords(queryText);
       const candidates = getAllUserCandidates();
