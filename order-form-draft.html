@@ -84,7 +84,7 @@
       .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
     @media (max-width: 640px) { .grid-4, .grid-3, .grid-2 { grid-template-columns: 1fr; } }
-    .field { display: flex; flex-direction: column; gap: 4px; }
+    .field { position: relative; display: flex; flex-direction: column; gap: 4px; }
     .label-row {
       display: flex;
       align-items: center;
@@ -158,6 +158,41 @@
     .field-clear-btn:hover {
       background: #fee2e2;
       color: var(--danger);
+    }
+    .kana-suggest-dropdown {
+      display: none;
+      position: absolute;
+      top: calc(100% + 2px);
+      left: 0;
+      right: 0;
+      z-index: 60;
+      max-height: 220px;
+      overflow-y: auto;
+      background: #ffffff;
+      border: 1px solid var(--primary);
+      border-radius: 8px;
+      box-shadow: 0 10px 24px rgba(15, 23, 42, 0.16);
+    }
+    .kana-suggest-dropdown.is-open {
+      display: block;
+    }
+    .kana-suggest-item {
+      padding: 7px 10px;
+      cursor: pointer;
+      border-bottom: 1px solid #f1f5f9;
+      font-size: 13px;
+    }
+    .kana-suggest-item:last-child {
+      border-bottom: none;
+    }
+    .kana-suggest-item:hover {
+      background: #eff6ff;
+    }
+    .kana-suggest-sub {
+      display: block;
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 1px;
     }
     .qty-control-wrap {
       position: relative;
@@ -460,7 +495,7 @@
     <div class="topbar">
       <div>
         <h1>受注フォーム（GAS連動・v5）</h1>
-        <div class="sub">端末ごとの発行者記憶・発行者マスター自動保管・送信後連続入力・履歴からの再編集対応</div>
+        <div class="sub">端末ごとの発行者記憶・発行者マスター自動保管・送信後連続入力・履歴からの再編集・カナ検索対応</div>
       </div>
       <div class="btn-group">
         <button type="button" class="btn-ghost" id="reloadCatalogBtn">マスター再読込</button>
@@ -486,7 +521,7 @@
               <input
                 type="text"
                 id="recentOrderFilter"
-                placeholder="履歴を絞り込み（例：中澤 現場 ケンエース / 半角・全角・空白区切り対応）"
+                placeholder="履歴を絞り込み（例：なかざわ 現場 けんえーす / ひらがな・カタカナ・半角カナ対応）"
                 autocomplete="off"
               />
               <button type="button" class="field-clear-btn" id="clearRecentOrderFilterBtn" title="絞り込み条件をクリア">×</button>
@@ -530,13 +565,14 @@
           </div>
           <div class="field">
             <div class="label-row">
-              <label for="userName">ユーザー名（選択・入力）</label>
+              <label for="userName">ユーザー名（ひらがな・カタカナ・半角カナ対応）</label>
               <button type="button" class="help-btn" data-help-key="userName" aria-label="ユーザー名の説明">？</button>
             </div>
             <div class="input-clear-wrap">
-              <input id="userName" name="ユーザー名" type="text" list="userList" placeholder="選択または入力（例：中澤塗装㈱ / ㈲アベル）" required />
+              <input id="userName" name="ユーザー名" type="text" list="userList" placeholder="例：なかざわ / ﾅｶｻﾞﾜ / 中澤塗装㈱" required />
               <button type="button" class="field-clear-btn" data-clear-target="userName" data-label="ユーザー名" title="ユーザー名を削除">×</button>
             </div>
+            <div id="userSuggestList" class="kana-suggest-dropdown" role="listbox" aria-label="ユーザー名候補"></div>
             <div class="field-help-box" data-help-for="userName"></div>
           </div>
           <div class="field">
@@ -740,7 +776,7 @@
             <input
               type="text"
               id="customerHistoryFilter"
-              placeholder="スペース区切りで複数条件検索（例：N-90 15kg）..."
+              placeholder="スペース区切りで複数条件検索（例：けんえーす 15kg / カナ対応）..."
               style="max-width: 280px; padding: 5px 8px; font-size: 12px;"
             />
           </div>
@@ -814,10 +850,10 @@
     const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbzm90lWQziIqNVPqeThucWMkRm84HJ-hZCbjDXOyR8hxIWueGwEJViiPR28qNLm9Q/exec';
 
     const FIELD_HELP_TEXTS = {
-      recentOrder: '同じ発行者で最近送信した注文を呼び出せます。上部の絞り込み欄でスペース区切りの複数条件検索（半角・全角対応）もできます。',
+      recentOrder: '同じ発行者で最近送信した注文を呼び出せます。上部の絞り込み欄でスペース区切りの複数条件検索（ひらがな・カタカナ・半角カナ・全角半角対応）もできます。',
       editMode: '新規作成中か、過去送信データの編集中かを表示します。編集をやめる場合は「新規入力モードに戻す」を押してください。',
       issuer: 'この端末で入力した発行者を記憶します。送信後も維持され、同一発行者の送信履歴や端末登録に連動します。',
-      userName: '注文元の顧客名または「在庫」を選択・入力します。選択すると担当者・電話番号・現場名候補や過去履歴が連動します。',
+      userName: '顧客名またはフリガナ（ひらがな・カタカナ・半角カナ可）で検索・選択できます。選択すると担当者・電話番号・現場名候補や過去履歴が連動します。',
       contactPerson: '選択したユーザーに紐づく担当者候補から選ぶか、直接入力できます。変更すると電話番号や届け先も連動します。',
       phone: '顧客マスターの登録情報から自動反映されます。必要に応じて直接入力・修正できます。',
       siteName: '選択したユーザーに紐づく現場名候補から選ぶか、手入力できます。現場を選ぶと現場住所や過去履歴に連動し、空にすると現場住所も空になります。',
@@ -831,7 +867,7 @@
       directPhone: '「届け先」で「直送」を選んだときに入力する直送先の電話番号です。入力・送信時に端末内へ控え保存されます。',
       etcNote: '追加分、引き取り予定、時間指定の補足、納品条件など自由にご記入ください。',
       'メーカー': '塗料・資材メーカーを選択または入力します。選ぶと品名候補が絞り込まれます。メーカー・品名が両方空欄の明細は送信時に除外されます。',
-      '品名': '商品名を選択または入力します。過去の注文履歴がある品名は、ユーザー・現場優先で艶・色・容量・単位が自動反映されます。',
+      '品名': 'ひらがな・カタカナ・半角カナでも候補が絞り込まれます。過去の注文履歴がある品名は、ユーザー・現場優先で艶・色・容量・単位が自動反映されます。',
       '詳細': '「生ネタサンプル」「塗板」「カタログ」「見本帳」などを選択・入力します。「塗板」は容量20×30・単位枚、「カタログ」「見本帳」は容量空白・単位部が自動設定され、空にすると連動リセットされます。',
       '艶': '艶指定（例：5F、艶有、艶消し、クリヤーなど）を入力・選択します。',
       '色': '色番・色名（例：SR-178、白、N-90など）を入力・選択します。',
@@ -881,6 +917,7 @@
       customerOrders: [
         {
           userName: '㈲アベル',
+          furigana: 'あべる',
           contactPerson: '根岸',
           phone: '090-2524-8332',
           siteName: 'サンドラッグ行徳店',
@@ -890,6 +927,7 @@
         },
         {
           userName: 'ケイスタイル㈱',
+          furigana: 'けいすたいる',
           contactPerson: '主任',
           phone: '090-7171-5960',
           siteName: '羽生城沼住宅',
@@ -899,6 +937,7 @@
         },
         {
           userName: 'ケイスタイル㈱',
+          furigana: 'けいすたいる',
           contactPerson: '',
           phone: '090-3346-3470',
           siteName: '早稲田住宅',
@@ -908,6 +947,7 @@
         },
         {
           userName: '中澤塗装㈱',
+          furigana: 'なかざわとそう',
           contactPerson: '',
           phone: '049-573-1234',
           siteName: 'いろりの友特別老人ホーム',
@@ -917,6 +957,7 @@
         },
         {
           userName: '川村塗装',
+          furigana: 'かわむらとそう',
           contactPerson: '',
           phone: '',
           siteName: '',
@@ -926,6 +967,7 @@
         },
         {
           userName: '在庫',
+          furigana: 'ざいこ',
           contactPerson: '',
           phone: '',
           siteName: '',
@@ -940,6 +982,13 @@
         '中澤塗装㈱': [''],
         '川村塗装': [''],
         '在庫': ['']
+      },
+      furiganaByUser: {
+        '㈲アベル': ['あべる'],
+        'ケイスタイル㈱': ['けいすたいる'],
+        '中澤塗装㈱': ['なかざわとそう'],
+        '川村塗装': ['かわむらとそう'],
+        '在庫': ['ざいこ']
       }
     };
 
@@ -952,7 +1001,8 @@
       historyByProduct: { ...FALLBACK_DATA.historyByProduct },
       rankedUsers: [...FALLBACK_DATA.rankedUsers],
       customerOrders: [...FALLBACK_DATA.customerOrders],
-      contactsByUser: { ...FALLBACK_DATA.contactsByUser }
+      contactsByUser: { ...FALLBACK_DATA.contactsByUser },
+      furiganaByUser: { ...FALLBACK_DATA.furiganaByUser }
     };
 
     let lastSyncedIssuerKey = '';
@@ -967,10 +1017,13 @@
     const restoreDraftBtn = document.getElementById('restoreDraftBtn');
     const historyAutoAdvanceCheck = document.getElementById('historyAutoAdvanceCheck');
 
+    /**
+     * ひらがな・全角カタカナ・半角カナ・全角半角・空白・ハイフンゆらぎを吸収して正規化する
+     */
     function normalizeText(str) {
       return String(str || '')
-        .normalize('NFKC')
-        .replace(/[\u30a1-\u30f6]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0x60))
+        .normalize('NFKC') // 半角カナ→全角カナ、全角英数→半角英数
+        .replace(/[\u30a1-\u30f6]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0x60)) // カタカナ→ひらがな
         .replace(/[\u3000\s]+/g, ' ')
         .replace(/[‐‑‒–—―−－]/g, '-')
         .trim()
@@ -981,6 +1034,61 @@
       return normalizeText(keyword)
         .split(/\s+/)
         .filter(Boolean);
+    }
+
+    function matchesKeywords(haystack, keywords) {
+      if (!Array.isArray(keywords) || keywords.length === 0) return true;
+      const normHay = normalizeText(haystack);
+      return keywords.every((kw) => normHay.includes(kw));
+    }
+
+    function getUserFuriganaList(userName) {
+      const cleanUser = String(userName || '').trim();
+      if (!cleanUser) return [];
+      const normUser = normalizeText(cleanUser);
+      const out = [];
+
+      const mapObj = catalogState.furiganaByUser || {};
+      const matchedKey = Object.keys(mapObj).find((k) => normalizeText(k) === normUser);
+      if (matchedKey && Array.isArray(mapObj[matchedKey])) {
+        mapObj[matchedKey].forEach((f) => {
+          const val = String(f || '').trim();
+          if (val && !out.includes(val)) out.push(val);
+        });
+      }
+
+      (catalogState.customerOrders || []).forEach((row) => {
+        if (!row) return;
+        if (normalizeText(row.userName) === normUser && row.furigana) {
+          const val = String(row.furigana || '').trim();
+          if (val && !out.includes(val)) out.push(val);
+        }
+      });
+
+      return out;
+    }
+
+    function getUserSearchHaystack(userName) {
+      const cleanUser = String(userName || '').trim();
+      const furiganas = getUserFuriganaList(cleanUser);
+      return [cleanUser, ...furiganas].filter(Boolean).join(' ');
+    }
+
+    function resolveCanonicalUserName(inputName) {
+      const clean = String(inputName || '').trim();
+      if (!clean) return '';
+      const norm = normalizeText(clean);
+      const candidates = getAllUserCandidates();
+
+      const exactUser = candidates.find((u) => normalizeText(u) === norm);
+      if (exactUser) return exactUser;
+
+      const exactKanaUser = candidates.find((u) =>
+        getUserFuriganaList(u).some((kana) => normalizeText(kana) === norm)
+      );
+      if (exactKanaUser) return exactKanaUser;
+
+      return clean;
     }
 
     function showToast(message, type = 'info', durationMs = 3200) {
@@ -1125,6 +1233,20 @@
         : (Array.isArray(data.combinedViewOrderSources) ? data.combinedViewOrderSources : []);
       const cleanedOrderSources = uniqueValues(rawOrderSources);
 
+      const mergedFuriganaByUser = Object.assign({}, data.furiganaByUser || {});
+      (Array.isArray(data.customerOrders) ? data.customerOrders : []).forEach((row) => {
+        if (!row) return;
+        const u = String(row.userName || '').trim();
+        const f = String(row.furigana || '').trim();
+        if (!u || !f) return;
+        if (!Array.isArray(mergedFuriganaByUser[u])) {
+          mergedFuriganaByUser[u] = [];
+        }
+        if (!mergedFuriganaByUser[u].includes(f)) {
+          mergedFuriganaByUser[u].push(f);
+        }
+      });
+
       catalogState = {
         makers: uniqueValues(data.makers),
         issuers: uniqueValues(data.issuers),
@@ -1134,7 +1256,8 @@
         historyByProduct: data.historyByProduct || {},
         rankedUsers: Array.isArray(data.rankedUsers) ? uniqueValues(data.rankedUsers) : [],
         customerOrders: Array.isArray(data.customerOrders) ? data.customerOrders : [],
-        contactsByUser: data.contactsByUser || {}
+        contactsByUser: data.contactsByUser || {},
+        furiganaByUser: mergedFuriganaByUser
       };
     }
 
@@ -1197,6 +1320,7 @@
 
     const issuerInput = document.getElementById('issuer');
     const userNameInput = document.getElementById('userName');
+    const userSuggestListEl = document.getElementById('userSuggestList');
     const contactPersonInput = document.getElementById('contactPerson');
     const contactPersonListEl = document.getElementById('contactPersonList');
     const phoneInput = document.getElementById('phone');
@@ -1224,6 +1348,59 @@
     const clearBasicBtn = document.getElementById('clearBasicBtn');
     const statusText = document.getElementById('statusText');
     const orderForm = document.getElementById('orderForm');
+
+    function closeUserSuggestDropdown() {
+      if (userSuggestListEl) {
+        userSuggestListEl.classList.remove('is-open');
+      }
+    }
+
+    function renderUserSuggestDropdown(queryText = '') {
+      if (!userSuggestListEl) return;
+      const keywords = splitSearchKeywords(queryText);
+      const candidates = getAllUserCandidates();
+
+      const matched = candidates
+        .filter((u) => matchesKeywords(getUserSearchHaystack(u), keywords))
+        .slice(0, 25);
+
+      if (matched.length === 0) {
+        userSuggestListEl.innerHTML = '<div class="kana-suggest-item"><span class="kana-suggest-sub">該当するユーザーがありません（手入力も可能です）</span></div>';
+        userSuggestListEl.classList.add('is-open');
+        return;
+      }
+
+      userSuggestListEl.innerHTML = '';
+      matched.forEach((u) => {
+        const div = document.createElement('div');
+        div.className = 'kana-suggest-item';
+        div.setAttribute('role', 'option');
+        div.dataset.user = u;
+
+        const titleEl = document.createElement('div');
+        titleEl.textContent = u;
+        div.appendChild(titleEl);
+
+        const kanaList = getUserFuriganaList(u);
+        if (kanaList.length > 0) {
+          const subEl = document.createElement('span');
+          subEl.className = 'kana-suggest-sub';
+          subEl.textContent = `フリガナ: ${kanaList.join(' / ')}`;
+          div.appendChild(subEl);
+        }
+
+        div.addEventListener('mousedown', (e) => {
+          e.preventDefault();
+          userNameInput.value = u;
+          closeUserSuggestDropdown();
+          applyCustomerHistoryAutofill();
+        });
+
+        userSuggestListEl.appendChild(div);
+      });
+
+      userSuggestListEl.classList.add('is-open');
+    }
 
     function getSavedDirectHistory() {
       try {
@@ -1443,9 +1620,11 @@
           };
 
           if (keywords.length > 0) {
-            const hay = normalizeText([
+            const userKanaHay = getUserSearchHaystack(record.userName);
+            const hay = [
               record.timestamp,
               record.userName,
+              userKanaHay,
               record.siteName,
               record.maker,
               record.name,
@@ -1454,10 +1633,9 @@
               record.color,
               record.size,
               record.unit
-            ].join(' '));
+            ].join(' ');
 
-            const allMatched = keywords.every((kw) => hay.includes(kw));
-            if (!allMatched) return;
+            if (!matchesKeywords(hay, keywords)) return;
           }
 
           items.push(record);
@@ -1520,7 +1698,9 @@
     function renderCustomerHistoryLookup() {
       if (!customerHistoryTitleEl || !customerHistoryListEl) return;
 
-      const u = userNameInput.value.trim();
+      const rawUser = userNameInput.value.trim();
+      const canonicalUser = resolveCanonicalUserName(rawUser);
+      const u = canonicalUser || rawUser;
       const s = siteNameInput.value.trim();
       const kw = customerHistoryFilterEl ? customerHistoryFilterEl.value.trim() : '';
 
@@ -1633,10 +1813,13 @@
     function buildRecentOrderSearchText(entry) {
       if (!entry || typeof entry !== 'object') return '';
       const p = entry.payload && typeof entry.payload === 'object' ? entry.payload : {};
+      const userVal = entry.userName || p['ユーザー名'] || '';
+      const userKana = getUserSearchHaystack(userVal);
       const parts = [
         entry.savedAt,
         entry.issuer,
-        entry.userName,
+        userVal,
+        userKana,
         entry.siteName,
         entry.firstProduct,
         p['発行者'],
@@ -1692,10 +1875,7 @@
 
       const filteredList = keywords.length === 0
         ? list
-        : list.filter((entry) => {
-            const hay = buildRecentOrderSearchText(entry);
-            return keywords.every((kw) => hay.includes(kw));
-          });
+        : list.filter((entry) => matchesKeywords(buildRecentOrderSearchText(entry), keywords));
 
       recentOrderSelect.innerHTML = '';
 
@@ -1829,6 +2009,7 @@
       const savedDest = destinationSelect.value;
 
       setEditMode('');
+      closeUserSuggestDropdown();
       if (recentOrderFilterInput) {
         recentOrderFilterInput.value = '';
       }
@@ -1893,7 +2074,7 @@
 
     function refreshContactPersonSuggestions(selectedUser = userNameInput.value.trim()) {
       if (!contactPersonListEl) return;
-      const user = String(selectedUser || '').trim();
+      const user = resolveCanonicalUserName(String(selectedUser || '').trim());
       if (!user) {
         setDatalistOptions(contactPersonListEl, []);
         return;
@@ -1909,9 +2090,16 @@
       return ranked.length > 0 ? uniqueValues([...ranked, ...masterUsers]) : masterUsers;
     }
 
+    function getFilteredUserCandidates(queryText = '') {
+      const keywords = splitSearchKeywords(queryText);
+      const allUsers = getAllUserCandidates();
+      if (keywords.length === 0) return allUsers;
+      return allUsers.filter((u) => matchesKeywords(getUserSearchHaystack(u), keywords));
+    }
+
     function getAllSiteAddressCandidates() {
       const orders = catalogState.customerOrders || [];
-      const selectedUser = userNameInput.value.trim();
+      const selectedUser = resolveCanonicalUserName(userNameInput.value.trim());
       const selectedSite = siteNameInput.value.trim();
       if (!selectedUser) {
         return uniqueValues(orders.map((o) => o.siteAddress));
@@ -1929,7 +2117,8 @@
     }
 
     function getMasterContactEntries(selectedUser) {
-      const user = String(selectedUser || '').trim();
+      const rawUser = String(selectedUser || '').trim();
+      const user = resolveCanonicalUserName(rawUser);
       if (!user) return { names: [], hasBlank: false, matchedUser: false };
 
       const normUser = normalizeText(user);
@@ -1974,7 +2163,7 @@
 
     function getFilteredSiteNames(selectedUser) {
       const orders = catalogState.customerOrders || [];
-      const user = String(selectedUser || '').trim();
+      const user = resolveCanonicalUserName(String(selectedUser || '').trim());
       if (!user) return uniqueValues(orders.map((o) => o.siteName));
 
       const sameUserRows = orders.filter((o) => normalizeText(o.userName) === normalizeText(user));
@@ -1987,7 +2176,7 @@
         uniqueValues([...FALLBACK_DATA.issuers, ...(catalogState.issuers || [])])
       );
       setDatalistOptions(document.getElementById('makerList'), catalogState.makers);
-      setDatalistOptions(document.getElementById('userList'), getAllUserCandidates());
+      setDatalistOptions(document.getElementById('userList'), getFilteredUserCandidates(userNameInput.value.trim()));
       refreshContactPersonSuggestions(userNameInput.value.trim());
       setDatalistOptions(siteNameListEl, getFilteredSiteNames(userNameInput.value.trim()));
       setDatalistOptions(siteAddressListEl, getAllSiteAddressCandidates());
@@ -2056,6 +2245,11 @@
     }
 
     function applyCustomerHistoryAutofill() {
+      const rawUser = userNameInput.value.trim();
+      const canonicalUser = resolveCanonicalUserName(rawUser);
+      if (canonicalUser && canonicalUser !== rawUser) {
+        userNameInput.value = canonicalUser;
+      }
       const selectedUser = userNameInput.value.trim();
       const orders = catalogState.customerOrders || [];
 
@@ -2135,7 +2329,7 @@
     }
 
     function applyCustomerByContactAutofill() {
-      const selectedUser = userNameInput.value.trim();
+      const selectedUser = resolveCanonicalUserName(userNameInput.value.trim());
       const selectedContact = contactPersonInput.value.trim();
 
       if (!selectedUser) {
@@ -2188,7 +2382,7 @@
     }
 
     function applyAddressBySiteAutofill() {
-      const selectedUser = userNameInput.value.trim();
+      const selectedUser = resolveCanonicalUserName(userNameInput.value.trim());
       const selectedSite = siteNameInput.value.trim();
 
       if (!selectedSite) {
@@ -2368,7 +2562,7 @@
     }
 
     function getUserHistoryRankMap(selectedUser = '', selectedSite = '') {
-      const user = normalizeText(selectedUser);
+      const user = normalizeText(resolveCanonicalUserName(selectedUser));
       const site = normalizeText(selectedSite);
       const rankMap = new Map();
 
@@ -2438,7 +2632,7 @@
       const optKey = optionKeyMap[specKey] || specKey;
       const allOptions = uniqueValues((hist.options && hist.options[optKey]) || []);
 
-      const user = normalizeText(selectedUser);
+      const user = normalizeText(resolveCanonicalUserName(selectedUser));
       const site = normalizeText(selectedSite);
       const prioritized = [];
 
@@ -2486,7 +2680,7 @@
         return { gloss: '', color: '', size: '', unit: '', matchedScope: '' };
       }
 
-      const user = normalizeText(selectedUser);
+      const user = normalizeText(resolveCanonicalUserName(selectedUser));
       const site = normalizeText(selectedSite);
 
       const userKey = hist.byUser
@@ -2539,8 +2733,9 @@
       };
     }
 
-    function getPrioritizedProductCandidates(maker = '') {
+    function getPrioritizedProductCandidates(maker = '', productQuery = '') {
       const targetMaker = normalizeText(maker);
+      const keywords = splitSearchKeywords(productQuery);
       const byMaker = catalogState.productsByMaker || {};
       const selectedUser = userNameInput.value.trim();
       const selectedSite = siteNameInput.value.trim();
@@ -2554,13 +2749,17 @@
       }
 
       const uniqueList = uniqueValues(rawCandidates);
+      const filteredByQuery = keywords.length === 0
+        ? uniqueList
+        : uniqueList.filter((name) => matchesKeywords(name, keywords));
+
       const rankMap = getUserHistoryRankMap(selectedUser, selectedSite);
 
       if (rankMap.size === 0) {
-        return uniqueList;
+        return filteredByQuery;
       }
 
-      return uniqueList
+      return filteredByQuery
         .map((name, index) => ({
           name,
           index,
@@ -2583,10 +2782,12 @@
     function applyMakerFilter(card, autoFillLatestProduct = false) {
       const idx = card.dataset.index;
       const makerInput = card.querySelector('[data-field="メーカー"]');
+      const nameInput = card.querySelector('[data-field="品名"]');
       const nameList = card.querySelector(`#itemNameList-${idx}`);
       const maker = makerInput.value.trim();
+      const query = nameInput ? nameInput.value.trim() : '';
 
-      const candidates = getPrioritizedProductCandidates(maker);
+      const candidates = getPrioritizedProductCandidates(maker, query);
       setDatalistOptions(nameList, candidates);
 
       void autoFillLatestProduct;
@@ -2601,11 +2802,14 @@
       const sizeInput = card.querySelector('[data-field="容量"]');
       const unitInput = card.querySelector('[data-field="単位"]');
 
+      const nameList = card.querySelector(`#itemNameList-${idx}`);
       const glossList = card.querySelector(`#itemGlossList-${idx}`);
       const colorList = card.querySelector(`#itemColorList-${idx}`);
       const sizeList = card.querySelector(`#itemSizeList-${idx}`);
 
       const productName = nameInput.value.trim();
+      setDatalistOptions(nameList, getPrioritizedProductCandidates(makerInput.value.trim(), productName));
+
       const hist = productName ? findProductHistoryEntry(productName) : null;
       const selectedUser = userNameInput.value.trim();
       const selectedSite = siteNameInput.value.trim();
@@ -2721,7 +2925,7 @@
               <button type="button" class="help-btn" data-help-key="品名" aria-label="品名の説明">？</button>
             </div>
             <div class="input-clear-wrap">
-              <input type="text" data-field="品名" list="itemNameList-${index}" placeholder="メーカー選択で絞り込み" />
+              <input type="text" data-field="品名" list="itemNameList-${index}" placeholder="ひらがな・カタカナ・半角カナ可" />
               <button type="button" class="field-clear-btn" data-clear-field="品名" title="品名を削除">×</button>
             </div>
             <datalist id="itemNameList-${index}"></datalist>
@@ -2931,6 +3135,12 @@
         setStatus(`明細${card.dataset.index}：メーカーに合わせて品名候補を絞り込みました（品名は選択・手入力可）`);
       });
 
+      nameInput.addEventListener('input', () => {
+        const idx = card.dataset.index;
+        const nameList = card.querySelector(`#itemNameList-${idx}`);
+        setDatalistOptions(nameList, getPrioritizedProductCandidates(makerInput.value.trim(), nameInput.value.trim()));
+      });
+
       nameInput.addEventListener('change', () => {
         applyProductHistoryFilter(card, true);
         if (detailInput && detailInput.value.trim()) {
@@ -3070,6 +3280,7 @@
       for (const [key, value] of formData.entries()) {
         payload[key] = value;
       }
+      payload['ユーザー名'] = resolveCanonicalUserName(userNameInput.value.trim());
       payload['担当者'] = contactPersonInput.value.trim();
       payload['現場名'] = siteNameInput.value.trim();
       payload['現場住所'] = siteAddressInput.value.trim();
@@ -3097,7 +3308,6 @@
         const makerVal = String(rowValues['メーカー'] ?? '').trim();
         const productVal = String(rowValues['品名'] ?? '').trim();
 
-        // メーカーと品名が両方とも空欄の明細は送信対象から除外
         if (!makerVal && !productVal) {
           return;
         }
@@ -3289,6 +3499,7 @@
           phoneInput.value = '';
           siteNameInput.value = '';
           siteAddressInput.value = '';
+          closeUserSuggestDropdown();
           refreshContactPersonSuggestions('');
           refreshGlobalSuggestions();
           refreshAllItemProductLists();
@@ -3342,8 +3553,28 @@
       }
     });
 
+    userNameInput.addEventListener('focus', () => {
+      renderUserSuggestDropdown(userNameInput.value);
+    });
+
+    userNameInput.addEventListener('input', () => {
+      setDatalistOptions(document.getElementById('userList'), getFilteredUserCandidates(userNameInput.value));
+      renderUserSuggestDropdown(userNameInput.value);
+    });
+
+    userNameInput.addEventListener('blur', () => {
+      setTimeout(() => closeUserSuggestDropdown(), 120);
+    });
+
     userNameInput.addEventListener('change', () => {
+      closeUserSuggestDropdown();
       applyCustomerHistoryAutofill();
+    });
+
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('#userName') && !e.target.closest('#userSuggestList')) {
+        closeUserSuggestDropdown();
+      }
     });
 
     contactPersonInput.addEventListener('change', () => {
@@ -3411,6 +3642,7 @@
       document.getElementById('deliveryTime').value = '';
       destinationSelect.value = '貴社';
       syncDirectDeliveryVisibility({ clearWhenHidden: true });
+      closeUserSuggestDropdown();
       refreshContactPersonSuggestions('');
       refreshGlobalSuggestions();
       refreshAllItemProductLists();
