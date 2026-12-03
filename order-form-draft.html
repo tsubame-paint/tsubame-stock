@@ -853,7 +853,7 @@
       recentOrder: '同じ発行者で最近送信した注文を呼び出せます。上部の絞り込み欄でスペース区切りの複数条件検索（ひらがな・カタカナ・半角カナ・全角半角対応）もできます。',
       editMode: '新規作成中か、過去送信データの編集中かを表示します。編集をやめる場合は「新規入力モードに戻す」を押してください。',
       issuer: 'この端末で入力した発行者を記憶します。送信後も維持され、同一発行者の送信履歴や端末登録に連動します。',
-      userName: '顧客名またはフリガナ（ひらがな・カタカナ・半角カナ可）で検索・選択できます。選択すると担当者・電話番号・現場名候補や過去履歴が連動します。',
+      userName: '顧客名または読み仮名（ひらがな・カタカナ・半角カナ可）で検索・選択できます。選択すると担当者・電話番号・現場名候補や過去履歴が連動します。',
       contactPerson: '選択したユーザーに紐づく担当者候補から選ぶか、直接入力できます。変更すると電話番号や届け先も連動します。',
       phone: '顧客マスターの登録情報から自動反映されます。必要に応じて直接入力・修正できます。',
       siteName: '選択したユーザーに紐づく現場名候補から選ぶか、手入力できます。現場を選ぶと現場住所や過去履歴に連動し、空にすると現場住所も空になります。',
@@ -1380,14 +1380,6 @@
         const titleEl = document.createElement('div');
         titleEl.textContent = u;
         div.appendChild(titleEl);
-
-        const kanaList = getUserFuriganaList(u);
-        if (kanaList.length > 0) {
-          const subEl = document.createElement('span');
-          subEl.className = 'kana-suggest-sub';
-          subEl.textContent = `フリガナ: ${kanaList.join(' / ')}`;
-          div.appendChild(subEl);
-        }
 
         div.addEventListener('mousedown', (e) => {
           e.preventDefault();
