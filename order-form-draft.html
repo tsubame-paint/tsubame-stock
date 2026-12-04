@@ -309,6 +309,39 @@
       border-radius: 8px;
       background: #ffffff;
     }
+    .mobile-picker-quick-bar {
+      display: none;
+      flex-direction: column;
+      gap: 5px;
+      padding-top: 2px;
+    }
+    .mobile-picker-quick-bar.is-visible {
+      display: flex;
+    }
+    .mobile-picker-quick-label {
+      font-size: 11px;
+      font-weight: 700;
+      color: #475569;
+    }
+    .mobile-picker-quick-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .mobile-picker-quick-chip {
+      padding: 6px 11px;
+      border-radius: 999px;
+      border: 1px solid #93c5fd;
+      background: #eff6ff;
+      color: #1e3a8a;
+      font-size: 12px;
+      font-weight: 700;
+      line-height: 1.2;
+      cursor: pointer;
+    }
+    .mobile-picker-quick-chip:active {
+      background: #dbeafe;
+    }
     .mobile-picker-list {
       flex: 1 1 auto;
       min-height: 0;
@@ -656,6 +689,10 @@
           />
           <button type="button" id="mobilePickerClearBtn" class="mobile-picker-btn">クリア</button>
         </div>
+        <div id="mobilePickerQuickBar" class="mobile-picker-quick-bar">
+          <span id="mobilePickerQuickLabel" class="mobile-picker-quick-label">よく使うユーザー（発行者別）</span>
+          <div id="mobilePickerQuickChips" class="mobile-picker-quick-chips"></div>
+        </div>
       </div>
       <div id="mobilePickerList" class="mobile-picker-list" role="listbox"></div>
     </div>
@@ -994,13 +1031,14 @@
     const STORAGE_KEY_CATALOG_CACHE = 'tsubame_order_catalog_cache_v1';
     const STORAGE_KEY_BACKUP_PAYLOAD = 'tsubame_order_backup_payload_v1';
     const STORAGE_KEY_DIRECT_HISTORY = 'tsubame_direct_delivery_history_v1';
+    const STORAGE_KEY_ISSUER_USER_USAGE = 'tsubame_issuer_user_usage_v1';
     const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbzm90lWQziIqNVPqeThucWMkRm84HJ-hZCbjDXOyR8hxIWueGwEJViiPR28qNLm9Q/exec';
 
     const FIELD_HELP_TEXTS = {
       recentOrder: '同じ発行者で最近送信した注文を呼び出せます。上部の絞り込み欄でスペース区切りの複数条件検索（ひらがな・カタカナ・半角カナ・全角半角対応）もできます。',
       editMode: '新規作成中か、過去送信データの編集中かを表示します。編集をやめる場合は「新規入力モードに戻す」を押してください。',
-      issuer: 'この端末で入力した発行者を記憶します。送信後も維持され、同一発行者の送信履歴や端末登録に連動します。',
-      userName: '顧客名または読み仮名（ひらがな・カタカナ・半角カナ可）で検索・選択できます。スマホ表示時は検索バー付きの広いボトムシートが開きます。',
+      issuer: 'この端末で入力した発行者を記憶します。送信後も維持され、同一発行者の送信履歴やよく使うユーザーチップに連動します。',
+      userName: '顧客名または読み仮名（ひらがな・カタカナ・半角カナ可）で検索・選択できます。スマホ表示時は検索バーと発行者別のよく使うチップ付きボトムシートが開きます。',
       contactPerson: '選択したユーザーに紐づく担当者候補から選ぶか、直接入力できます。担当者を消すと担当者なし行の登録番号が反映されます（なければ空白）。',
       phone: '顧客マスターの登録情報から自動反映されます。必要に応じて直接入力・修正できます。',
       siteName: '選択したユーザーに紐づく現場名候補から選ぶか、手入力できます。現場を選ぶと現場住所や過去履歴に連動し、空にすると現場住所も空になります。',
@@ -1195,6 +1233,93 @@
       return Array.from(new Set((arr || []).map((v) => String(v || '').trim()).filter(Boolean)));
     }
 
+    /* 発行者別のよく使うユーザー集計・記録 */
+    function getIssuerUserUsageMap() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY_ISSUER_USER_USAGE);
+        const parsed = raw ? JSON.parse(raw) : {};
+        return parsed && typeof parsed === 'object' ? parsed : {};
+      } catch (e) {
+        return {};
+      }
+    }
+
+    function recordIssuerUserUsage(issuerName, userName) {
+      const cleanIssuer = String(issuerName || '').trim();
+      const canonicalUser = resolveCanonicalUserName(String(userName || '').trim());
+      if (!cleanIssuer || !canonicalUser) return;
+
+      const issuerKey = normalizeText(cleanIssuer);
+      const userKey = normalizeText(canonicalUser);
+      const allMap = getIssuerUserUsageMap();
+      const issuerBucket = (allMap[issuerKey] && typeof allMap[issuerKey] === 'object')
+        ? allMap[issuerKey]
+        : { label: cleanIssuer, users: {} };
+
+      issuerBucket.label = cleanIssuer;
+      const prev = issuerBucket.users[userKey] || { name: canonicalUser, count: 0, lastUsed: 0 };
+      issuerBucket.users[userKey] = {
+        name: canonicalUser,
+        count: Number(prev.count || 0) + 1,
+        lastUsed: Date.now()
+      };
+
+      allMap[issuerKey] = issuerBucket;
+      try {
+        localStorage.setItem(STORAGE_KEY_ISSUER_USER_USAGE, JSON.stringify(allMap));
+      } catch (e) {}
+    }
+
+    function getFrequentUsersForIssuer(issuerName, limit = 6) {
+      const cleanIssuer = String(issuerName || '').trim();
+      const issuerKey = normalizeText(cleanIssuer);
+      const allMap = getIssuerUserUsageMap();
+      const issuerBucket = issuerKey && allMap[issuerKey] ? allMap[issuerKey] : null;
+
+      const scoredMap = new Map();
+
+      if (issuerBucket && issuerBucket.users && typeof issuerBucket.users === 'object') {
+        Object.values(issuerBucket.users).forEach((entry) => {
+          if (!entry || !entry.name) return;
+          const resolvedName = resolveCanonicalUserName(entry.name);
+          const count = Number(entry.count || 1);
+          const lastUsed = Number(entry.lastUsed || 0);
+          scoredMap.set(resolvedName, {
+            name: resolvedName,
+            score: count * 10000000000 + lastUsed,
+            fromUsage: true
+          });
+        });
+      }
+
+      // 同一発行者の送信履歴からも補完
+      if (issuerKey) {
+        getCombinedRecentOrders().forEach((order, idx) => {
+          const orderIssuer = normalizeText((order.payload && order.payload['発行者']) || order.issuer || '');
+          if (orderIssuer !== issuerKey) return;
+          const rawUser = (order.payload && order.payload['ユーザー名']) || order.userName || '';
+          const resolvedName = resolveCanonicalUserName(rawUser);
+          if (!resolvedName) return;
+          const existing = scoredMap.get(resolvedName);
+          const historyBonus = Math.max(1, 30 - idx) * 1000000;
+          if (!existing) {
+            scoredMap.set(resolvedName, {
+              name: resolvedName,
+              score: historyBonus,
+              fromUsage: true
+            });
+          }
+        });
+      }
+
+      const sortedPersonal = Array.from(scoredMap.values())
+        .sort((a, b) => b.score - a.score)
+        .map((item) => item.name);
+
+      const fallbackUsers = getAllUserCandidates();
+      return uniqueValues([...sortedPersonal, ...fallbackUsers]).slice(0, limit);
+    }
+
     /* スマホ専用：ユーザー名ボトムシートコントローラ */
     function createUserBottomSheetPicker() {
       const backdropEl = document.getElementById('mobilePickerBackdrop');
@@ -1204,6 +1329,9 @@
       const clearBtnEl = document.getElementById('mobilePickerClearBtn');
       const toggleKbBtnEl = document.getElementById('mobilePickerToggleKbBtn');
       const closeBtnEl = document.getElementById('mobilePickerCloseBtn');
+      const quickBarEl = document.getElementById('mobilePickerQuickBar');
+      const quickLabelEl = document.getElementById('mobilePickerQuickLabel');
+      const quickChipsEl = document.getElementById('mobilePickerQuickChips');
       const listEl = document.getElementById('mobilePickerList');
 
       if (!backdropEl || !sheetEl || !searchInputEl || !listEl) {
@@ -1215,6 +1343,55 @@
       let onInputCallback = null;
       let isOpen = false;
       let openingGuardTimer = null;
+
+      const commitUserValue = (nextVal) => {
+        if (targetInputEl) {
+          targetInputEl.value = nextVal;
+        }
+        const activeIssuer = issuerInput ? issuerInput.value.trim() : '';
+        if (activeIssuer && nextVal) {
+          recordIssuerUserUsage(activeIssuer, nextVal);
+        }
+        close({ syncBackValue: false, blurSearch: true });
+        if (typeof onSelectCallback === 'function') {
+          onSelectCallback({ label: nextVal, value: nextVal });
+        } else if (targetInputEl) {
+          targetInputEl.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+      };
+
+      const renderFrequentChips = () => {
+        if (!quickBarEl || !quickChipsEl) return;
+        const activeIssuer = issuerInput ? issuerInput.value.trim() : '';
+        const chips = getFrequentUsersForIssuer(activeIssuer, 6);
+
+        if (quickLabelEl) {
+          quickLabelEl.textContent = activeIssuer
+            ? `よく使うユーザー（${activeIssuer}）`
+            : 'よく使うユーザー（全発行者共通）';
+        }
+
+        quickChipsEl.innerHTML = '';
+        if (chips.length === 0) {
+          quickBarEl.classList.remove('is-visible');
+          return;
+        }
+
+        chips.forEach((userName) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'mobile-picker-quick-chip';
+          btn.textContent = userName;
+          btn.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            commitUserValue(userName);
+          });
+          quickChipsEl.appendChild(btn);
+        });
+
+        quickBarEl.classList.add('is-visible');
+      };
 
       const updateSheetViewportLayout = () => {
         if (!isOpen) return;
@@ -1239,6 +1416,7 @@
 
       const renderList = () => {
         if (!isOpen) return;
+        renderFrequentChips();
         const query = searchInputEl.value || '';
         const keywords = splitSearchKeywords(query);
         const candidates = getAllUserCandidates().map((u) => {
@@ -1290,15 +1468,7 @@
 
           row.addEventListener('click', () => {
             const nextVal = item.label;
-            if (targetInputEl) {
-              targetInputEl.value = nextVal;
-            }
-            close({ syncBackValue: false, blurSearch: true });
-            if (typeof onSelectCallback === 'function') {
-              onSelectCallback(item);
-            } else if (targetInputEl) {
-              targetInputEl.dispatchEvent(new Event('change', { bubbles: true }));
-            }
+            commitUserValue(nextVal);
           });
 
           listEl.appendChild(row);
@@ -1336,7 +1506,6 @@
         onSelectCallback = onSelect || null;
         onInputCallback = onInput || null;
 
-        // 元の入力欄のキーボードを閉じてシート側検索バーに集中
         if (document.activeElement === inputEl) {
           try {
             inputEl.blur();
@@ -2580,6 +2749,7 @@
         if (data && data.ok && Array.isArray(data.orders)) {
           remoteIssuerOrders = data.orders;
           renderRecentOrderSelect();
+          userBottomSheetPicker.refresh();
         }
       } catch (e) {}
     }
@@ -2816,7 +2986,6 @@
         }
       });
 
-      // ユーザー名：スマホ幅ではボトムシート、PC等ではドロップダウン
       const openUserPickerMobile = () => {
         if (!isMobileViewport()) return;
         userBottomSheetPicker.openForUserInput({
@@ -3019,6 +3188,11 @@
         refreshAllItemProductLists();
         renderCustomerHistoryLookup();
         return;
+      }
+
+      const activeIssuer = issuerInput.value.trim();
+      if (activeIssuer) {
+        recordIssuerUserUsage(activeIssuer, selectedUser);
       }
 
       const contactInfo = getMasterContactEntries(selectedUser);
@@ -4376,6 +4550,7 @@
           localStorage.setItem(STORAGE_KEY_DEVICE_ISSUER, val);
         } catch (e) {}
         renderRecentOrderSelect();
+        userBottomSheetPicker.refresh();
         await Promise.all([
           syncIssuerToSheet(true),
           fetchOrdersByIssuerFromGas(val)
@@ -4387,6 +4562,7 @@
         } catch (e) {}
         remoteIssuerOrders = [];
         renderRecentOrderSelect();
+        userBottomSheetPicker.refresh();
         setStatus('端末の発行者記憶をクリアしました');
       }
     });
@@ -4504,6 +4680,9 @@
       const targetOrderId = isUpdate ? editingOrderId : generateClientOrderId();
       const mode = isUpdate ? 'update' : 'create';
       const data = buildPayload(targetOrderId, mode);
+      if (data['発行者'] && data['ユーザー名']) {
+        recordIssuerUserUsage(data['発行者'], data['ユーザー名']);
+      }
       if (data['届け先'] === '直送') {
         saveDirectHistoryEntry({
           userName: data['ユーザー名'],
