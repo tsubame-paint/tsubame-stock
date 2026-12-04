@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>受注フォーム（GAS連動・v5）</title>
+  <title>受注フォーム（GAS連動・v5.1）</title>
   <style>
     :root {
       --bg: #f1f5f9;
@@ -592,7 +592,7 @@
     .item-card.is-active .item-active-tag {
       display: inline-block;
     }
-    .item-actions { display: flex; gap: 6px; align-items: center; }
+    .item-actions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
     .item-footer-actions {
       display: flex;
       justify-content: flex-end;
@@ -637,6 +637,7 @@
     .btn-secondary:disabled { opacity: 0.45; cursor: not-allowed; }
     .btn-ghost { background: #fff; border: 1px solid var(--border); color: #334155; padding: 4px 9px; font-size: 12px; }
     .btn-ghost:hover { background: #f1f5f9; }
+    .btn-ghost:disabled { opacity: 0.35; cursor: not-allowed; }
     .btn-danger { background: #fee2e2; color: var(--danger); padding: 4px 9px; font-size: 12px; }
     .btn-danger:hover { background: #fecaca; }
     .btn-restore { background: #fef3c7; border: 1px solid #f59e0b; color: #92400e; padding: 6px 11px; font-size: 12px; }
@@ -725,7 +726,7 @@
   <div class="container">
     <div class="topbar">
       <div>
-        <h1>受注フォーム（GAS連動・v5）</h1>
+        <h1>受注フォーム（GAS連動・v5.1）</h1>
         <div class="sub">端末ごとの発行者記憶・発行者マスター自動保管・送信後連続入力・履歴からの再編集・カナ検索対応</div>
       </div>
       <div class="btn-group">
@@ -1268,7 +1269,6 @@
       return Array.from(new Set((arr || []).map((v) => String(v || '').trim()).filter(Boolean)));
     }
 
-    /* 発行者別のよく使うユーザー集計・記録 */
     function getIssuerUserUsageMap() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY_ISSUER_USER_USAGE);
@@ -1354,7 +1354,6 @@
       return uniqueValues([...sortedPersonal, ...fallbackUsers]).slice(0, limit);
     }
 
-    /* スマホ専用：汎用ボトムシートコントローラ */
     function createMobileBottomSheetPicker() {
       const backdropEl = document.getElementById('mobilePickerBackdrop');
       const sheetEl = backdropEl ? backdropEl.querySelector('.mobile-picker-sheet') : null;
@@ -3997,6 +3996,38 @@
       setStatus(`明細${card.dataset.index}をクリアしました`);
     }
 
+    function bindRemoveItemButton(btn, card) {
+      btn.addEventListener('click', () => {
+        const wasActive = card === activeItemCard;
+        destroyDropdownsByPrefix(`item-${card.dataset.index}-`);
+        card.remove();
+        renumberItems();
+        if (wasActive) {
+          const remaining = Array.from(itemsContainer.querySelectorAll('.item-card'));
+          activeItemCard = remaining[remaining.length - 1] || null;
+        }
+        syncActiveDetailUI();
+      });
+    }
+
+    function moveItemCard(card, delta) {
+      const cards = Array.from(itemsContainer.querySelectorAll('.item-card'));
+      const pos = cards.indexOf(card);
+      const targetPos = pos + delta;
+      if (pos < 0 || targetPos < 0 || targetPos >= cards.length) return;
+
+      const refCard = cards[targetPos];
+      if (delta < 0) {
+        itemsContainer.insertBefore(card, refCard);
+      } else {
+        itemsContainer.insertBefore(card, refCard.nextSibling);
+      }
+
+      renumberItems();
+      setActiveItemCard(card, { scrollIntoView: true });
+      setStatus(`明細を${delta < 0 ? '上' : '下'}に移動しました（現在：明細${card.dataset.index}）`);
+    }
+
     function createItemCard(index, initial = {}) {
       const card = document.createElement('div');
       card.className = 'item-card';
@@ -4009,9 +4040,10 @@
             <span class="item-active-tag">反映先</span>
           </div>
           <div class="item-actions">
+            <button type="button" class="btn-ghost move-up-btn" title="明細を上に移動">↑</button>
+            <button type="button" class="btn-ghost move-down-btn" title="明細を下に移動">↓</button>
             <button type="button" class="btn-ghost copy-item-btn">複製</button>
             <button type="button" class="btn-ghost clear-item-btn">クリア</button>
-            ${index > 1 ? `<button type="button" class="btn-danger remove-item-btn">削除</button>` : ''}
           </div>
         </div>
 
@@ -4268,6 +4300,14 @@
         });
       }
 
+      card.querySelector('.move-up-btn').addEventListener('click', () => {
+        moveItemCard(card, -1);
+      });
+
+      card.querySelector('.move-down-btn').addEventListener('click', () => {
+        moveItemCard(card, 1);
+      });
+
       card.querySelector('.add-item-below-btn').addEventListener('click', () => {
         addItemRow({ 数量: '1', 単位: '缶' }, { setActive: true, scrollIntoView: true });
       });
@@ -4295,21 +4335,6 @@
         clearItemCard(card);
       });
 
-      const removeBtn = card.querySelector('.remove-item-btn');
-      if (removeBtn) {
-        removeBtn.addEventListener('click', () => {
-          const wasActive = card === activeItemCard;
-          destroyDropdownsByPrefix(`item-${card.dataset.index}-`);
-          card.remove();
-          renumberItems();
-          if (wasActive) {
-            const remaining = Array.from(itemsContainer.querySelectorAll('.item-card'));
-            activeItemCard = remaining[remaining.length - 1] || null;
-          }
-          syncActiveDetailUI();
-        });
-      }
-
       return card;
     }
 
@@ -4317,6 +4342,7 @@
       const cards = Array.from(itemsContainer.querySelectorAll('.item-card'));
       const activePos = activeItemCard ? cards.indexOf(activeItemCard) : -1;
       const isMax = cards.length >= MAX_ITEMS;
+      const total = cards.length;
 
       for (let i = 1; i <= MAX_ITEMS; i++) {
         destroyDropdownsByPrefix(`item-${i}-`);
@@ -4332,6 +4358,11 @@
         });
         refreshItemHelpTexts(card);
 
+        const moveUpBtn = card.querySelector('.move-up-btn');
+        const moveDownBtn = card.querySelector('.move-down-btn');
+        if (moveUpBtn) moveUpBtn.disabled = idx === 0;
+        if (moveDownBtn) moveDownBtn.disabled = idx === total - 1;
+
         const addBelowBtn = card.querySelector('.add-item-below-btn');
         if (addBelowBtn) {
           addBelowBtn.disabled = isMax;
@@ -4339,26 +4370,16 @@
         }
 
         const actions = card.querySelector('.item-actions');
-        const hasRemove = Boolean(actions.querySelector('.remove-item-btn'));
-        if (num > 1 && !hasRemove) {
+        const existingRemove = actions.querySelector('.remove-item-btn');
+        if (num > 1 && !existingRemove) {
           const btn = document.createElement('button');
           btn.type = 'button';
           btn.className = 'btn-danger remove-item-btn';
           btn.textContent = '削除';
-          btn.addEventListener('click', () => {
-            const wasActive = card === activeItemCard;
-            destroyDropdownsByPrefix(`item-${card.dataset.index}-`);
-            card.remove();
-            renumberItems();
-            if (wasActive) {
-              const remaining = Array.from(itemsContainer.querySelectorAll('.item-card'));
-              activeItemCard = remaining[remaining.length - 1] || null;
-            }
-            syncActiveDetailUI();
-          });
+          bindRemoveItemButton(btn, card);
           actions.appendChild(btn);
-        } else if (num === 1 && hasRemove) {
-          actions.querySelector('.remove-item-btn').remove();
+        } else if (num === 1 && existingRemove) {
+          existingRemove.remove();
         }
       });
 
