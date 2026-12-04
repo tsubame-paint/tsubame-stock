@@ -225,6 +225,119 @@
       color: var(--muted);
       margin-top: 1px;
     }
+    @media (max-width: 768px) {
+      #userSuggestList {
+        display: none !important;
+      }
+    }
+
+    /* スマホ専用：ユーザー名ボトムシート */
+    .mobile-picker-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 900;
+      background: rgba(15, 23, 42, 0.45);
+    }
+    .mobile-picker-backdrop.is-open {
+      display: block;
+    }
+    .mobile-picker-sheet {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 901;
+      height: 78dvh;
+      max-height: 78dvh;
+      background: #ffffff;
+      border-top-left-radius: 14px;
+      border-top-right-radius: 14px;
+      box-shadow: 0 -10px 30px rgba(15, 23, 42, 0.25);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .mobile-picker-header {
+      flex: 0 0 auto;
+      padding: 10px 12px;
+      background: #f8fafc;
+      border-bottom: 1px solid #cbd5e1;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .mobile-picker-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .mobile-picker-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: #0f172a;
+    }
+    .mobile-picker-actions {
+      display: flex;
+      gap: 6px;
+    }
+    .mobile-picker-btn {
+      padding: 5px 10px;
+      font-size: 12px;
+      font-weight: 700;
+      border-radius: 6px;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #1e293b;
+    }
+    .mobile-picker-btn.is-primary {
+      border-color: #93c5fd;
+      background: #eff6ff;
+      color: #1d4ed8;
+    }
+    .mobile-picker-search-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .mobile-picker-search-input {
+      flex: 1 1 auto;
+      padding: 9px 12px;
+      font-size: 15px;
+      border: 1px solid #1d4ed8;
+      border-radius: 8px;
+      background: #ffffff;
+    }
+    .mobile-picker-list {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      touch-action: pan-y;
+      overscroll-behavior: contain;
+    }
+    .mobile-picker-item {
+      padding: 12px 14px;
+      border-bottom: 1px solid #f1f5f9;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    .mobile-picker-item:active {
+      background: #eff6ff;
+    }
+    .mobile-picker-sub {
+      display: block;
+      font-size: 11px;
+      color: #64748b;
+      margin-top: 2px;
+    }
+    @media (min-width: 769px) {
+      .mobile-picker-backdrop {
+        display: none !important;
+      }
+    }
+
     .qty-control-wrap {
       position: relative;
       display: flex;
@@ -521,6 +634,32 @@
 </head>
 <body>
   <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+  <!-- スマホ専用：ユーザー名ボトムシート -->
+  <div id="mobilePickerBackdrop" class="mobile-picker-backdrop" aria-hidden="true">
+    <div class="mobile-picker-sheet" role="dialog" aria-modal="true" aria-label="ユーザー名候補選択">
+      <div class="mobile-picker-header">
+        <div class="mobile-picker-topbar">
+          <span id="mobilePickerTitle" class="mobile-picker-title">ユーザー名候補</span>
+          <div class="mobile-picker-actions">
+            <button type="button" id="mobilePickerToggleKbBtn" class="mobile-picker-btn is-primary">キーボードを閉じる</button>
+            <button type="button" id="mobilePickerCloseBtn" class="mobile-picker-btn">閉じる ✕</button>
+          </div>
+        </div>
+        <div class="mobile-picker-search-row">
+          <input
+            type="text"
+            id="mobilePickerSearchInput"
+            class="mobile-picker-search-input"
+            autocomplete="off"
+            placeholder="ユーザー名・カナで検索..."
+          />
+          <button type="button" id="mobilePickerClearBtn" class="mobile-picker-btn">クリア</button>
+        </div>
+      </div>
+      <div id="mobilePickerList" class="mobile-picker-list" role="listbox"></div>
+    </div>
+  </div>
 
   <div class="container">
     <div class="topbar">
@@ -861,7 +1000,7 @@
       recentOrder: '同じ発行者で最近送信した注文を呼び出せます。上部の絞り込み欄でスペース区切りの複数条件検索（ひらがな・カタカナ・半角カナ・全角半角対応）もできます。',
       editMode: '新規作成中か、過去送信データの編集中かを表示します。編集をやめる場合は「新規入力モードに戻す」を押してください。',
       issuer: 'この端末で入力した発行者を記憶します。送信後も維持され、同一発行者の送信履歴や端末登録に連動します。',
-      userName: '顧客名または読み仮名（ひらがな・カタカナ・半角カナ可）で検索・選択できます。選択すると担当者・電話番号・現場名候補や過去履歴が連動します。',
+      userName: '顧客名または読み仮名（ひらがな・カタカナ・半角カナ可）で検索・選択できます。スマホ表示時は検索バー付きの広いボトムシートが開きます。',
       contactPerson: '選択したユーザーに紐づく担当者候補から選ぶか、直接入力できます。担当者を消すと担当者なし行の登録番号が反映されます（なければ空白）。',
       phone: '顧客マスターの登録情報から自動反映されます。必要に応じて直接入力・修正できます。',
       siteName: '選択したユーザーに紐づく現場名候補から選ぶか、手入力できます。現場を選ぶと現場住所や過去履歴に連動し、空にすると現場住所も空になります。',
@@ -1026,6 +1165,10 @@
     const restoreDraftBtn = document.getElementById('restoreDraftBtn');
     const historyAutoAdvanceCheck = document.getElementById('historyAutoAdvanceCheck');
 
+    function isMobileViewport() {
+      return window.innerWidth <= 768;
+    }
+
     function normalizeText(str) {
       return String(str || '')
         .normalize('NFKC')
@@ -1052,6 +1195,238 @@
       return Array.from(new Set((arr || []).map((v) => String(v || '').trim()).filter(Boolean)));
     }
 
+    /* スマホ専用：ユーザー名ボトムシートコントローラ */
+    function createUserBottomSheetPicker() {
+      const backdropEl = document.getElementById('mobilePickerBackdrop');
+      const sheetEl = backdropEl ? backdropEl.querySelector('.mobile-picker-sheet') : null;
+      const titleEl = document.getElementById('mobilePickerTitle');
+      const searchInputEl = document.getElementById('mobilePickerSearchInput');
+      const clearBtnEl = document.getElementById('mobilePickerClearBtn');
+      const toggleKbBtnEl = document.getElementById('mobilePickerToggleKbBtn');
+      const closeBtnEl = document.getElementById('mobilePickerCloseBtn');
+      const listEl = document.getElementById('mobilePickerList');
+
+      if (!backdropEl || !sheetEl || !searchInputEl || !listEl) {
+        return { openForUserInput: () => {}, close: () => {}, refresh: () => {} };
+      }
+
+      let targetInputEl = null;
+      let onSelectCallback = null;
+      let onInputCallback = null;
+      let isOpen = false;
+      let openingGuardTimer = null;
+
+      const updateSheetViewportLayout = () => {
+        if (!isOpen) return;
+        const vv = window.visualViewport;
+        if (vv) {
+          const visibleHeight = Math.max(240, Math.floor(vv.height * 0.82));
+          sheetEl.style.height = `${visibleHeight}px`;
+          sheetEl.style.maxHeight = `${visibleHeight}px`;
+          const bottomOffset = Math.max(0, Math.round(window.innerHeight - (vv.offsetTop + vv.height)));
+          sheetEl.style.bottom = `${bottomOffset}px`;
+        } else {
+          sheetEl.style.height = '78dvh';
+          sheetEl.style.maxHeight = '78dvh';
+          sheetEl.style.bottom = '0px';
+        }
+
+        const kbVisible = Boolean(vv && window.innerHeight - vv.height > 120);
+        if (toggleKbBtnEl) {
+          toggleKbBtnEl.textContent = kbVisible ? 'キーボードを閉じる' : 'キーボードを開く';
+        }
+      };
+
+      const renderList = () => {
+        if (!isOpen) return;
+        const query = searchInputEl.value || '';
+        const keywords = splitSearchKeywords(query);
+        const candidates = getAllUserCandidates().map((u) => {
+          const furiganas = getUserFuriganaList(u);
+          return {
+            label: u,
+            sub: furiganas.length > 0 ? furiganas.join(' / ') : '',
+            searchText: getUserSearchHaystack(u)
+          };
+        });
+
+        const matched = candidates
+          .filter((item) => {
+            if (!item) return false;
+            if (keywords.length === 0) return true;
+            return matchesKeywords(item.searchText, keywords);
+          })
+          .slice(0, 40);
+
+        if (titleEl) {
+          titleEl.textContent = `ユーザー名候補（${matched.length}件）`;
+        }
+
+        listEl.innerHTML = '';
+
+        if (matched.length === 0) {
+          const emptyRow = document.createElement('div');
+          emptyRow.className = 'mobile-picker-item';
+          emptyRow.innerHTML = '<span class="mobile-picker-sub">該当する候補がありません（このまま「閉じる」で手入力できます）</span>';
+          listEl.appendChild(emptyRow);
+          return;
+        }
+
+        matched.forEach((item) => {
+          const row = document.createElement('div');
+          row.className = 'mobile-picker-item';
+          row.setAttribute('role', 'option');
+
+          const labelDiv = document.createElement('div');
+          labelDiv.textContent = item.label;
+          row.appendChild(labelDiv);
+
+          if (item.sub) {
+            const subSpan = document.createElement('span');
+            subSpan.className = 'mobile-picker-sub';
+            subSpan.textContent = item.sub;
+            row.appendChild(subSpan);
+          }
+
+          row.addEventListener('click', () => {
+            const nextVal = item.label;
+            if (targetInputEl) {
+              targetInputEl.value = nextVal;
+            }
+            close({ syncBackValue: false, blurSearch: true });
+            if (typeof onSelectCallback === 'function') {
+              onSelectCallback(item);
+            } else if (targetInputEl) {
+              targetInputEl.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+          });
+
+          listEl.appendChild(row);
+        });
+      };
+
+      const close = ({ syncBackValue = true, blurSearch = true } = {}) => {
+        if (!isOpen) return;
+        isOpen = false;
+        if (openingGuardTimer) {
+          clearTimeout(openingGuardTimer);
+          openingGuardTimer = null;
+        }
+        backdropEl.classList.remove('is-open');
+        backdropEl.setAttribute('aria-hidden', 'true');
+
+        if (blurSearch && document.activeElement === searchInputEl) {
+          try {
+            searchInputEl.blur();
+          } catch (e) {}
+        }
+
+        if (syncBackValue && targetInputEl) {
+          const currentVal = searchInputEl.value;
+          targetInputEl.value = currentVal;
+          if (typeof onInputCallback === 'function') {
+            onInputCallback(currentVal);
+          }
+        }
+      };
+
+      const openForUserInput = ({ inputEl, onSelect, onInput } = {}) => {
+        if (!isMobileViewport() || !inputEl) return;
+        targetInputEl = inputEl;
+        onSelectCallback = onSelect || null;
+        onInputCallback = onInput || null;
+
+        // 元の入力欄のキーボードを閉じてシート側検索バーに集中
+        if (document.activeElement === inputEl) {
+          try {
+            inputEl.blur();
+          } catch (e) {}
+        }
+
+        isOpen = true;
+        searchInputEl.value = inputEl.value || '';
+        backdropEl.classList.add('is-open');
+        backdropEl.setAttribute('aria-hidden', 'false');
+        updateSheetViewportLayout();
+        renderList();
+
+        openingGuardTimer = setTimeout(() => {
+          if (!isOpen) return;
+          searchInputEl.focus();
+          updateSheetViewportLayout();
+        }, 60);
+      };
+
+      searchInputEl.addEventListener('input', () => {
+        if (!isOpen) return;
+        if (targetInputEl) {
+          targetInputEl.value = searchInputEl.value || '';
+        }
+        if (typeof onInputCallback === 'function') {
+          onInputCallback(searchInputEl.value || '');
+        }
+        renderList();
+      });
+
+      if (clearBtnEl) {
+        clearBtnEl.addEventListener('click', () => {
+          searchInputEl.value = '';
+          if (targetInputEl) {
+            targetInputEl.value = '';
+          }
+          if (typeof onInputCallback === 'function') {
+            onInputCallback('');
+          }
+          renderList();
+          searchInputEl.focus();
+        });
+      }
+
+      if (toggleKbBtnEl) {
+        toggleKbBtnEl.addEventListener('click', () => {
+          const vv = window.visualViewport;
+          const kbVisible = Boolean(vv && window.innerHeight - vv.height > 120);
+          if (kbVisible) {
+            searchInputEl.blur();
+          } else {
+            searchInputEl.focus();
+          }
+          setTimeout(updateSheetViewportLayout, 180);
+        });
+      }
+
+      if (closeBtnEl) {
+        closeBtnEl.addEventListener('click', () => close({ syncBackValue: true, blurSearch: true }));
+      }
+
+      backdropEl.addEventListener('click', (e) => {
+        if (e.target === backdropEl) {
+          close({ syncBackValue: true, blurSearch: true });
+        }
+      });
+
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', updateSheetViewportLayout);
+        window.visualViewport.addEventListener('scroll', updateSheetViewportLayout);
+      }
+
+      window.addEventListener('resize', () => {
+        if (isOpen && !isMobileViewport()) {
+          close({ syncBackValue: true, blurSearch: true });
+        }
+      });
+
+      return {
+        openForUserInput,
+        close,
+        refresh: () => {
+          if (isOpen) renderList();
+        }
+      };
+    }
+
+    const userBottomSheetPicker = createUserBottomSheetPicker();
+
     function createSuggestDropdownController({
       inputEl,
       dropdownEl,
@@ -1072,8 +1447,6 @@
       let didScrollDropdown = false;
       let hasCommittedSelection = false;
       let touchStartY = 0;
-
-      const isMobileViewport = () => window.innerWidth <= 768 || ('ontouchstart' in window);
 
       const updateDropdownPositionAndHeight = () => {
         if (!isOpen) return;
@@ -1383,6 +1756,7 @@
 
     function closeAllSuggestDropdowns() {
       dropdownControllers.forEach((ctrl) => ctrl.close());
+      userBottomSheetPicker.close({ syncBackValue: false, blurSearch: true });
     }
 
     function getUserFuriganaList(userName) {
@@ -1659,7 +2033,6 @@
 
     const issuerInput = document.getElementById('issuer');
     const userNameInput = document.getElementById('userName');
-    const userSuggestListEl = document.getElementById('userSuggestList');
     const contactPersonInput = document.getElementById('contactPerson');
     const phoneInput = document.getElementById('phone');
     const siteNameInput = document.getElementById('siteName');
@@ -2336,7 +2709,7 @@
       } else if (focusTarget === 'item1') {
         const firstProduct = itemsContainer.querySelector('.item-card [data-field="品名"]');
         firstProduct?.focus();
-      } else {
+      } else if (!isMobileViewport()) {
         userNameInput.focus();
       }
     }
@@ -2423,10 +2796,11 @@
 
     function refreshGlobalSuggestions() {
       syncDeliveryRequestOptions(catalogState.deliveryRequests || []);
-      ['issuer', 'userName', 'contactPerson', 'siteName', 'siteAddress', 'orderSource', 'directAddress'].forEach((key) => {
+      ['issuer', 'contactPerson', 'siteName', 'siteAddress', 'orderSource', 'directAddress'].forEach((key) => {
         const ctrl = dropdownControllers.get(key);
         if (ctrl) ctrl.refresh();
       });
+      userBottomSheetPicker.refresh();
     }
 
     function initHeaderSuggestDropdowns() {
@@ -2442,9 +2816,30 @@
         }
       });
 
+      // ユーザー名：スマホ幅ではボトムシート、PC等ではドロップダウン
+      const openUserPickerMobile = () => {
+        if (!isMobileViewport()) return;
+        userBottomSheetPicker.openForUserInput({
+          inputEl: userNameInput,
+          onSelect: () => {
+            applyCustomerHistoryAutofill();
+          },
+          onInput: () => {
+            renderCustomerHistoryLookup();
+          }
+        });
+      };
+      userNameInput.addEventListener('click', openUserPickerMobile);
+      userNameInput.addEventListener('focus', () => {
+        if (isMobileViewport()) {
+          openUserPickerMobile();
+        } else {
+          dropdownControllers.get('userName')?.open();
+        }
+      });
       registerDropdown('userName', {
         inputEl: userNameInput,
-        dropdownEl: userSuggestListEl,
+        dropdownEl: document.getElementById('userSuggestList'),
         getItems: () =>
           getAllUserCandidates().map((u) => ({
             label: u,
@@ -3939,6 +4334,7 @@
         dropdownControllers.get(targetId)?.close();
 
         if (targetId === 'userName') {
+          userBottomSheetPicker.close({ syncBackValue: false, blurSearch: true });
           el.value = '';
           contactPersonInput.value = '';
           phoneInput.value = '';
