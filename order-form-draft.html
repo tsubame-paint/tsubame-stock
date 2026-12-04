@@ -169,6 +169,8 @@
       max-height: 240px;
       overflow-y: auto;
       -webkit-overflow-scrolling: touch;
+      touch-action: pan-y;
+      overscroll-behavior: contain;
       background: #ffffff;
       border: 1px solid var(--primary);
       border-radius: 8px;
@@ -1038,6 +1040,9 @@
 
       let blurTimer = null;
       let isOpen = false;
+      let isTouchingDropdown = false;
+      let didScrollDropdown = false;
+      let touchStartY = 0;
 
       const close = () => {
         if (blurTimer) {
@@ -1045,6 +1050,8 @@
           blurTimer = null;
         }
         isOpen = false;
+        isTouchingDropdown = false;
+        didScrollDropdown = false;
         dropdownEl.classList.remove('is-open');
       };
 
@@ -1093,8 +1100,7 @@
             row.appendChild(subSpan);
           }
 
-          const pickItem = (e) => {
-            e.preventDefault();
+          const commitSelection = () => {
             const nextVal = item.value !== undefined ? item.value : item.label;
             inputEl.value = nextVal;
             close();
@@ -1105,14 +1111,58 @@
             }
           };
 
-          row.addEventListener('mousedown', pickItem);
-          row.addEventListener('touchstart', pickItem, { passive: false });
+          row.addEventListener('mousedown', (e) => {
+            e.preventDefault();
+            commitSelection();
+          });
+
+          row.addEventListener('touchend', (e) => {
+            if (didScrollDropdown) return;
+            e.preventDefault();
+            commitSelection();
+          }, { passive: false });
+
+          row.addEventListener('click', (e) => {
+            if (e.detail === 0) {
+              commitSelection();
+            }
+          });
 
           dropdownEl.appendChild(row);
         });
 
         dropdownEl.classList.add('is-open');
         isOpen = true;
+      };
+
+      const handleDropdownTouchStart = (e) => {
+        if (!isOpen) return;
+        isTouchingDropdown = true;
+        didScrollDropdown = false;
+        if (e.touches && e.touches.length > 0) {
+          touchStartY = e.touches[0].clientY;
+        }
+        if (blurTimer) {
+          clearTimeout(blurTimer);
+          blurTimer = null;
+        }
+      };
+
+      const handleDropdownTouchMove = (e) => {
+        if (!isOpen) return;
+        if (e.touches && e.touches.length > 0) {
+          const moveY = Math.abs(e.touches[0].clientY - touchStartY);
+          if (moveY > 8) {
+            didScrollDropdown = true;
+          }
+        }
+      };
+
+      const handleDropdownTouchEnd = () => {
+        isTouchingDropdown = false;
+        setTimeout(() => {
+          didScrollDropdown = false;
+        }, 60);
       };
 
       const handleFocus = () => {
@@ -1131,9 +1181,21 @@
       };
 
       const handleBlur = () => {
+        if (blurTimer) {
+          clearTimeout(blurTimer);
+        }
         blurTimer = setTimeout(() => {
+          if (isTouchingDropdown || didScrollDropdown) return;
+          if (document.activeElement === inputEl || dropdownEl.contains(document.activeElement)) return;
           close();
-        }, 140);
+        }, 180);
+      };
+
+      const handleDocumentTouchStart = (e) => {
+        if (!isOpen) return;
+        if (!inputEl.contains(e.target) && !dropdownEl.contains(e.target)) {
+          close();
+        }
       };
 
       const handleDocumentClick = (e) => {
@@ -1146,6 +1208,10 @@
       inputEl.addEventListener('focus', handleFocus);
       inputEl.addEventListener('input', handleInput);
       inputEl.addEventListener('blur', handleBlur);
+      dropdownEl.addEventListener('touchstart', handleDropdownTouchStart, { passive: true });
+      dropdownEl.addEventListener('touchmove', handleDropdownTouchMove, { passive: true });
+      dropdownEl.addEventListener('touchend', handleDropdownTouchEnd, { passive: true });
+      document.addEventListener('touchstart', handleDocumentTouchStart, { passive: true });
       document.addEventListener('click', handleDocumentClick);
 
       return {
@@ -1159,6 +1225,10 @@
           inputEl.removeEventListener('focus', handleFocus);
           inputEl.removeEventListener('input', handleInput);
           inputEl.removeEventListener('blur', handleBlur);
+          dropdownEl.removeEventListener('touchstart', handleDropdownTouchStart);
+          dropdownEl.removeEventListener('touchmove', handleDropdownTouchMove);
+          dropdownEl.removeEventListener('touchend', handleDropdownTouchEnd);
+          document.removeEventListener('touchstart', handleDocumentTouchStart);
           document.removeEventListener('click', handleDocumentClick);
         }
       };
