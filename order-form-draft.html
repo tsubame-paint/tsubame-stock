@@ -1500,6 +1500,13 @@
           labelDiv.textContent = item.label;
           row.appendChild(labelDiv);
 
+          if (item.sub) {
+            const subSpan = document.createElement('span');
+            subSpan.className = 'kana-suggest-sub';
+            subSpan.textContent = item.sub;
+            row.appendChild(subSpan);
+          }
+
           row.addEventListener('click', () => {
             commitValue(item);
           });
@@ -1779,6 +1786,13 @@
           const titleDiv = document.createElement('div');
           titleDiv.textContent = item.label;
           row.appendChild(titleDiv);
+
+          if (item.sub) {
+            const subSpan = document.createElement('span');
+            subSpan.className = 'kana-suggest-sub';
+            subSpan.textContent = item.sub;
+            row.appendChild(subSpan);
+          }
 
           const commitSelection = () => {
             hasCommittedSelection = true;
@@ -2740,7 +2754,7 @@
     function renderRecentOrderSelect() {
       const currentIssuer = issuerInput.value.trim();
       const list = getCombinedRecentOrders();
-      const currentVal = recentOrderSelect.value;
+      const currentVal = editingOrderId || recentOrderSelect.value;
       const keywords = splitSearchKeywords(recentOrderFilterInput ? recentOrderFilterInput.value : '');
 
       const filteredList = keywords.length === 0
@@ -2807,6 +2821,9 @@
         editModeBadge.textContent = `編集中（対象ID: ${editingOrderId}）— 送信で上書き更新`;
         exitEditModeBtn.style.display = 'inline-block';
         submitBtn.textContent = '変更を送信（上書き）';
+        if (recentOrderSelect.value !== editingOrderId && Array.from(recentOrderSelect.options).some((o) => o.value === editingOrderId)) {
+          recentOrderSelect.value = editingOrderId;
+        }
       } else {
         editHistoryCard.classList.remove('editing');
         editModeBadge.textContent = '新規作成モード';
@@ -4268,8 +4285,10 @@
         const newCard = createItemCard(currentCards + 1, values);
         card.insertAdjacentElement('afterend', newCard);
         renumberItems();
-        setActiveItemCard(newCard, { scrollIntoView: true });
-        setStatus(`明細${card.dataset.index}を複製し、反映先を明細${newCard.dataset.index}に切り替えました`);
+        const updatedCards = Array.from(itemsContainer.querySelectorAll('.item-card'));
+        const targetCard = updatedCards.find((c) => c === newCard) || newCard;
+        setActiveItemCard(targetCard, { scrollIntoView: true });
+        setStatus(`明細${card.dataset.index}を複製し、反映先を明細${targetCard.dataset.index}に切り替えました`);
       });
 
       card.querySelector('.clear-item-btn').addEventListener('click', () => {
@@ -4296,7 +4315,13 @@
 
     function renumberItems() {
       const cards = Array.from(itemsContainer.querySelectorAll('.item-card'));
+      const activePos = activeItemCard ? cards.indexOf(activeItemCard) : -1;
       const isMax = cards.length >= MAX_ITEMS;
+
+      for (let i = 1; i <= MAX_ITEMS; i++) {
+        destroyDropdownsByPrefix(`item-${i}-`);
+      }
+
       cards.forEach((card, idx) => {
         const num = idx + 1;
         card.dataset.index = num;
@@ -4337,11 +4362,14 @@
         }
       });
 
-      for (let i = 1; i <= MAX_ITEMS; i++) {
-        destroyDropdownsByPrefix(`item-${i}-`);
+      if (activePos >= 0 && cards[activePos]) {
+        activeItemCard = cards[activePos];
       }
+
       cards.forEach((card) => {
         attachItemRowSuggestDropdowns(card);
+        applyMakerFilter(card, false);
+        applyProductHistoryFilter(card, false);
       });
       syncActiveDetailUI();
     }
@@ -4355,10 +4383,11 @@
       const card = createItemCard(currentCards + 1, initial);
       itemsContainer.appendChild(card);
       renumberItems();
+      const insertedCard = Array.from(itemsContainer.querySelectorAll('.item-card')).pop() || card;
       if (setActive || !activeItemCard) {
-        setActiveItemCard(card, { scrollIntoView });
+        setActiveItemCard(insertedCard, { scrollIntoView });
         if (!silent) {
-          setStatus(`明細${card.dataset.index}を追加し、反映先を明細${card.dataset.index}に切り替えました`);
+          setStatus(`明細${insertedCard.dataset.index}を追加し、反映先を明細${insertedCard.dataset.index}に切り替えました`);
         }
       }
     }
