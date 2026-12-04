@@ -833,7 +833,7 @@
       editMode: '新規作成中か、過去送信データの編集中かを表示します。編集をやめる場合は「新規入力モードに戻す」を押してください。',
       issuer: 'この端末で入力した発行者を記憶します。送信後も維持され、同一発行者の送信履歴や端末登録に連動します。',
       userName: '顧客名または読み仮名（ひらがな・カタカナ・半角カナ可）で検索・選択できます。選択すると担当者・電話番号・現場名候補や過去履歴が連動します。',
-      contactPerson: '選択したユーザーに紐づく担当者候補から選ぶか、直接入力できます。担当者を消すと電話番号も削除されます。',
+      contactPerson: '選択したユーザーに紐づく担当者候補から選ぶか、直接入力できます。担当者を消すと担当者なし行の登録番号が反映されます（なければ空白）。',
       phone: '顧客マスターの登録情報から自動反映されます。必要に応じて直接入力・修正できます。',
       siteName: '選択したユーザーに紐づく現場名候補から選ぶか、手入力できます。現場を選ぶと現場住所や過去履歴に連動し、空にすると現場住所も空になります。',
       siteAddress: '現場名の選択に連動して自動入力されます。未登録の現場や個別指定がある場合は直接入力してください。',
@@ -2388,6 +2388,26 @@
       } catch (e) {}
     }
 
+    function getPhoneForSelectedContact(selectedUser, selectedContact) {
+      const user = resolveCanonicalUserName(String(selectedUser || '').trim());
+      if (!user) return '';
+
+      const orders = catalogState.customerOrders || [];
+      const sameUserRows = orders.filter((o) => normalizeText(o.userName) === normalizeText(user));
+      if (sameUserRows.length === 0) return '';
+
+      const cleanContact = String(selectedContact || '').trim();
+      const normContact = normalizeText(cleanContact);
+
+      // 担当者あり／担当者なし（空欄）ともに、該当する行に登録されている番号のみを返す（なければ空白）
+      const matchedContactRows = sameUserRows.filter(
+        (o) => normalizeText(o.contactPerson) === normContact
+      );
+      return matchedContactRows
+        .map((r) => String(r.phone || '').trim())
+        .find(Boolean) || '';
+    }
+
     function applyCustomerHistoryAutofill() {
       const rawUser = userNameInput.value.trim();
       const canonicalUser = resolveCanonicalUserName(rawUser);
@@ -2446,11 +2466,7 @@
       );
       const basePool = exactContactRows.length > 0 ? exactContactRows : sameUserRows;
 
-      const latestPhone = activeContact
-        ? (((exactContactRows.find((r) => String(r.phone || '').trim()) || {}).phone || '') ||
-           ((sameUserRows.find((r) => String(r.phone || '').trim()) || {}).phone || ''))
-        : '';
-      phoneInput.value = String(latestPhone || '').trim();
+      phoneInput.value = getPhoneForSelectedContact(selectedUser, activeContact);
 
       const targetForMeta = basePool[0] || latestOrder || {};
       applyDestinationValue(targetForMeta.destination);
@@ -2480,14 +2496,6 @@
         return;
       }
 
-      // 担当者を消した場合は電話番号も削除
-      if (!selectedContact) {
-        phoneInput.value = '';
-        refreshGlobalSuggestions();
-        setStatus(`「${selectedUser}」の担当者を空にしたため、電話番号も削除しました`);
-        return;
-      }
-
       const orders = catalogState.customerOrders || [];
       const sameUserRows = orders.filter((o) => normalizeText(o.userName) === normalizeText(selectedUser));
       if (sameUserRows.length === 0) {
@@ -2496,13 +2504,12 @@
         return;
       }
 
-      const exactRows = sameUserRows.filter((o) => normalizeText(o.contactPerson) === normalizeText(selectedContact));
-      const targetRow = exactRows[0] || sameUserRows[0];
+      const nextPhone = getPhoneForSelectedContact(selectedUser, selectedContact);
+      phoneInput.value = nextPhone;
 
-      const nextPhone =
-        ((exactRows.find((r) => String(r.phone || '').trim()) || {}).phone || '') ||
-        ((sameUserRows.find((r) => String(r.phone || '').trim()) || {}).phone || '');
-      phoneInput.value = String(nextPhone || '').trim();
+      const normContact = normalizeText(selectedContact);
+      const exactRows = sameUserRows.filter((o) => normalizeText(o.contactPerson) === normContact);
+      const targetRow = exactRows[0] || sameUserRows[0];
 
       const nextDestination = String((targetRow && targetRow.destination) || '').trim();
       if (nextDestination) {
@@ -2517,7 +2524,13 @@
 
       refreshGlobalSuggestions();
 
-      if (exactRows.length > 0) {
+      if (!selectedContact) {
+        setStatus(
+          nextPhone
+            ? `「${selectedUser}（担当者なし）」の登録番号（${nextPhone}）を反映しました`
+            : `「${selectedUser}（担当者なし）」の登録番号がないため空白にしました`
+        );
+      } else if (exactRows.length > 0) {
         setStatus(`「${selectedUser} / ${selectedContact}」に合わせて電話番号・届け先を反映しました`);
       } else {
         setStatus(`「${selectedContact}」の個別行がないため、「${selectedUser}」の登録情報を反映しました`);
@@ -3742,9 +3755,7 @@
 
         if (targetId === 'contactPerson') {
           el.value = '';
-          phoneInput.value = '';
           applyCustomerByContactAutofill();
-          setStatus('「担当者」を削除したため、電話番号も削除しました');
           return;
         }
 
@@ -3792,9 +3803,7 @@
     });
 
     contactPersonInput.addEventListener('input', () => {
-      if (!contactPersonInput.value.trim()) {
-        phoneInput.value = '';
-      }
+      applyCustomerByContactAutofill();
     });
 
     contactPersonInput.addEventListener('change', () => {
