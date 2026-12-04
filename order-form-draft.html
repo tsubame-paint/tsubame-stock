@@ -174,10 +174,37 @@
       background: #ffffff;
       border: 1px solid var(--primary);
       border-radius: 8px;
-      box-shadow: 0 10px 24px rgba(15, 23, 42, 0.16);
+      box-shadow: 0 10px 24px rgba(15, 23, 42, 0.22);
     }
     .kana-suggest-dropdown.is-open {
       display: block;
+    }
+    .kana-suggest-dropdown.is-above {
+      top: auto;
+      bottom: calc(100% + 2px);
+      box-shadow: 0 -10px 24px rgba(15, 23, 42, 0.22);
+    }
+    .kana-suggest-toolbar {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 5px 10px;
+      background: #eff6ff;
+      border-bottom: 1px solid #bfdbfe;
+      font-size: 11px;
+      color: #1e40af;
+    }
+    .kana-suggest-kb-btn {
+      padding: 3px 8px;
+      font-size: 11px;
+      font-weight: 700;
+      border-radius: 4px;
+      border: 1px solid #93c5fd;
+      background: #ffffff;
+      color: #1d4ed8;
     }
     .kana-suggest-item {
       padding: 9px 10px;
@@ -1031,6 +1058,7 @@
       getItems,
       onSelect,
       onInput,
+      clearOnDismiss = false,
       maxItems = 30,
       emptyText = '該当する候補がありません（手入力も可能です）'
     }) {
@@ -1042,7 +1070,47 @@
       let isOpen = false;
       let isTouchingDropdown = false;
       let didScrollDropdown = false;
+      let hasCommittedSelection = false;
       let touchStartY = 0;
+
+      const isMobileViewport = () => window.innerWidth <= 768 || ('ontouchstart' in window);
+
+      const updateDropdownPositionAndHeight = () => {
+        if (!isOpen) return;
+        const vv = window.visualViewport;
+        const viewportTop = vv ? vv.offsetTop : 0;
+        const viewportHeight = vv ? vv.height : window.innerHeight;
+        const viewportBottom = viewportTop + viewportHeight;
+
+        const rect = inputEl.getBoundingClientRect();
+        const spaceBelow = viewportBottom - rect.bottom - 10;
+        const spaceAbove = rect.top - viewportTop - 10;
+
+        if (spaceBelow < 130 && spaceAbove > spaceBelow) {
+          dropdownEl.classList.add('is-above');
+          const maxH = Math.max(110, Math.min(260, Math.floor(spaceAbove)));
+          dropdownEl.style.maxHeight = `${maxH}px`;
+        } else {
+          dropdownEl.classList.remove('is-above');
+          const maxH = Math.max(110, Math.min(260, Math.floor(spaceBelow)));
+          dropdownEl.style.maxHeight = `${maxH}px`;
+        }
+      };
+
+      const ensureInputVisibleAboveKeyboard = () => {
+        if (!isMobileViewport()) return;
+        setTimeout(() => {
+          if (document.activeElement !== inputEl) return;
+          const vv = window.visualViewport;
+          const viewportHeight = vv ? vv.height : window.innerHeight;
+          const rect = inputEl.getBoundingClientRect();
+          if (rect.top > viewportHeight * 0.28 || rect.top < 12) {
+            const targetScrollY = window.scrollY + rect.top - Math.max(16, Math.floor(viewportHeight * 0.16));
+            window.scrollTo({ top: Math.max(0, targetScrollY), behavior: 'smooth' });
+          }
+          setTimeout(updateDropdownPositionAndHeight, 120);
+        }, 260);
+      };
 
       const close = () => {
         if (blurTimer) {
@@ -1052,10 +1120,23 @@
         isOpen = false;
         isTouchingDropdown = false;
         didScrollDropdown = false;
-        dropdownEl.classList.remove('is-open');
+        dropdownEl.classList.remove('is-open', 'is-above');
+        dropdownEl.style.maxHeight = '';
+      };
+
+      const dismissWithoutSelecting = () => {
+        const wasOpen = isOpen;
+        close();
+        if (wasOpen && clearOnDismiss && !hasCommittedSelection && String(inputEl.value || '').trim() !== '') {
+          inputEl.value = '';
+          if (typeof onInput === 'function') {
+            onInput('');
+          }
+        }
       };
 
       const render = () => {
+        hasCommittedSelection = false;
         const rawQuery = inputEl.value || '';
         const keywords = splitSearchKeywords(rawQuery);
         const items = Array.isArray(getItems(rawQuery)) ? getItems(rawQuery) : [];
@@ -1071,6 +1152,35 @@
 
         dropdownEl.innerHTML = '';
 
+        if (isMobileViewport() && matched.length > 0) {
+          const toolbar = document.createElement('div');
+          toolbar.className = 'kana-suggest-toolbar';
+
+          const countSpan = document.createElement('span');
+          countSpan.textContent = `候補 ${matched.length}件（上下スクロール可）`;
+          toolbar.appendChild(countSpan);
+
+          const kbBtn = document.createElement('button');
+          kbBtn.type = 'button';
+          kbBtn.className = 'kana-suggest-kb-btn';
+          kbBtn.textContent = 'キーボードを閉じる ✕';
+          const hideKeyboardOnly = (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            isTouchingDropdown = true;
+            inputEl.blur();
+            setTimeout(() => {
+              isTouchingDropdown = false;
+              updateDropdownPositionAndHeight();
+            }, 220);
+          };
+          kbBtn.addEventListener('mousedown', hideKeyboardOnly);
+          kbBtn.addEventListener('touchend', hideKeyboardOnly, { passive: false });
+          toolbar.appendChild(kbBtn);
+
+          dropdownEl.appendChild(toolbar);
+        }
+
         if (matched.length === 0) {
           const emptyDiv = document.createElement('div');
           emptyDiv.className = 'kana-suggest-item';
@@ -1081,6 +1191,7 @@
           dropdownEl.appendChild(emptyDiv);
           dropdownEl.classList.add('is-open');
           isOpen = true;
+          updateDropdownPositionAndHeight();
           return;
         }
 
@@ -1101,6 +1212,7 @@
           }
 
           const commitSelection = () => {
+            hasCommittedSelection = true;
             const nextVal = item.value !== undefined ? item.value : item.label;
             inputEl.value = nextVal;
             close();
@@ -1133,6 +1245,7 @@
 
         dropdownEl.classList.add('is-open');
         isOpen = true;
+        updateDropdownPositionAndHeight();
       };
 
       const handleDropdownTouchStart = (e) => {
@@ -1171,9 +1284,11 @@
           blurTimer = null;
         }
         render();
+        ensureInputVisibleAboveKeyboard();
       };
 
       const handleInput = () => {
+        hasCommittedSelection = false;
         if (typeof onInput === 'function') {
           onInput(inputEl.value || '');
         }
@@ -1187,21 +1302,27 @@
         blurTimer = setTimeout(() => {
           if (isTouchingDropdown || didScrollDropdown) return;
           if (document.activeElement === inputEl || dropdownEl.contains(document.activeElement)) return;
-          close();
+          dismissWithoutSelecting();
         }, 180);
       };
 
       const handleDocumentTouchStart = (e) => {
         if (!isOpen) return;
         if (!inputEl.contains(e.target) && !dropdownEl.contains(e.target)) {
-          close();
+          dismissWithoutSelecting();
         }
       };
 
       const handleDocumentClick = (e) => {
         if (!isOpen) return;
         if (!inputEl.contains(e.target) && !dropdownEl.contains(e.target)) {
-          close();
+          dismissWithoutSelecting();
+        }
+      };
+
+      const handleViewportResize = () => {
+        if (isOpen) {
+          updateDropdownPositionAndHeight();
         }
       };
 
@@ -1213,6 +1334,10 @@
       dropdownEl.addEventListener('touchend', handleDropdownTouchEnd, { passive: true });
       document.addEventListener('touchstart', handleDocumentTouchStart, { passive: true });
       document.addEventListener('click', handleDocumentClick);
+      window.addEventListener('scroll', handleViewportResize, { passive: true });
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener('resize', handleViewportResize);
+      }
 
       return {
         open: render,
@@ -1230,6 +1355,10 @@
           dropdownEl.removeEventListener('touchend', handleDropdownTouchEnd);
           document.removeEventListener('touchstart', handleDocumentTouchStart);
           document.removeEventListener('click', handleDocumentClick);
+          window.removeEventListener('scroll', handleViewportResize);
+          if (window.visualViewport) {
+            window.visualViewport.removeEventListener('resize', handleViewportResize);
+          }
         }
       };
     }
@@ -2469,7 +2598,6 @@
       const cleanContact = String(selectedContact || '').trim();
       const normContact = normalizeText(cleanContact);
 
-      // 担当者あり／担当者なし（空欄）ともに、該当する行に登録されている番号のみを返す（なければ空白）
       const matchedContactRows = sameUserRows.filter(
         (o) => normalizeText(o.contactPerson) === normContact
       );
