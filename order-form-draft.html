@@ -84,7 +84,7 @@
       .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
     @media (max-width: 640px) { .grid-4, .grid-3, .grid-2 { grid-template-columns: 1fr; } }
-    .field { display: flex; flex-direction: column; gap: 4px; }
+    .field { position: relative; display: flex; flex-direction: column; gap: 4px; }
     .label-row {
       display: flex;
       align-items: center;
@@ -158,6 +158,43 @@
     .field-clear-btn:hover {
       background: #fee2e2;
       color: var(--danger);
+    }
+    .kana-suggest-dropdown {
+      display: none;
+      position: absolute;
+      top: calc(100% + 2px);
+      left: 0;
+      right: 0;
+      z-index: 60;
+      max-height: 240px;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      background: #ffffff;
+      border: 1px solid var(--primary);
+      border-radius: 8px;
+      box-shadow: 0 10px 24px rgba(15, 23, 42, 0.16);
+    }
+    .kana-suggest-dropdown.is-open {
+      display: block;
+    }
+    .kana-suggest-item {
+      padding: 9px 10px;
+      min-height: 36px;
+      cursor: pointer;
+      border-bottom: 1px solid #f1f5f9;
+      font-size: 13px;
+    }
+    .kana-suggest-item:last-child {
+      border-bottom: none;
+    }
+    .kana-suggest-item:hover {
+      background: #eff6ff;
+    }
+    .kana-suggest-sub {
+      display: block;
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 1px;
     }
     .qty-control-wrap {
       position: relative;
@@ -460,7 +497,7 @@
     <div class="topbar">
       <div>
         <h1>受注フォーム（GAS連動・v5）</h1>
-        <div class="sub">端末ごとの発行者記憶・発行者マスター自動保管・送信後連続入力・履歴からの再編集対応</div>
+        <div class="sub">端末ごとの発行者記憶・発行者マスター自動保管・送信後連続入力・履歴からの再編集・カナ検索対応</div>
       </div>
       <div class="btn-group">
         <button type="button" class="btn-ghost" id="reloadCatalogBtn">マスター再読込</button>
@@ -486,7 +523,7 @@
               <input
                 type="text"
                 id="recentOrderFilter"
-                placeholder="履歴を絞り込み（例：中澤 現場 ケンエース / 半角・全角・空白区切り対応）"
+                placeholder="履歴を絞り込み（例：なかざわ 現場 けんえーす / ひらがな・カタカナ・半角カナ対応）"
                 autocomplete="off"
               />
               <button type="button" class="field-clear-btn" id="clearRecentOrderFilterBtn" title="絞り込み条件をクリア">×</button>
@@ -523,20 +560,22 @@
               <button type="button" class="help-btn" data-help-key="issuer" aria-label="発行者の説明">？</button>
             </div>
             <div class="input-clear-wrap">
-              <input id="issuer" name="発行者" type="text" list="issuerList" placeholder="選択または入力（例：今井 / 佐々木）" />
+              <input id="issuer" name="発行者" type="text" autocomplete="off" placeholder="選択または入力（例：今井 / 佐々木）" />
               <button type="button" class="field-clear-btn" data-clear-target="issuer" data-label="発行者" title="発行者を削除">×</button>
             </div>
+            <div id="issuerSuggestList" class="kana-suggest-dropdown" role="listbox" aria-label="発行者候補"></div>
             <div class="field-help-box" data-help-for="issuer"></div>
           </div>
           <div class="field">
             <div class="label-row">
-              <label for="userName">ユーザー名（選択・入力）</label>
+              <label for="userName">ユーザー名（ひらがな・カタカナ・半角カナ対応）</label>
               <button type="button" class="help-btn" data-help-key="userName" aria-label="ユーザー名の説明">？</button>
             </div>
             <div class="input-clear-wrap">
-              <input id="userName" name="ユーザー名" type="text" list="userList" placeholder="選択または入力（例：中澤塗装㈱ / ㈲アベル）" required />
+              <input id="userName" name="ユーザー名" type="text" autocomplete="off" placeholder="例：なかざわ / ﾅｶｻﾞﾜ / 中澤塗装㈱" required />
               <button type="button" class="field-clear-btn" data-clear-target="userName" data-label="ユーザー名" title="ユーザー名を削除">×</button>
             </div>
+            <div id="userSuggestList" class="kana-suggest-dropdown" role="listbox" aria-label="ユーザー名候補"></div>
             <div class="field-help-box" data-help-for="userName"></div>
           </div>
           <div class="field">
@@ -545,9 +584,10 @@
               <button type="button" class="help-btn" data-help-key="contactPerson" aria-label="担当者の説明">？</button>
             </div>
             <div class="input-clear-wrap">
-              <input id="contactPerson" name="担当者" type="text" list="contactPersonList" autocomplete="off" placeholder="選択または手入力" />
+              <input id="contactPerson" name="担当者" type="text" autocomplete="off" placeholder="選択または手入力" />
               <button type="button" class="field-clear-btn" data-clear-target="contactPerson" data-label="担当者" title="担当者を削除">×</button>
             </div>
+            <div id="contactPersonSuggestList" class="kana-suggest-dropdown" role="listbox" aria-label="担当者候補"></div>
             <div class="field-help-box" data-help-for="contactPerson"></div>
           </div>
           <div class="field">
@@ -570,9 +610,10 @@
               <button type="button" class="help-btn" data-help-key="siteName" aria-label="現場名の説明">？</button>
             </div>
             <div class="input-clear-wrap">
-              <input id="siteName" name="現場名" type="text" list="siteNameList" autocomplete="off" placeholder="ユーザーに紐づく現場名を選択または入力" />
+              <input id="siteName" name="現場名" type="text" autocomplete="off" placeholder="ユーザーに紐づく現場名を選択または入力" />
               <button type="button" class="field-clear-btn" data-clear-target="siteName" data-label="現場名" title="現場名を削除">×</button>
             </div>
+            <div id="siteNameSuggestList" class="kana-suggest-dropdown" role="listbox" aria-label="現場名候補"></div>
             <div class="field-help-box" data-help-for="siteName"></div>
           </div>
           <div class="field">
@@ -581,9 +622,10 @@
               <button type="button" class="help-btn" data-help-key="siteAddress" aria-label="現場住所の説明">？</button>
             </div>
             <div class="input-clear-wrap">
-              <input id="siteAddress" name="現場住所" type="text" list="siteAddressList" placeholder="選択または入力（例：〒272-0133 千葉県市川市行徳駅前2丁目11−2）" />
+              <input id="siteAddress" name="現場住所" type="text" autocomplete="off" placeholder="選択または入力（例：〒272-0133 千葉県市川市行徳駅前2丁目11−2）" />
               <button type="button" class="field-clear-btn" data-clear-target="siteAddress" data-label="現場住所" title="現場住所を削除">×</button>
             </div>
+            <div id="siteAddressSuggestList" class="kana-suggest-dropdown" role="listbox" aria-label="現場住所候補"></div>
             <div class="field-help-box" data-help-for="siteAddress"></div>
           </div>
           <div class="field">
@@ -628,7 +670,6 @@
                 <option value="現場">現場</option>
                 <option value="現場直送">現場直送</option>
                 <option value="店渡し">店渡し</option>
-                <option value="倉庫">倉庫</option>
                 <option value="直送">直送</option>
                 <option value="その他">その他</option>
               </select>
@@ -655,9 +696,10 @@
               <button type="button" class="help-btn" data-help-key="orderSource" aria-label="発注先の説明">？</button>
             </div>
             <div class="input-clear-wrap">
-              <input id="orderSource" name="発注先" type="text" list="orderSourceList" placeholder="選択または入力" />
+              <input id="orderSource" name="発注先" type="text" autocomplete="off" placeholder="選択または入力" />
               <button type="button" class="field-clear-btn" data-clear-target="orderSource" data-label="発注先" title="発注先を削除">×</button>
             </div>
+            <div id="orderSourceSuggestList" class="kana-suggest-dropdown" role="listbox" aria-label="発注先候補"></div>
             <div class="field-help-box" data-help-for="orderSource"></div>
           </div>
         </div>
@@ -682,9 +724,10 @@
                 <button type="button" class="help-btn" data-help-key="directAddress" aria-label="直送住所の説明">？</button>
               </div>
               <div class="input-clear-wrap">
-                <input id="directAddress" name="直送住所" type="text" list="siteAddressList" placeholder="直送先の住所を入力" />
+                <input id="directAddress" name="直送住所" type="text" autocomplete="off" placeholder="直送先の住所を入力" />
                 <button type="button" class="field-clear-btn" data-clear-target="directAddress" data-label="直送住所" title="直送住所を削除">×</button>
               </div>
+              <div id="directAddressSuggestList" class="kana-suggest-dropdown" role="listbox" aria-label="直送住所候補"></div>
               <div class="field-help-box" data-help-for="directAddress"></div>
             </div>
             <div class="field">
@@ -715,7 +758,6 @@
           <button type="button" class="chip" data-preset="stock">在庫（貴社）</button>
           <button type="button" class="chip" data-preset="company-direct">貴社直送</button>
           <button type="button" class="chip" data-preset="store">店渡し（本日）</button>
-          <button type="button" class="chip" data-preset="warehouse">倉庫</button>
           <button type="button" class="chip" data-preset="site">現場納品</button>
           <button type="button" class="chip" data-preset="direct">直送</button>
           <button type="button" class="chip" data-preset="tomorrow-am">明日AM</button>
@@ -742,7 +784,7 @@
             <input
               type="text"
               id="customerHistoryFilter"
-              placeholder="スペース区切りで複数条件検索（例：N-90 15kg）..."
+              placeholder="スペース区切りで複数条件検索（例：けんえーす 15kg / カナ対応）..."
               style="max-width: 280px; padding: 5px 8px; font-size: 12px;"
             />
           </div>
@@ -768,44 +810,13 @@
     </form>
   </div>
 
-  <!-- 共通サジェスト -->
-  <datalist id="issuerList">
-    <option value="今井"></option>
-    <option value="佐々木"></option>
-  </datalist>
-  <datalist id="userList"></datalist>
-  <datalist id="contactPersonList"></datalist>
-  <datalist id="siteNameList"></datalist>
-  <datalist id="siteAddressList"></datalist>
-  <datalist id="orderSourceList"></datalist>
-  <datalist id="makerList"></datalist>
-  <datalist id="detailList">
-    <option value="生ネタサンプル"></option>
-    <option value="塗板"></option>
-    <option value="カタログ"></option>
-    <option value="見本帳"></option>
-  </datalist>
-  <datalist id="unitList">
-    <option value="缶"></option>
-    <option value="本"></option>
-    <option value="袋"></option>
-    <option value="ケース"></option>
-    <option value="枚"></option>
-    <option value="部"></option>
-    <option value="パック"></option>
-    <option value="個"></option>
-    <option value="セット"></option>
-    <option value="巻"></option>
-    <option value="丁"></option>
-  </datalist>
-  <datalist id="remarkList">
-    <option value="在庫"></option>
-    <option value="追加"></option>
-  </datalist>
-
   <script>
     const MAX_ITEMS = 6;
     const ITEM_FIELDS = ['メーカー', '品名', '詳細', '艶', '色', '容量', '数量', '単位', '摘要'];
+    const DETAIL_OPTIONS = ['生ネタサンプル', '塗板', 'カタログ', '見本帳'];
+    const UNIT_OPTIONS = ['缶', '本', '袋', 'ケース', '枚', '部', 'パック', '個', 'セット', '巻', '丁'];
+    const REMARK_OPTIONS = ['在庫', '追加'];
+
     const STORAGE_KEY_GAS_URL = 'tsubame_order_gas_url_v1';
     const STORAGE_KEY_DEVICE_ISSUER = 'tsubame_device_issuer_v1';
     const STORAGE_KEY_DEVICE_ID = 'tsubame_device_id_v1';
@@ -816,24 +827,24 @@
     const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbzm90lWQziIqNVPqeThucWMkRm84HJ-hZCbjDXOyR8hxIWueGwEJViiPR28qNLm9Q/exec';
 
     const FIELD_HELP_TEXTS = {
-      recentOrder: '同じ発行者で最近送信した注文を呼び出せます。上部の絞り込み欄でスペース区切りの複数条件検索（半角・全角対応）もできます。',
+      recentOrder: '同じ発行者で最近送信した注文を呼び出せます。上部の絞り込み欄でスペース区切りの複数条件検索（ひらがな・カタカナ・半角カナ・全角半角対応）もできます。',
       editMode: '新規作成中か、過去送信データの編集中かを表示します。編集をやめる場合は「新規入力モードに戻す」を押してください。',
       issuer: 'この端末で入力した発行者を記憶します。送信後も維持され、同一発行者の送信履歴や端末登録に連動します。',
-      userName: '注文元の顧客名または「在庫」を選択・入力します。選択すると担当者・電話番号・現場名候補や過去履歴が連動します。',
-      contactPerson: '選択したユーザーに紐づく担当者候補から選ぶか、直接入力できます。担当者を消すと電話番号も削除されます。',
+      userName: '顧客名または読み仮名（ひらがな・カタカナ・半角カナ可）で検索・選択できます。選択すると担当者・電話番号・現場名候補や過去履歴が連動します。',
+      contactPerson: '選択したユーザーに紐づく担当者候補から選ぶか、直接入力できます。変更すると電話番号や届け先も連動します。',
       phone: '顧客マスターの登録情報から自動反映されます。必要に応じて直接入力・修正できます。',
       siteName: '選択したユーザーに紐づく現場名候補から選ぶか、手入力できます。現場を選ぶと現場住所や過去履歴に連動し、空にすると現場住所も空になります。',
       siteAddress: '現場名の選択に連動して自動入力されます。未登録の現場や個別指定がある場合は直接入力してください。',
       deliveryDate: '納品希望日を指定します。クイック入力の「店渡し（本日）」「明日AM」でも自動入力できます。',
       deliveryTime: '「指定なし」「AM」「PM」「至急」から希望の時間帯を選択します。',
-      destination: '「貴社」「貴社直送」「現場」「現場直送」「店渡し」「倉庫」「直送」「その他」から納品先区分を選択します。「直送」を選ぶと直送住所・直送先電話番号欄が表示されます。',
+      destination: '「貴社」「貴社直送」「現場」「現場直送」「店渡し」「直送」「その他」から納品先区分を選択します。「直送」を選ぶと直送住所・直送先電話番号欄が表示されます。',
       deliveryRequest: '配達手配や拠点の指示がある場合に選択します（フォーム管理マスター連動）。',
       orderSource: 'メーカーや仕入先など、発注先を指定する場合に選択または入力します。',
       directAddress: '「届け先」で「直送」を選んだときに入力する直送先の住所です。入力・送信時に端末内へ控え保存されます。',
       directPhone: '「届け先」で「直送」を選んだときに入力する直送先の電話番号です。入力・送信時に端末内へ控え保存されます。',
       etcNote: '追加分、引き取り予定、時間指定の補足、納品条件など自由にご記入ください。',
       'メーカー': '塗料・資材メーカーを選択または入力します。選ぶと品名候補が絞り込まれます。メーカー・品名が両方空欄の明細は送信時に除外されます。',
-      '品名': '商品名を選択または入力します。過去の注文履歴がある品名は、ユーザー・現場優先で艶・色・容量・単位が自動反映されます。',
+      '品名': 'ひらがな・カタカナ・半角カナでも候補が絞り込まれます。過去の注文履歴がある品名は、ユーザー・現場優先で艶・色・容量・単位が自動反映されます。',
       '詳細': '「生ネタサンプル」「塗板」「カタログ」「見本帳」などを選択・入力します。「塗板」は容量20×30・単位枚、「カタログ」「見本帳」は容量空白・単位部が自動設定され、空にすると連動リセットされます。',
       '艶': '艶指定（例：5F、艶有、艶消し、クリヤーなど）を入力・選択します。',
       '色': '色番・色名（例：SR-178、白、N-90など）を入力・選択します。',
@@ -883,6 +894,7 @@
       customerOrders: [
         {
           userName: '㈲アベル',
+          furigana: 'あべる',
           contactPerson: '根岸',
           phone: '090-2524-8332',
           siteName: 'サンドラッグ行徳店',
@@ -892,6 +904,7 @@
         },
         {
           userName: 'ケイスタイル㈱',
+          furigana: 'けいすたいる',
           contactPerson: '主任',
           phone: '090-7171-5960',
           siteName: '羽生城沼住宅',
@@ -901,6 +914,7 @@
         },
         {
           userName: 'ケイスタイル㈱',
+          furigana: 'けいすたいる',
           contactPerson: '',
           phone: '090-3346-3470',
           siteName: '早稲田住宅',
@@ -910,6 +924,7 @@
         },
         {
           userName: '中澤塗装㈱',
+          furigana: 'なかざわとそう',
           contactPerson: '',
           phone: '049-573-1234',
           siteName: 'いろりの友特別老人ホーム',
@@ -919,6 +934,7 @@
         },
         {
           userName: '川村塗装',
+          furigana: 'かわむらとそう',
           contactPerson: '',
           phone: '',
           siteName: '',
@@ -928,6 +944,7 @@
         },
         {
           userName: '在庫',
+          furigana: 'ざいこ',
           contactPerson: '',
           phone: '',
           siteName: '',
@@ -942,6 +959,13 @@
         '中澤塗装㈱': [''],
         '川村塗装': [''],
         '在庫': ['']
+      },
+      furiganaByUser: {
+        '㈲アベル': ['あべる'],
+        'ケイスタイル㈱': ['けいすたいる'],
+        '中澤塗装㈱': ['なかざわとそう'],
+        '川村塗装': ['かわむらとそう'],
+        '在庫': ['ざいこ']
       }
     };
 
@@ -954,7 +978,8 @@
       historyByProduct: { ...FALLBACK_DATA.historyByProduct },
       rankedUsers: [...FALLBACK_DATA.rankedUsers],
       customerOrders: [...FALLBACK_DATA.customerOrders],
-      contactsByUser: { ...FALLBACK_DATA.contactsByUser }
+      contactsByUser: { ...FALLBACK_DATA.contactsByUser },
+      furiganaByUser: { ...FALLBACK_DATA.furiganaByUser }
     };
 
     let lastSyncedIssuerKey = '';
@@ -962,6 +987,7 @@
     let activeItemCard = null;
     let remoteIssuerOrders = [];
     let keepCustomerOnNextSubmit = false;
+    const dropdownControllers = new Map();
 
     const toastContainer = document.getElementById('toastContainer');
     const reloadCatalogBtn = document.getElementById('reloadCatalogBtn');
@@ -983,6 +1009,228 @@
       return normalizeText(keyword)
         .split(/\s+/)
         .filter(Boolean);
+    }
+
+    function matchesKeywords(haystack, keywords) {
+      if (!Array.isArray(keywords) || keywords.length === 0) return true;
+      const normHay = normalizeText(haystack);
+      return keywords.every((kw) => normHay.includes(kw));
+    }
+
+    function uniqueValues(arr) {
+      return Array.from(new Set((arr || []).map((v) => String(v || '').trim()).filter(Boolean)));
+    }
+
+    function createSuggestDropdownController({
+      inputEl,
+      dropdownEl,
+      getItems,
+      onSelect,
+      onInput,
+      maxItems = 30,
+      emptyText = '該当する候補がありません（手入力も可能です）'
+    }) {
+      if (!inputEl || !dropdownEl || typeof getItems !== 'function') {
+        return { open: () => {}, close: () => {}, refresh: () => {}, destroy: () => {} };
+      }
+
+      let blurTimer = null;
+      let isOpen = false;
+
+      const close = () => {
+        if (blurTimer) {
+          clearTimeout(blurTimer);
+          blurTimer = null;
+        }
+        isOpen = false;
+        dropdownEl.classList.remove('is-open');
+      };
+
+      const render = () => {
+        const rawQuery = inputEl.value || '';
+        const keywords = splitSearchKeywords(rawQuery);
+        const items = Array.isArray(getItems(rawQuery)) ? getItems(rawQuery) : [];
+
+        const matched = items
+          .filter((item) => {
+            if (!item) return false;
+            if (keywords.length === 0) return true;
+            const hay = item.searchText || [item.label, item.value, item.sub].filter(Boolean).join(' ');
+            return matchesKeywords(hay, keywords);
+          })
+          .slice(0, maxItems);
+
+        dropdownEl.innerHTML = '';
+
+        if (matched.length === 0) {
+          const emptyDiv = document.createElement('div');
+          emptyDiv.className = 'kana-suggest-item';
+          const subSpan = document.createElement('span');
+          subSpan.className = 'kana-suggest-sub';
+          subSpan.textContent = emptyText;
+          emptyDiv.appendChild(subSpan);
+          dropdownEl.appendChild(emptyDiv);
+          dropdownEl.classList.add('is-open');
+          isOpen = true;
+          return;
+        }
+
+        matched.forEach((item) => {
+          const row = document.createElement('div');
+          row.className = 'kana-suggest-item';
+          row.setAttribute('role', 'option');
+
+          const titleDiv = document.createElement('div');
+          titleDiv.textContent = item.label;
+          row.appendChild(titleDiv);
+
+          if (item.sub) {
+            const subSpan = document.createElement('span');
+            subSpan.className = 'kana-suggest-sub';
+            subSpan.textContent = item.sub;
+            row.appendChild(subSpan);
+          }
+
+          const pickItem = (e) => {
+            e.preventDefault();
+            const nextVal = item.value !== undefined ? item.value : item.label;
+            inputEl.value = nextVal;
+            close();
+            if (typeof onSelect === 'function') {
+              onSelect(item);
+            } else {
+              inputEl.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+          };
+
+          row.addEventListener('mousedown', pickItem);
+          row.addEventListener('touchstart', pickItem, { passive: false });
+
+          dropdownEl.appendChild(row);
+        });
+
+        dropdownEl.classList.add('is-open');
+        isOpen = true;
+      };
+
+      const handleFocus = () => {
+        if (blurTimer) {
+          clearTimeout(blurTimer);
+          blurTimer = null;
+        }
+        render();
+      };
+
+      const handleInput = () => {
+        if (typeof onInput === 'function') {
+          onInput(inputEl.value || '');
+        }
+        render();
+      };
+
+      const handleBlur = () => {
+        blurTimer = setTimeout(() => {
+          close();
+        }, 140);
+      };
+
+      const handleDocumentClick = (e) => {
+        if (!isOpen) return;
+        if (!inputEl.contains(e.target) && !dropdownEl.contains(e.target)) {
+          close();
+        }
+      };
+
+      inputEl.addEventListener('focus', handleFocus);
+      inputEl.addEventListener('input', handleInput);
+      inputEl.addEventListener('blur', handleBlur);
+      document.addEventListener('click', handleDocumentClick);
+
+      return {
+        open: render,
+        close,
+        refresh: () => {
+          if (isOpen) render();
+        },
+        destroy: () => {
+          close();
+          inputEl.removeEventListener('focus', handleFocus);
+          inputEl.removeEventListener('input', handleInput);
+          inputEl.removeEventListener('blur', handleBlur);
+          document.removeEventListener('click', handleDocumentClick);
+        }
+      };
+    }
+
+    function registerDropdown(key, config) {
+      if (dropdownControllers.has(key)) {
+        dropdownControllers.get(key).destroy();
+      }
+      const ctrl = createSuggestDropdownController(config);
+      dropdownControllers.set(key, ctrl);
+      return ctrl;
+    }
+
+    function destroyDropdownsByPrefix(prefix) {
+      Array.from(dropdownControllers.keys()).forEach((key) => {
+        if (key.startsWith(prefix)) {
+          dropdownControllers.get(key).destroy();
+          dropdownControllers.delete(key);
+        }
+      });
+    }
+
+    function closeAllSuggestDropdowns() {
+      dropdownControllers.forEach((ctrl) => ctrl.close());
+    }
+
+    function getUserFuriganaList(userName) {
+      const cleanUser = String(userName || '').trim();
+      if (!cleanUser) return [];
+      const normUser = normalizeText(cleanUser);
+      const out = [];
+
+      const mapObj = catalogState.furiganaByUser || {};
+      const matchedKey = Object.keys(mapObj).find((k) => normalizeText(k) === normUser);
+      if (matchedKey && Array.isArray(mapObj[matchedKey])) {
+        mapObj[matchedKey].forEach((f) => {
+          const val = String(f || '').trim();
+          if (val && !out.includes(val)) out.push(val);
+        });
+      }
+
+      (catalogState.customerOrders || []).forEach((row) => {
+        if (!row) return;
+        if (normalizeText(row.userName) === normUser && row.furigana) {
+          const val = String(row.furigana || '').trim();
+          if (val && !out.includes(val)) out.push(val);
+        }
+      });
+
+      return out;
+    }
+
+    function getUserSearchHaystack(userName) {
+      const cleanUser = String(userName || '').trim();
+      const furiganas = getUserFuriganaList(cleanUser);
+      return [cleanUser, ...furiganas].filter(Boolean).join(' ');
+    }
+
+    function resolveCanonicalUserName(inputName) {
+      const clean = String(inputName || '').trim();
+      if (!clean) return '';
+      const norm = normalizeText(clean);
+      const candidates = getAllUserCandidates();
+
+      const exactUser = candidates.find((u) => normalizeText(u) === norm);
+      if (exactUser) return exactUser;
+
+      const exactKanaUser = candidates.find((u) =>
+        getUserFuriganaList(u).some((kana) => normalizeText(kana) === norm)
+      );
+      if (exactKanaUser) return exactKanaUser;
+
+      return clean;
     }
 
     function showToast(message, type = 'info', durationMs = 3200) {
@@ -1112,10 +1360,6 @@
       });
     });
 
-    function uniqueValues(arr) {
-      return Array.from(new Set((arr || []).map((v) => String(v || '').trim()).filter(Boolean)));
-    }
-
     function applyCatalogData(data) {
       const rawDeliveryRequests = Array.isArray(data.deliveryRequests)
         ? data.deliveryRequests
@@ -1127,6 +1371,20 @@
         : (Array.isArray(data.combinedViewOrderSources) ? data.combinedViewOrderSources : []);
       const cleanedOrderSources = uniqueValues(rawOrderSources);
 
+      const mergedFuriganaByUser = Object.assign({}, data.furiganaByUser || {});
+      (Array.isArray(data.customerOrders) ? data.customerOrders : []).forEach((row) => {
+        if (!row) return;
+        const u = String(row.userName || '').trim();
+        const f = String(row.furigana || '').trim();
+        if (!u || !f) return;
+        if (!Array.isArray(mergedFuriganaByUser[u])) {
+          mergedFuriganaByUser[u] = [];
+        }
+        if (!mergedFuriganaByUser[u].includes(f)) {
+          mergedFuriganaByUser[u].push(f);
+        }
+      });
+
       catalogState = {
         makers: uniqueValues(data.makers),
         issuers: uniqueValues(data.issuers),
@@ -1136,7 +1394,8 @@
         historyByProduct: data.historyByProduct || {},
         rankedUsers: Array.isArray(data.rankedUsers) ? uniqueValues(data.rankedUsers) : [],
         customerOrders: Array.isArray(data.customerOrders) ? data.customerOrders : [],
-        contactsByUser: data.contactsByUser || {}
+        contactsByUser: data.contactsByUser || {},
+        furiganaByUser: mergedFuriganaByUser
       };
     }
 
@@ -1199,17 +1458,14 @@
 
     const issuerInput = document.getElementById('issuer');
     const userNameInput = document.getElementById('userName');
+    const userSuggestListEl = document.getElementById('userSuggestList');
     const contactPersonInput = document.getElementById('contactPerson');
-    const contactPersonListEl = document.getElementById('contactPersonList');
     const phoneInput = document.getElementById('phone');
     const siteNameInput = document.getElementById('siteName');
-    const siteNameListEl = document.getElementById('siteNameList');
     const siteAddressInput = document.getElementById('siteAddress');
-    const siteAddressListEl = document.getElementById('siteAddressList');
     const destinationSelect = document.getElementById('destination');
     const deliveryRequestSelect = document.getElementById('deliveryRequest');
     const orderSourceInput = document.getElementById('orderSource');
-    const orderSourceListEl = document.getElementById('orderSourceList');
 
     const directDeliveryFieldsEl = document.getElementById('directDeliveryFields');
     const directAddressInput = document.getElementById('directAddress');
@@ -1445,9 +1701,11 @@
           };
 
           if (keywords.length > 0) {
-            const hay = normalizeText([
+            const userKanaHay = getUserSearchHaystack(record.userName);
+            const hay = [
               record.timestamp,
               record.userName,
+              userKanaHay,
               record.siteName,
               record.maker,
               record.name,
@@ -1456,10 +1714,9 @@
               record.color,
               record.size,
               record.unit
-            ].join(' '));
+            ].join(' ');
 
-            const allMatched = keywords.every((kw) => hay.includes(kw));
-            if (!allMatched) return;
+            if (!matchesKeywords(hay, keywords)) return;
           }
 
           items.push(record);
@@ -1522,7 +1779,9 @@
     function renderCustomerHistoryLookup() {
       if (!customerHistoryTitleEl || !customerHistoryListEl) return;
 
-      const u = userNameInput.value.trim();
+      const rawUser = userNameInput.value.trim();
+      const canonicalUser = resolveCanonicalUserName(rawUser);
+      const u = canonicalUser || rawUser;
       const s = siteNameInput.value.trim();
       const kw = customerHistoryFilterEl ? customerHistoryFilterEl.value.trim() : '';
 
@@ -1635,10 +1894,13 @@
     function buildRecentOrderSearchText(entry) {
       if (!entry || typeof entry !== 'object') return '';
       const p = entry.payload && typeof entry.payload === 'object' ? entry.payload : {};
+      const userVal = entry.userName || p['ユーザー名'] || '';
+      const userKana = getUserSearchHaystack(userVal);
       const parts = [
         entry.savedAt,
         entry.issuer,
-        entry.userName,
+        userVal,
+        userKana,
         entry.siteName,
         entry.firstProduct,
         p['発行者'],
@@ -1694,10 +1956,7 @@
 
       const filteredList = keywords.length === 0
         ? list
-        : list.filter((entry) => {
-            const hay = buildRecentOrderSearchText(entry);
-            return keywords.every((kw) => hay.includes(kw));
-          });
+        : list.filter((entry) => matchesKeywords(buildRecentOrderSearchText(entry), keywords));
 
       recentOrderSelect.innerHTML = '';
 
@@ -1815,7 +2074,6 @@
       });
       renumberItems();
       syncActiveDetailUI();
-      refreshContactPersonSuggestions(userNameInput.value.trim());
       refreshGlobalSuggestions();
       refreshAllItemProductLists();
       renderCustomerHistoryLookup();
@@ -1831,6 +2089,7 @@
       const savedDest = destinationSelect.value;
 
       setEditMode('');
+      closeAllSuggestDropdowns();
       if (recentOrderFilterInput) {
         recentOrderFilterInput.value = '';
       }
@@ -1846,7 +2105,6 @@
         document.getElementById('deliveryTime').value = '';
         destinationSelect.value = '貴社';
         syncDirectDeliveryVisibility({ clearWhenHidden: true });
-        refreshContactPersonSuggestions('');
       } else {
         userNameInput.value = savedUser;
         contactPersonInput.value = savedContact;
@@ -1860,7 +2118,6 @@
         }
         syncDirectDeliveryVisibility({ clearWhenHidden: true });
         document.getElementById('etcNote').value = '';
-        refreshContactPersonSuggestions(savedUser);
       }
 
       issuerInput.value = savedIssuer;
@@ -1883,27 +2140,6 @@
       }
     }
 
-    function setDatalistOptions(datalistEl, values) {
-      if (!datalistEl) return;
-      datalistEl.innerHTML = '';
-      uniqueValues(values).forEach((val) => {
-        const opt = document.createElement('option');
-        opt.value = val;
-        datalistEl.appendChild(opt);
-      });
-    }
-
-    function refreshContactPersonSuggestions(selectedUser = userNameInput.value.trim()) {
-      if (!contactPersonListEl) return;
-      const user = String(selectedUser || '').trim();
-      if (!user) {
-        setDatalistOptions(contactPersonListEl, []);
-        return;
-      }
-      const contactInfo = getMasterContactEntries(user);
-      setDatalistOptions(contactPersonListEl, contactInfo.names || []);
-    }
-
     function getAllUserCandidates() {
       const orders = catalogState.customerOrders || [];
       const ranked = uniqueValues(catalogState.rankedUsers || []);
@@ -1913,7 +2149,7 @@
 
     function getAllSiteAddressCandidates() {
       const orders = catalogState.customerOrders || [];
-      const selectedUser = userNameInput.value.trim();
+      const selectedUser = resolveCanonicalUserName(userNameInput.value.trim());
       const selectedSite = siteNameInput.value.trim();
       if (!selectedUser) {
         return uniqueValues(orders.map((o) => o.siteAddress));
@@ -1931,7 +2167,8 @@
     }
 
     function getMasterContactEntries(selectedUser) {
-      const user = String(selectedUser || '').trim();
+      const rawUser = String(selectedUser || '').trim();
+      const user = resolveCanonicalUserName(rawUser);
       if (!user) return { names: [], hasBlank: false, matchedUser: false };
 
       const normUser = normalizeText(user);
@@ -1976,7 +2213,7 @@
 
     function getFilteredSiteNames(selectedUser) {
       const orders = catalogState.customerOrders || [];
-      const user = String(selectedUser || '').trim();
+      const user = resolveCanonicalUserName(String(selectedUser || '').trim());
       if (!user) return uniqueValues(orders.map((o) => o.siteName));
 
       const sameUserRows = orders.filter((o) => normalizeText(o.userName) === normalizeText(user));
@@ -1984,17 +2221,109 @@
     }
 
     function refreshGlobalSuggestions() {
-      setDatalistOptions(
-        document.getElementById('issuerList'),
-        uniqueValues([...FALLBACK_DATA.issuers, ...(catalogState.issuers || [])])
-      );
-      setDatalistOptions(document.getElementById('makerList'), catalogState.makers);
-      setDatalistOptions(document.getElementById('userList'), getAllUserCandidates());
-      refreshContactPersonSuggestions(userNameInput.value.trim());
-      setDatalistOptions(siteNameListEl, getFilteredSiteNames(userNameInput.value.trim()));
-      setDatalistOptions(siteAddressListEl, getAllSiteAddressCandidates());
       syncDeliveryRequestOptions(catalogState.deliveryRequests || []);
-      setDatalistOptions(orderSourceListEl, uniqueValues(catalogState.orderSources || []));
+      ['issuer', 'userName', 'contactPerson', 'siteName', 'siteAddress', 'orderSource', 'directAddress'].forEach((key) => {
+        const ctrl = dropdownControllers.get(key);
+        if (ctrl) ctrl.refresh();
+      });
+    }
+
+    function initHeaderSuggestDropdowns() {
+      registerDropdown('issuer', {
+        inputEl: issuerInput,
+        dropdownEl: document.getElementById('issuerSuggestList'),
+        getItems: () =>
+          uniqueValues([...FALLBACK_DATA.issuers, ...(catalogState.issuers || [])]).map((name) => ({
+            label: name
+          })),
+        onSelect: () => {
+          issuerInput.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+      });
+
+      registerDropdown('userName', {
+        inputEl: userNameInput,
+        dropdownEl: userSuggestListEl,
+        getItems: () =>
+          getAllUserCandidates().map((u) => ({
+            label: u,
+            searchText: getUserSearchHaystack(u)
+          })),
+        onSelect: () => {
+          applyCustomerHistoryAutofill();
+        }
+      });
+
+      registerDropdown('contactPerson', {
+        inputEl: contactPersonInput,
+        dropdownEl: document.getElementById('contactPersonSuggestList'),
+        getItems: () =>
+          getMasterContactEntries(userNameInput.value.trim()).names.map((name) => ({
+            label: name
+          })),
+        onSelect: () => {
+          applyCustomerByContactAutofill();
+        }
+      });
+
+      registerDropdown('siteName', {
+        inputEl: siteNameInput,
+        dropdownEl: document.getElementById('siteNameSuggestList'),
+        getItems: () => {
+          const user = resolveCanonicalUserName(userNameInput.value.trim());
+          const rows = catalogState.customerOrders || [];
+          return getFilteredSiteNames(user).map((site) => {
+            const matchedRow = rows.find(
+              (r) =>
+                (!user || normalizeText(r.userName) === normalizeText(user)) &&
+                normalizeText(r.siteName) === normalizeText(site)
+            );
+            return {
+              label: site,
+              sub: matchedRow && matchedRow.siteAddress ? matchedRow.siteAddress : ''
+            };
+          });
+        },
+        onInput: (val) => {
+          if (!String(val || '').trim()) {
+            siteAddressInput.value = '';
+            renderCustomerHistoryLookup();
+          }
+        },
+        onSelect: () => {
+          applyAddressBySiteAutofill();
+        }
+      });
+
+      registerDropdown('siteAddress', {
+        inputEl: siteAddressInput,
+        dropdownEl: document.getElementById('siteAddressSuggestList'),
+        getItems: () =>
+          getAllSiteAddressCandidates().map((addr) => ({
+            label: addr
+          }))
+      });
+
+      registerDropdown('orderSource', {
+        inputEl: orderSourceInput,
+        dropdownEl: document.getElementById('orderSourceSuggestList'),
+        getItems: () =>
+          uniqueValues(catalogState.orderSources || []).map((src) => ({
+            label: src
+          }))
+      });
+
+      registerDropdown('directAddress', {
+        inputEl: directAddressInput,
+        dropdownEl: document.getElementById('directAddressSuggestList'),
+        getItems: () =>
+          getAllSiteAddressCandidates().map((addr) => ({
+            label: addr
+          })),
+        onSelect: () => {
+          saveDirectHistoryEntry();
+        }
+      });
     }
 
     function applyDestinationValue(nextDestination) {
@@ -2058,6 +2387,11 @@
     }
 
     function applyCustomerHistoryAutofill() {
+      const rawUser = userNameInput.value.trim();
+      const canonicalUser = resolveCanonicalUserName(rawUser);
+      if (canonicalUser && canonicalUser !== rawUser) {
+        userNameInput.value = canonicalUser;
+      }
       const selectedUser = userNameInput.value.trim();
       const orders = catalogState.customerOrders || [];
 
@@ -2066,7 +2400,6 @@
         phoneInput.value = '';
         siteNameInput.value = '';
         siteAddressInput.value = '';
-        refreshContactPersonSuggestions('');
         refreshGlobalSuggestions();
         refreshAllItemProductLists();
         renderCustomerHistoryLookup();
@@ -2074,7 +2407,6 @@
       }
 
       const contactInfo = getMasterContactEntries(selectedUser);
-      refreshContactPersonSuggestions(selectedUser);
 
       if (!contactInfo.matchedUser) {
         contactPersonInput.value = '';
@@ -2112,10 +2444,9 @@
       );
       const basePool = exactContactRows.length > 0 ? exactContactRows : sameUserRows;
 
-      const latestPhone = activeContact
-        ? (((exactContactRows.find((r) => String(r.phone || '').trim()) || {}).phone || '') ||
-           ((sameUserRows.find((r) => String(r.phone || '').trim()) || {}).phone || ''))
-        : '';
+      const latestPhone =
+        ((exactContactRows.find((r) => String(r.phone || '').trim()) || {}).phone || '') ||
+        ((sameUserRows.find((r) => String(r.phone || '').trim()) || {}).phone || '');
       phoneInput.value = String(latestPhone || '').trim();
 
       const targetForMeta = basePool[0] || latestOrder || {};
@@ -2138,22 +2469,11 @@
     }
 
     function applyCustomerByContactAutofill() {
-      const selectedUser = userNameInput.value.trim();
+      const selectedUser = resolveCanonicalUserName(userNameInput.value.trim());
       const selectedContact = contactPersonInput.value.trim();
 
       if (!selectedUser) {
-        refreshContactPersonSuggestions('');
         refreshGlobalSuggestions();
-        return;
-      }
-
-      refreshContactPersonSuggestions(selectedUser);
-
-      // 担当者を消した場合は電話番号も削除
-      if (!selectedContact) {
-        phoneInput.value = '';
-        refreshGlobalSuggestions();
-        setStatus(`「${selectedUser}」の担当者を空にしたため、電話番号も削除しました`);
         return;
       }
 
@@ -2165,7 +2485,10 @@
         return;
       }
 
-      const exactRows = sameUserRows.filter((o) => normalizeText(o.contactPerson) === normalizeText(selectedContact));
+      const exactRows = selectedContact
+        ? sameUserRows.filter((o) => normalizeText(o.contactPerson) === normalizeText(selectedContact))
+        : sameUserRows.filter((o) => !String(o.contactPerson || '').trim());
+
       const targetRow = exactRows[0] || sameUserRows[0];
 
       const nextPhone =
@@ -2186,15 +2509,17 @@
 
       refreshGlobalSuggestions();
 
-      if (exactRows.length > 0) {
+      if (selectedContact && exactRows.length > 0) {
         setStatus(`「${selectedUser} / ${selectedContact}」に合わせて電話番号・届け先を反映しました`);
-      } else {
+      } else if (selectedContact) {
         setStatus(`「${selectedContact}」の個別行がないため、「${selectedUser}」の登録情報を反映しました`);
+      } else {
+        setStatus(`「${selectedUser}」の担当者（空白）に合わせて情報を反映しました`);
       }
     }
 
     function applyAddressBySiteAutofill() {
-      const selectedUser = userNameInput.value.trim();
+      const selectedUser = resolveCanonicalUserName(userNameInput.value.trim());
       const selectedSite = siteNameInput.value.trim();
 
       if (!selectedSite) {
@@ -2298,7 +2623,6 @@
         if (userNameInput.value.trim() && !editingOrderId) {
           applyCustomerHistoryAutofill();
         } else {
-          refreshContactPersonSuggestions(userNameInput.value.trim());
           renderCustomerHistoryLookup();
         }
 
@@ -2374,7 +2698,7 @@
     }
 
     function getUserHistoryRankMap(selectedUser = '', selectedSite = '') {
-      const user = normalizeText(selectedUser);
+      const user = normalizeText(resolveCanonicalUserName(selectedUser));
       const site = normalizeText(selectedSite);
       const rankMap = new Map();
 
@@ -2444,7 +2768,7 @@
       const optKey = optionKeyMap[specKey] || specKey;
       const allOptions = uniqueValues((hist.options && hist.options[optKey]) || []);
 
-      const user = normalizeText(selectedUser);
+      const user = normalizeText(resolveCanonicalUserName(selectedUser));
       const site = normalizeText(selectedSite);
       const prioritized = [];
 
@@ -2492,7 +2816,7 @@
         return { gloss: '', color: '', size: '', unit: '', matchedScope: '' };
       }
 
-      const user = normalizeText(selectedUser);
+      const user = normalizeText(resolveCanonicalUserName(selectedUser));
       const site = normalizeText(selectedSite);
 
       const userKey = hist.byUser
@@ -2545,8 +2869,9 @@
       };
     }
 
-    function getPrioritizedProductCandidates(maker = '') {
+    function getPrioritizedProductCandidates(maker = '', productQuery = '') {
       const targetMaker = normalizeText(maker);
+      const keywords = splitSearchKeywords(productQuery);
       const byMaker = catalogState.productsByMaker || {};
       const selectedUser = userNameInput.value.trim();
       const selectedSite = siteNameInput.value.trim();
@@ -2560,13 +2885,17 @@
       }
 
       const uniqueList = uniqueValues(rawCandidates);
+      const filteredByQuery = keywords.length === 0
+        ? uniqueList
+        : uniqueList.filter((name) => matchesKeywords(name, keywords));
+
       const rankMap = getUserHistoryRankMap(selectedUser, selectedSite);
 
       if (rankMap.size === 0) {
-        return uniqueList;
+        return filteredByQuery;
       }
 
-      return uniqueList
+      return filteredByQuery
         .map((name, index) => ({
           name,
           index,
@@ -2587,18 +2916,15 @@
     }
 
     function applyMakerFilter(card, autoFillLatestProduct = false) {
+      if (!card) return;
       const idx = card.dataset.index;
-      const makerInput = card.querySelector('[data-field="メーカー"]');
-      const nameList = card.querySelector(`#itemNameList-${idx}`);
-      const maker = makerInput.value.trim();
-
-      const candidates = getPrioritizedProductCandidates(maker);
-      setDatalistOptions(nameList, candidates);
-
+      const ctrl = dropdownControllers.get(`item-${idx}-name`);
+      if (ctrl) ctrl.refresh();
       void autoFillLatestProduct;
     }
 
     function applyProductHistoryFilter(card, autoFillLatestSpecs = true) {
+      if (!card) return;
       const idx = card.dataset.index;
       const makerInput = card.querySelector('[data-field="メーカー"]');
       const nameInput = card.querySelector('[data-field="品名"]');
@@ -2606,10 +2932,6 @@
       const colorInput = card.querySelector('[data-field="色"]');
       const sizeInput = card.querySelector('[data-field="容量"]');
       const unitInput = card.querySelector('[data-field="単位"]');
-
-      const glossList = card.querySelector(`#itemGlossList-${idx}`);
-      const colorList = card.querySelector(`#itemColorList-${idx}`);
-      const sizeList = card.querySelector(`#itemSizeList-${idx}`);
 
       const productName = nameInput.value.trim();
       const hist = productName ? findProductHistoryEntry(productName) : null;
@@ -2624,16 +2946,6 @@
         }
       }
 
-      if (hist) {
-        setDatalistOptions(glossList, getPrioritizedSpecCandidates(hist, 'gloss', selectedUser, selectedSite));
-        setDatalistOptions(colorList, getPrioritizedSpecCandidates(hist, 'color', selectedUser, selectedSite));
-        setDatalistOptions(sizeList, getPrioritizedSpecCandidates(hist, 'size', selectedUser, selectedSite));
-      } else {
-        setDatalistOptions(glossList, []);
-        setDatalistOptions(colorList, []);
-        setDatalistOptions(sizeList, []);
-      }
-
       if (autoFillLatestSpecs && hist) {
         const spec = getPreferredProductSpec(hist, selectedUser, selectedSite);
         glossInput.value = spec.gloss || '';
@@ -2643,6 +2955,11 @@
           unitInput.value = spec.unit;
         }
       }
+
+      ['name', 'gloss', 'color', 'size', 'unit'].forEach((subKey) => {
+        const ctrl = dropdownControllers.get(`item-${idx}-${subKey}`);
+        if (ctrl) ctrl.refresh();
+      });
     }
 
     function applyDetailPreset(card) {
@@ -2670,6 +2987,115 @@
         unitInput.value = (spec && spec.unit) || (hist && hist.defaultUnit) || '缶';
         setStatus(`明細${card.dataset.index}：「詳細」が空になったため容量を空白、単位を「${unitInput.value}」に連動リセットしました`);
       }
+    }
+
+    function attachItemRowSuggestDropdowns(card) {
+      const idx = card.dataset.index;
+      const prefix = `item-${idx}-`;
+      destroyDropdownsByPrefix(prefix);
+
+      const makerInput = card.querySelector('[data-field="メーカー"]');
+      const nameInput = card.querySelector('[data-field="品名"]');
+      const detailInput = card.querySelector('[data-field="詳細"]');
+      const glossInput = card.querySelector('[data-field="艶"]');
+      const colorInput = card.querySelector('[data-field="色"]');
+      const sizeInput = card.querySelector('[data-field="容量"]');
+      const unitInput = card.querySelector('[data-field="単位"]');
+      const remarkInput = card.querySelector('[data-field="摘要"]');
+
+      registerDropdown(`${prefix}maker`, {
+        inputEl: makerInput,
+        dropdownEl: card.querySelector('[data-suggest="メーカー"]'),
+        getItems: () => (catalogState.makers || []).map((m) => ({ label: m })),
+        onSelect: () => {
+          applyMakerFilter(card, false);
+          setStatus(`明細${card.dataset.index}：メーカーに合わせて品名候補を絞り込みました（品名は選択・手入力可）`);
+        }
+      });
+
+      registerDropdown(`${prefix}name`, {
+        inputEl: nameInput,
+        dropdownEl: card.querySelector('[data-suggest="品名"]'),
+        getItems: (q) =>
+          getPrioritizedProductCandidates(makerInput.value.trim(), q).map((prod) => {
+            const hist = findProductHistoryEntry(prod);
+            const maker = resolveMakerForProduct(prod);
+            const latestColor = hist && hist.latest && hist.latest.color ? `色:${hist.latest.color}` : '';
+            const latestSize = hist && hist.latest && hist.latest.size ? `容量:${hist.latest.size}` : '';
+            return {
+              label: prod,
+              sub: [maker, latestColor, latestSize].filter(Boolean).join(' / ')
+            };
+          }),
+        onSelect: () => {
+          applyProductHistoryFilter(card, true);
+          if (detailInput && detailInput.value.trim()) {
+            applyDetailPreset(card);
+          }
+          const autoMaker = makerInput.value.trim();
+          const activeUser = userNameInput.value.trim();
+          setStatus(
+            activeUser
+              ? `明細${card.dataset.index}：「${activeUser}」の履歴を優先して艶・色・容量を反映しました${autoMaker ? `（${autoMaker}）` : ''}`
+              : `明細${card.dataset.index}：履歴から艶・色・容量を絞り込み、前回値を反映しました`
+          );
+        }
+      });
+
+      registerDropdown(`${prefix}detail`, {
+        inputEl: detailInput,
+        dropdownEl: card.querySelector('[data-suggest="詳細"]'),
+        getItems: () => DETAIL_OPTIONS.map((d) => ({ label: d })),
+        onSelect: () => {
+          applyDetailPreset(card);
+        }
+      });
+
+      registerDropdown(`${prefix}gloss`, {
+        inputEl: glossInput,
+        dropdownEl: card.querySelector('[data-suggest="艶"]'),
+        getItems: () => {
+          const hist = findProductHistoryEntry(nameInput.value.trim());
+          return getPrioritizedSpecCandidates(hist, 'gloss', userNameInput.value.trim(), siteNameInput.value.trim())
+            .map((v) => ({ label: v }));
+        }
+      });
+
+      registerDropdown(`${prefix}color`, {
+        inputEl: colorInput,
+        dropdownEl: card.querySelector('[data-suggest="色"]'),
+        getItems: () => {
+          const hist = findProductHistoryEntry(nameInput.value.trim());
+          return getPrioritizedSpecCandidates(hist, 'color', userNameInput.value.trim(), siteNameInput.value.trim())
+            .map((v) => ({ label: v }));
+        }
+      });
+
+      registerDropdown(`${prefix}size`, {
+        inputEl: sizeInput,
+        dropdownEl: card.querySelector('[data-suggest="容量"]'),
+        getItems: () => {
+          const hist = findProductHistoryEntry(nameInput.value.trim());
+          return getPrioritizedSpecCandidates(hist, 'size', userNameInput.value.trim(), siteNameInput.value.trim())
+            .map((v) => ({ label: v }));
+        }
+      });
+
+      registerDropdown(`${prefix}unit`, {
+        inputEl: unitInput,
+        dropdownEl: card.querySelector('[data-suggest="単位"]'),
+        getItems: () => {
+          const hist = findProductHistoryEntry(nameInput.value.trim());
+          const histUnits = getPrioritizedSpecCandidates(hist, 'unit', userNameInput.value.trim(), siteNameInput.value.trim());
+          return uniqueValues([...histUnits, ...UNIT_OPTIONS]).map((u) => ({ label: u }));
+        }
+      });
+
+      registerDropdown(`${prefix}remark`, {
+        inputEl: remarkInput,
+        dropdownEl: card.querySelector('[data-suggest="摘要"]'),
+        getItems: () => REMARK_OPTIONS.map((r) => ({ label: r }))
+      });
     }
 
     function clearItemCard(card) {
@@ -2716,9 +3142,10 @@
               <button type="button" class="help-btn" data-help-key="メーカー" aria-label="メーカーの説明">？</button>
             </div>
             <div class="input-clear-wrap">
-              <input type="text" data-field="メーカー" list="makerList" placeholder="例：エスケー" />
+              <input type="text" data-field="メーカー" autocomplete="off" placeholder="例：エスケー" />
               <button type="button" class="field-clear-btn" data-clear-field="メーカー" title="メーカーを削除">×</button>
             </div>
+            <div class="kana-suggest-dropdown" data-suggest="メーカー" role="listbox" aria-label="メーカー候補"></div>
             <div class="field-help-box" data-help-for="メーカー"></div>
           </div>
           <div class="field">
@@ -2727,10 +3154,10 @@
               <button type="button" class="help-btn" data-help-key="品名" aria-label="品名の説明">？</button>
             </div>
             <div class="input-clear-wrap">
-              <input type="text" data-field="品名" list="itemNameList-${index}" placeholder="メーカー選択で絞り込み" />
+              <input type="text" data-field="品名" autocomplete="off" placeholder="ひらがな・カタカナ・半角カナ可" />
               <button type="button" class="field-clear-btn" data-clear-field="品名" title="品名を削除">×</button>
             </div>
-            <datalist id="itemNameList-${index}"></datalist>
+            <div class="kana-suggest-dropdown" data-suggest="品名" role="listbox" aria-label="品名候補"></div>
             <div class="field-help-box" data-help-for="品名"></div>
           </div>
           <div class="field">
@@ -2739,9 +3166,10 @@
               <button type="button" class="help-btn" data-help-key="詳細" aria-label="詳細の説明">？</button>
             </div>
             <div class="input-clear-wrap">
-              <input type="text" data-field="詳細" list="detailList" placeholder="生ネタサンプル / 塗板 / カタログ / 見本帳" />
+              <input type="text" data-field="詳細" autocomplete="off" placeholder="生ネタサンプル / 塗板 / カタログ / 見本帳" />
               <button type="button" class="field-clear-btn" data-clear-field="詳細" title="詳細を削除">×</button>
             </div>
+            <div class="kana-suggest-dropdown" data-suggest="詳細" role="listbox" aria-label="詳細候補"></div>
             <div class="field-help-box" data-help-for="詳細"></div>
           </div>
           <div class="field">
@@ -2750,10 +3178,10 @@
               <button type="button" class="help-btn" data-help-key="艶" aria-label="艶の説明">？</button>
             </div>
             <div class="input-clear-wrap">
-              <input type="text" data-field="艶" list="itemGlossList-${index}" placeholder="履歴から絞り込み" />
+              <input type="text" data-field="艶" autocomplete="off" placeholder="履歴から絞り込み" />
               <button type="button" class="field-clear-btn" data-clear-field="艶" title="艶を削除">×</button>
             </div>
-            <datalist id="itemGlossList-${index}"></datalist>
+            <div class="kana-suggest-dropdown" data-suggest="艶" role="listbox" aria-label="艶候補"></div>
             <div class="field-help-box" data-help-for="艶"></div>
           </div>
           <div class="field">
@@ -2762,10 +3190,10 @@
               <button type="button" class="help-btn" data-help-key="色" aria-label="色の説明">？</button>
             </div>
             <div class="input-clear-wrap">
-              <input type="text" data-field="色" list="itemColorList-${index}" placeholder="履歴から絞り込み" />
+              <input type="text" data-field="色" autocomplete="off" placeholder="履歴から絞り込み" />
               <button type="button" class="field-clear-btn" data-clear-field="色" title="色を削除">×</button>
             </div>
-            <datalist id="itemColorList-${index}"></datalist>
+            <div class="kana-suggest-dropdown" data-suggest="色" role="listbox" aria-label="色候補"></div>
             <div class="field-help-box" data-help-for="色"></div>
           </div>
         </div>
@@ -2777,10 +3205,10 @@
               <button type="button" class="help-btn" data-help-key="容量" aria-label="容量の説明">？</button>
             </div>
             <div class="input-clear-wrap">
-              <input type="text" data-field="容量" list="itemSizeList-${index}" placeholder="履歴から絞り込み" />
+              <input type="text" data-field="容量" autocomplete="off" placeholder="履歴から絞り込み" />
               <button type="button" class="field-clear-btn" data-clear-field="容量" title="容量を削除">×</button>
             </div>
-            <datalist id="itemSizeList-${index}"></datalist>
+            <div class="kana-suggest-dropdown" data-suggest="容量" role="listbox" aria-label="容量候補"></div>
             <div class="field-help-box" data-help-for="容量"></div>
           </div>
           <div class="field">
@@ -2803,9 +3231,10 @@
               <button type="button" class="help-btn" data-help-key="単位" aria-label="単位の説明">？</button>
             </div>
             <div class="input-clear-wrap">
-              <input type="text" data-field="単位" list="unitList" placeholder="例：缶" />
+              <input type="text" data-field="単位" autocomplete="off" placeholder="例：缶" />
               <button type="button" class="field-clear-btn" data-clear-field="単位" title="単位を削除">×</button>
             </div>
+            <div class="kana-suggest-dropdown" data-suggest="単位" role="listbox" aria-label="単位候補"></div>
             <div class="field-help-box" data-help-for="単位"></div>
           </div>
           <div class="field">
@@ -2814,9 +3243,10 @@
               <button type="button" class="help-btn" data-help-key="摘要" aria-label="摘要の説明">？</button>
             </div>
             <div class="input-clear-wrap">
-              <input type="text" data-field="摘要" list="remarkList" placeholder="例：在庫 / 追加" />
+              <input type="text" data-field="摘要" autocomplete="off" placeholder="例：在庫 / 追加" />
               <button type="button" class="field-clear-btn" data-clear-field="摘要" title="摘要を削除">×</button>
             </div>
+            <div class="kana-suggest-dropdown" data-suggest="摘要" role="listbox" aria-label="摘要候補"></div>
             <div class="field-help-box" data-help-for="摘要"></div>
           </div>
         </div>
@@ -2929,6 +3359,7 @@
         });
       });
 
+      attachItemRowSuggestDropdowns(card);
       applyMakerFilter(card, false);
       applyProductHistoryFilter(card, false);
 
@@ -2986,6 +3417,7 @@
       if (removeBtn) {
         removeBtn.addEventListener('click', () => {
           const wasActive = card === activeItemCard;
+          destroyDropdownsByPrefix(`item-${card.dataset.index}-`);
           card.remove();
           renumberItems();
           if (wasActive) {
@@ -3012,16 +3444,6 @@
         });
         refreshItemHelpTexts(card);
 
-        ['品名:itemNameList', '艶:itemGlossList', '色:itemColorList', '容量:itemSizeList'].forEach((pair) => {
-          const [fieldName, prefix] = pair.split(':');
-          const input = card.querySelector(`[data-field="${fieldName}"]`);
-          const dl = card.querySelector(`datalist[id^="${prefix}-"]`);
-          if (input && dl) {
-            dl.id = `${prefix}-${num}`;
-            input.setAttribute('list', dl.id);
-          }
-        });
-
         const addBelowBtn = card.querySelector('.add-item-below-btn');
         if (addBelowBtn) {
           addBelowBtn.disabled = isMax;
@@ -3037,6 +3459,7 @@
           btn.textContent = '削除';
           btn.addEventListener('click', () => {
             const wasActive = card === activeItemCard;
+            destroyDropdownsByPrefix(`item-${card.dataset.index}-`);
             card.remove();
             renumberItems();
             if (wasActive) {
@@ -3049,6 +3472,13 @@
         } else if (num === 1 && hasRemove) {
           actions.querySelector('.remove-item-btn').remove();
         }
+      });
+
+      for (let i = 1; i <= MAX_ITEMS; i++) {
+        destroyDropdownsByPrefix(`item-${i}-`);
+      }
+      cards.forEach((card) => {
+        attachItemRowSuggestDropdowns(card);
       });
       syncActiveDetailUI();
     }
@@ -3076,6 +3506,7 @@
       for (const [key, value] of formData.entries()) {
         payload[key] = value;
       }
+      payload['ユーザー名'] = resolveCanonicalUserName(userNameInput.value.trim());
       payload['担当者'] = contactPersonInput.value.trim();
       payload['現場名'] = siteNameInput.value.trim();
       payload['現場住所'] = siteAddressInput.value.trim();
@@ -3103,7 +3534,6 @@
         const makerVal = String(rowValues['メーカー'] ?? '').trim();
         const productVal = String(rowValues['品名'] ?? '').trim();
 
-        // メーカーと品名が両方とも空欄の明細は送信対象から除外
         if (!makerVal && !productVal) {
           return;
         }
@@ -3289,13 +3719,14 @@
         const el = document.getElementById(targetId);
         if (!el) return;
 
+        dropdownControllers.get(targetId)?.close();
+
         if (targetId === 'userName') {
           el.value = '';
           contactPersonInput.value = '';
           phoneInput.value = '';
           siteNameInput.value = '';
           siteAddressInput.value = '';
-          refreshContactPersonSuggestions('');
           refreshGlobalSuggestions();
           refreshAllItemProductLists();
           renderCustomerHistoryLookup();
@@ -3305,9 +3736,8 @@
 
         if (targetId === 'contactPerson') {
           el.value = '';
-          phoneInput.value = '';
           applyCustomerByContactAutofill();
-          setStatus('「担当者」を削除したため、電話番号も削除しました');
+          setStatus('「担当者」を削除しました');
           return;
         }
 
@@ -3350,13 +3780,8 @@
     });
 
     userNameInput.addEventListener('change', () => {
+      dropdownControllers.get('userName')?.close();
       applyCustomerHistoryAutofill();
-    });
-
-    contactPersonInput.addEventListener('input', () => {
-      if (!contactPersonInput.value.trim()) {
-        phoneInput.value = '';
-      }
     });
 
     contactPersonInput.addEventListener('change', () => {
@@ -3399,9 +3824,6 @@
           destinationSelect.value = '店渡し';
           document.getElementById('deliveryDate').value = formatDateYmd(today);
           syncDirectDeliveryVisibility({ clearWhenHidden: true });
-        } else if (preset === 'warehouse') {
-          destinationSelect.value = '倉庫';
-          syncDirectDeliveryVisibility({ clearWhenHidden: true });
         } else if (preset === 'site') {
           destinationSelect.value = '現場';
           syncDirectDeliveryVisibility({ clearWhenHidden: true });
@@ -3427,7 +3849,7 @@
       document.getElementById('deliveryTime').value = '';
       destinationSelect.value = '貴社';
       syncDirectDeliveryVisibility({ clearWhenHidden: true });
-      refreshContactPersonSuggestions('');
+      closeAllSuggestDropdowns();
       refreshGlobalSuggestions();
       refreshAllItemProductLists();
       renderCustomerHistoryLookup();
@@ -3523,6 +3945,7 @@
     renderSavedDirectPresetSelect();
     syncDirectDeliveryVisibility({ clearWhenHidden: false });
     renderRecentOrderSelect();
+    initHeaderSuggestDropdowns();
     refreshGlobalSuggestions();
     addItemRow({ 数量: '1', 単位: '缶' }, { setActive: true, scrollIntoView: false, silent: true });
     renderCustomerHistoryLookup();
