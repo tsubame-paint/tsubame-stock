@@ -670,6 +670,7 @@
                 <option value="現場">現場</option>
                 <option value="現場直送">現場直送</option>
                 <option value="店渡し">店渡し</option>
+                <option value="倉庫">倉庫</option>
                 <option value="直送">直送</option>
                 <option value="その他">その他</option>
               </select>
@@ -758,6 +759,7 @@
           <button type="button" class="chip" data-preset="stock">在庫（貴社）</button>
           <button type="button" class="chip" data-preset="company-direct">貴社直送</button>
           <button type="button" class="chip" data-preset="store">店渡し（本日）</button>
+          <button type="button" class="chip" data-preset="warehouse">倉庫</button>
           <button type="button" class="chip" data-preset="site">現場納品</button>
           <button type="button" class="chip" data-preset="direct">直送</button>
           <button type="button" class="chip" data-preset="tomorrow-am">明日AM</button>
@@ -831,13 +833,13 @@
       editMode: '新規作成中か、過去送信データの編集中かを表示します。編集をやめる場合は「新規入力モードに戻す」を押してください。',
       issuer: 'この端末で入力した発行者を記憶します。送信後も維持され、同一発行者の送信履歴や端末登録に連動します。',
       userName: '顧客名または読み仮名（ひらがな・カタカナ・半角カナ可）で検索・選択できます。選択すると担当者・電話番号・現場名候補や過去履歴が連動します。',
-      contactPerson: '選択したユーザーに紐づく担当者候補から選ぶか、直接入力できます。変更すると電話番号や届け先も連動します。',
+      contactPerson: '選択したユーザーに紐づく担当者候補から選ぶか、直接入力できます。担当者を消すと電話番号も削除されます。',
       phone: '顧客マスターの登録情報から自動反映されます。必要に応じて直接入力・修正できます。',
       siteName: '選択したユーザーに紐づく現場名候補から選ぶか、手入力できます。現場を選ぶと現場住所や過去履歴に連動し、空にすると現場住所も空になります。',
       siteAddress: '現場名の選択に連動して自動入力されます。未登録の現場や個別指定がある場合は直接入力してください。',
       deliveryDate: '納品希望日を指定します。クイック入力の「店渡し（本日）」「明日AM」でも自動入力できます。',
       deliveryTime: '「指定なし」「AM」「PM」「至急」から希望の時間帯を選択します。',
-      destination: '「貴社」「貴社直送」「現場」「現場直送」「店渡し」「直送」「その他」から納品先区分を選択します。「直送」を選ぶと直送住所・直送先電話番号欄が表示されます。',
+      destination: '「貴社」「貴社直送」「現場」「現場直送」「店渡し」「倉庫」「直送」「その他」から納品先区分を選択します。「直送」を選ぶと直送住所・直送先電話番号欄が表示されます。',
       deliveryRequest: '配達手配や拠点の指示がある場合に選択します（フォーム管理マスター連動）。',
       orderSource: 'メーカーや仕入先など、発注先を指定する場合に選択または入力します。',
       directAddress: '「届け先」で「直送」を選んだときに入力する直送先の住所です。入力・送信時に端末内へ控え保存されます。',
@@ -2444,9 +2446,10 @@
       );
       const basePool = exactContactRows.length > 0 ? exactContactRows : sameUserRows;
 
-      const latestPhone =
-        ((exactContactRows.find((r) => String(r.phone || '').trim()) || {}).phone || '') ||
-        ((sameUserRows.find((r) => String(r.phone || '').trim()) || {}).phone || '');
+      const latestPhone = activeContact
+        ? (((exactContactRows.find((r) => String(r.phone || '').trim()) || {}).phone || '') ||
+           ((sameUserRows.find((r) => String(r.phone || '').trim()) || {}).phone || ''))
+        : '';
       phoneInput.value = String(latestPhone || '').trim();
 
       const targetForMeta = basePool[0] || latestOrder || {};
@@ -2477,6 +2480,14 @@
         return;
       }
 
+      // 担当者を消した場合は電話番号も削除
+      if (!selectedContact) {
+        phoneInput.value = '';
+        refreshGlobalSuggestions();
+        setStatus(`「${selectedUser}」の担当者を空にしたため、電話番号も削除しました`);
+        return;
+      }
+
       const orders = catalogState.customerOrders || [];
       const sameUserRows = orders.filter((o) => normalizeText(o.userName) === normalizeText(selectedUser));
       if (sameUserRows.length === 0) {
@@ -2485,10 +2496,7 @@
         return;
       }
 
-      const exactRows = selectedContact
-        ? sameUserRows.filter((o) => normalizeText(o.contactPerson) === normalizeText(selectedContact))
-        : sameUserRows.filter((o) => !String(o.contactPerson || '').trim());
-
+      const exactRows = sameUserRows.filter((o) => normalizeText(o.contactPerson) === normalizeText(selectedContact));
       const targetRow = exactRows[0] || sameUserRows[0];
 
       const nextPhone =
@@ -2509,12 +2517,10 @@
 
       refreshGlobalSuggestions();
 
-      if (selectedContact && exactRows.length > 0) {
+      if (exactRows.length > 0) {
         setStatus(`「${selectedUser} / ${selectedContact}」に合わせて電話番号・届け先を反映しました`);
-      } else if (selectedContact) {
-        setStatus(`「${selectedContact}」の個別行がないため、「${selectedUser}」の登録情報を反映しました`);
       } else {
-        setStatus(`「${selectedUser}」の担当者（空白）に合わせて情報を反映しました`);
+        setStatus(`「${selectedContact}」の個別行がないため、「${selectedUser}」の登録情報を反映しました`);
       }
     }
 
@@ -3736,8 +3742,9 @@
 
         if (targetId === 'contactPerson') {
           el.value = '';
+          phoneInput.value = '';
           applyCustomerByContactAutofill();
-          setStatus('「担当者」を削除しました');
+          setStatus('「担当者」を削除したため、電話番号も削除しました');
           return;
         }
 
@@ -3784,6 +3791,12 @@
       applyCustomerHistoryAutofill();
     });
 
+    contactPersonInput.addEventListener('input', () => {
+      if (!contactPersonInput.value.trim()) {
+        phoneInput.value = '';
+      }
+    });
+
     contactPersonInput.addEventListener('change', () => {
       applyCustomerByContactAutofill();
     });
@@ -3823,6 +3836,9 @@
         } else if (preset === 'store') {
           destinationSelect.value = '店渡し';
           document.getElementById('deliveryDate').value = formatDateYmd(today);
+          syncDirectDeliveryVisibility({ clearWhenHidden: true });
+        } else if (preset === 'warehouse') {
+          destinationSelect.value = '倉庫';
           syncDirectDeliveryVisibility({ clearWhenHidden: true });
         } else if (preset === 'site') {
           destinationSelect.value = '現場';
