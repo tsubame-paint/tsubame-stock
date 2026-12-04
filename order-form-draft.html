@@ -24,6 +24,10 @@
       --active-item-border: #2563eb;
     }
     * { box-sizing: border-box; }
+    html, body {
+      max-width: 100%;
+      overflow-x: clip;
+    }
     body {
       margin: 0;
       padding: 16px;
@@ -34,7 +38,9 @@
       line-height: 1.45;
     }
     .container {
+      width: 100%;
       max-width: 1080px;
+      min-width: 0;
       margin: 0 auto;
     }
     .topbar {
@@ -48,6 +54,7 @@
       justify-content: space-between;
       align-items: center;
       gap: 10px;
+      min-width: 0;
     }
     .topbar h1 { margin: 0; font-size: 18px; }
     .sub { color: var(--muted); font-size: 12px; }
@@ -57,6 +64,8 @@
       border-radius: 10px;
       padding: 16px 18px;
       margin-bottom: 14px;
+      min-width: 0;
+      max-width: 100%;
     }
     .card.editing {
       background: var(--edit-bg);
@@ -69,6 +78,7 @@
       align-items: center;
       gap: 8px;
       margin-bottom: 12px;
+      min-width: 0;
     }
     .card-title {
       margin: 0;
@@ -77,21 +87,45 @@
       border-left: 4px solid var(--primary);
       padding-left: 10px;
     }
+    .grid-4, .grid-3, .grid-2 {
+      min-width: 0;
+      max-width: 100%;
+    }
     .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
     .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
     .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
     @media (max-width: 900px) {
       .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
-    @media (max-width: 640px) { .grid-4, .grid-3, .grid-2 { grid-template-columns: 1fr; } }
-    .field { position: relative; display: flex; flex-direction: column; gap: 4px; }
+    @media (max-width: 640px) {
+      body { padding: 12px; }
+      .card { padding: 14px 12px; }
+      .grid-4, .grid-3, .grid-2 { grid-template-columns: minmax(0, 1fr); }
+    }
+    .field {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+      max-width: 100%;
+    }
     .label-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 6px;
+      min-width: 0;
+      max-width: 100%;
     }
-    label { font-size: 12px; font-weight: 700; color: #334155; }
+    label {
+      font-size: 12px;
+      font-weight: 700;
+      color: #334155;
+      min-width: 0;
+      flex: 1 1 auto;
+      overflow-wrap: anywhere;
+    }
     .help-btn {
       flex: 0 0 auto;
       width: 18px;
@@ -124,6 +158,8 @@
       color: #1e3a8a;
       font-size: 11px;
       line-height: 1.45;
+      min-width: 0;
+      max-width: 100%;
     }
     .field-help-box.is-open {
       display: block;
@@ -133,9 +169,14 @@
       display: flex;
       align-items: center;
       width: 100%;
+      min-width: 0;
+      max-width: 100%;
     }
     .input-clear-wrap input,
     .input-clear-wrap select {
+      width: 100%;
+      min-width: 0;
+      max-width: 100%;
       padding-right: 30px;
     }
     .field-clear-btn {
@@ -143,6 +184,7 @@
       right: 6px;
       top: 50%;
       transform: translateY(-50%);
+      flex: 0 0 auto;
       width: 20px;
       height: 20px;
       padding: 0;
@@ -184,28 +226,6 @@
       bottom: calc(100% + 2px);
       box-shadow: 0 -10px 24px rgba(15, 23, 42, 0.22);
     }
-    .kana-suggest-toolbar {
-      position: sticky;
-      top: 0;
-      z-index: 2;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 5px 10px;
-      background: #eff6ff;
-      border-bottom: 1px solid #bfdbfe;
-      font-size: 11px;
-      color: #1e40af;
-    }
-    .kana-suggest-kb-btn {
-      padding: 3px 8px;
-      font-size: 11px;
-      font-weight: 700;
-      border-radius: 4px;
-      border: 1px solid #93c5fd;
-      background: #ffffff;
-      color: #1d4ed8;
-    }
     .kana-suggest-item {
       padding: 9px 10px;
       min-height: 36px;
@@ -226,12 +246,12 @@
       margin-top: 1px;
     }
     @media (max-width: 768px) {
-      #userSuggestList {
+      .kana-suggest-dropdown {
         display: none !important;
       }
     }
 
-    /* スマホ専用：ユーザー名ボトムシート */
+    /* スマホ専用：汎用ボトムシート */
     .mobile-picker-backdrop {
       display: none;
       position: fixed;
@@ -370,6 +390,7 @@
       display: flex;
       align-items: stretch;
       width: 100%;
+      min-width: 0;
     }
     .qty-control-wrap input[data-field="数量"] {
       flex: 1 1 auto;
@@ -407,6 +428,8 @@
     }
     input, select, textarea {
       width: 100%;
+      min-width: 0;
+      max-width: 100%;
       padding: 8px 10px;
       border: 1px solid var(--border);
       border-radius: 6px;
@@ -425,6 +448,7 @@
       gap: 6px;
       margin-top: 8px;
       align-items: center;
+      min-width: 0;
     }
     .chips-label { font-size: 11px; font-weight: 700; color: var(--muted); margin-right: 2px; }
     .chip {
@@ -444,6 +468,7 @@
       border: 1px solid #93c5fd;
       border-radius: 8px;
       background: #eff6ff;
+      min-width: 0;
     }
     .direct-delivery-head {
       display: flex;
@@ -470,6 +495,7 @@
       border: 1px solid var(--border);
       border-radius: 8px;
       background: #f8fafc;
+      min-width: 0;
     }
     .history-lookup-head {
       display: flex;
@@ -532,6 +558,8 @@
       padding: 12px;
       margin-bottom: 10px;
       background: #f8fafc;
+      min-width: 0;
+      max-width: 100%;
       transition: background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
     }
     .item-card.is-active {
@@ -579,18 +607,20 @@
       grid-template-columns: 1.1fr 1.6fr 1.1fr 0.9fr 1.2fr;
       gap: 8px;
       margin-bottom: 8px;
+      min-width: 0;
     }
     .item-row-lower {
       display: grid;
       grid-template-columns: 1fr 0.8fr 0.8fr 1.4fr;
       gap: 8px;
+      min-width: 0;
     }
     @media (max-width: 860px) {
       .item-row-upper { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .item-row-lower { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
     @media (max-width: 520px) {
-      .item-row-upper, .item-row-lower { grid-template-columns: 1fr; }
+      .item-row-upper, .item-row-lower { grid-template-columns: minmax(0, 1fr); }
     }
     button {
       border: none;
@@ -662,12 +692,12 @@
 <body>
   <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
-  <!-- スマホ専用：ユーザー名ボトムシート -->
+  <!-- スマホ専用：汎用ボトムシート -->
   <div id="mobilePickerBackdrop" class="mobile-picker-backdrop" aria-hidden="true">
-    <div class="mobile-picker-sheet" role="dialog" aria-modal="true" aria-label="ユーザー名候補選択">
+    <div class="mobile-picker-sheet" role="dialog" aria-modal="true" aria-label="候補選択">
       <div class="mobile-picker-header">
         <div class="mobile-picker-topbar">
-          <span id="mobilePickerTitle" class="mobile-picker-title">ユーザー名候補</span>
+          <span id="mobilePickerTitle" class="mobile-picker-title">候補</span>
           <div class="mobile-picker-actions">
             <button type="button" id="mobilePickerToggleKbBtn" class="mobile-picker-btn is-primary">キーボードを閉じる</button>
             <button type="button" id="mobilePickerCloseBtn" class="mobile-picker-btn">閉じる ✕</button>
@@ -679,7 +709,7 @@
             id="mobilePickerSearchInput"
             class="mobile-picker-search-input"
             autocomplete="off"
-            placeholder="ユーザー名・カナで検索..."
+            placeholder="キーワード・カナで検索..."
           />
           <button type="button" id="mobilePickerClearBtn" class="mobile-picker-btn">クリア</button>
         </div>
@@ -1201,6 +1231,17 @@
       return window.innerWidth <= 768;
     }
 
+    function blurWithoutScroll(el) {
+      if (!el || document.activeElement !== el) return;
+      try {
+        el.blur({ preventScroll: true });
+      } catch (e) {
+        try {
+          el.blur();
+        } catch (e2) {}
+      }
+    }
+
     function normalizeText(str) {
       return String(str || '')
         .normalize('NFKC')
@@ -1313,8 +1354,8 @@
       return uniqueValues([...sortedPersonal, ...fallbackUsers]).slice(0, limit);
     }
 
-    /* スマホ専用：ユーザー名ボトムシートコントローラ（フリガナ非表示・検索用には保持） */
-    function createUserBottomSheetPicker() {
+    /* スマホ専用：汎用ボトムシートコントローラ */
+    function createMobileBottomSheetPicker() {
       const backdropEl = document.getElementById('mobilePickerBackdrop');
       const sheetEl = backdropEl ? backdropEl.querySelector('.mobile-picker-sheet') : null;
       const titleEl = document.getElementById('mobilePickerTitle');
@@ -1328,33 +1369,42 @@
       const listEl = document.getElementById('mobilePickerList');
 
       if (!backdropEl || !sheetEl || !searchInputEl || !listEl) {
-        return { openForUserInput: () => {}, close: () => {}, refresh: () => {} };
+        return { openForConfig: () => {}, close: () => {}, refresh: () => {} };
       }
 
-      let targetInputEl = null;
-      let onSelectCallback = null;
-      let onInputCallback = null;
+      let currentConfig = null;
       let isOpen = false;
       let openingGuardTimer = null;
 
-      const commitUserValue = (nextVal) => {
-        if (targetInputEl) {
-          targetInputEl.value = nextVal;
+      const commitValue = (item) => {
+        const cfg = currentConfig;
+        if (!cfg) return;
+        const nextVal = item && item.value !== undefined ? item.value : (item ? item.label : '');
+        if (cfg.inputEl) {
+          cfg.inputEl.value = nextVal;
         }
-        const activeIssuer = issuerInput ? issuerInput.value.trim() : '';
-        if (activeIssuer && nextVal) {
-          recordIssuerUserUsage(activeIssuer, nextVal);
+        if (cfg.trackUserUsage && nextVal) {
+          const activeIssuer = issuerInput ? issuerInput.value.trim() : '';
+          if (activeIssuer) {
+            recordIssuerUserUsage(activeIssuer, nextVal);
+          }
         }
         close({ syncBackValue: false, blurSearch: true });
-        if (typeof onSelectCallback === 'function') {
-          onSelectCallback({ label: nextVal, value: nextVal });
-        } else if (targetInputEl) {
-          targetInputEl.dispatchEvent(new Event('change', { bubbles: true }));
+        if (typeof cfg.onSelect === 'function') {
+          cfg.onSelect(item);
+        } else if (cfg.inputEl) {
+          cfg.inputEl.dispatchEvent(new Event('change', { bubbles: true }));
         }
       };
 
-      const renderFrequentChips = () => {
+      const renderQuickChips = () => {
         if (!quickBarEl || !quickChipsEl) return;
+        const cfg = currentConfig;
+        if (!cfg || !cfg.showUserQuickChips) {
+          quickBarEl.classList.remove('is-visible');
+          return;
+        }
+
         const activeIssuer = issuerInput ? issuerInput.value.trim() : '';
         const chips = getFrequentUsersForIssuer(activeIssuer, 6);
 
@@ -1378,7 +1428,7 @@
           btn.addEventListener('click', (e) => {
             e.preventDefault();
             e.stopPropagation();
-            commitUserValue(userName);
+            commitValue({ label: userName, value: userName });
           });
           quickChipsEl.appendChild(btn);
         });
@@ -1408,25 +1458,27 @@
       };
 
       const renderList = () => {
-        if (!isOpen) return;
-        renderFrequentChips();
+        if (!isOpen || !currentConfig) return;
+        const cfg = currentConfig;
+        renderQuickChips();
+
         const query = searchInputEl.value || '';
         const keywords = splitSearchKeywords(query);
-        const candidates = getAllUserCandidates().map((u) => ({
-          label: u,
-          searchText: getUserSearchHaystack(u)
-        }));
+        const rawItems = typeof cfg.getItems === 'function' ? cfg.getItems(query) : [];
+        const items = Array.isArray(rawItems) ? rawItems : [];
 
-        const matched = candidates
+        const matched = items
           .filter((item) => {
             if (!item) return false;
             if (keywords.length === 0) return true;
-            return matchesKeywords(item.searchText, keywords);
+            const hay = item.searchText || [item.label, item.value, item.sub].filter(Boolean).join(' ');
+            return matchesKeywords(hay, keywords);
           })
-          .slice(0, 40);
+          .slice(0, cfg.maxItems || 40);
 
+        const baseTitle = cfg.title || '候補';
         if (titleEl) {
-          titleEl.textContent = `ユーザー名候補（${matched.length}件）`;
+          titleEl.textContent = `${baseTitle}（${matched.length}件）`;
         }
 
         listEl.innerHTML = '';
@@ -1434,7 +1486,7 @@
         if (matched.length === 0) {
           const emptyRow = document.createElement('div');
           emptyRow.className = 'mobile-picker-item';
-          emptyRow.innerHTML = '<span class="kana-suggest-sub">該当する候補がありません（このまま「閉じる」で手入力できます）</span>';
+          emptyRow.innerHTML = `<span class="kana-suggest-sub">${cfg.emptyText || '該当する候補がありません（このまま「閉じる」で手入力できます）'}</span>`;
           listEl.appendChild(emptyRow);
           return;
         }
@@ -1449,8 +1501,7 @@
           row.appendChild(labelDiv);
 
           row.addEventListener('click', () => {
-            const nextVal = item.label;
-            commitUserValue(nextVal);
+            commitValue(item);
           });
 
           listEl.appendChild(row);
@@ -1459,6 +1510,7 @@
 
       const close = ({ syncBackValue = true, blurSearch = true } = {}) => {
         if (!isOpen) return;
+        const cfg = currentConfig;
         isOpen = false;
         if (openingGuardTimer) {
           clearTimeout(openingGuardTimer);
@@ -1468,34 +1520,34 @@
         backdropEl.setAttribute('aria-hidden', 'true');
 
         if (blurSearch && document.activeElement === searchInputEl) {
-          try {
-            searchInputEl.blur();
-          } catch (e) {}
+          blurWithoutScroll(searchInputEl);
         }
 
-        if (syncBackValue && targetInputEl) {
+        if (syncBackValue && cfg && cfg.inputEl) {
           const currentVal = searchInputEl.value;
-          targetInputEl.value = currentVal;
-          if (typeof onInputCallback === 'function') {
-            onInputCallback(currentVal);
+          cfg.inputEl.value = currentVal;
+          if (typeof cfg.onInput === 'function') {
+            cfg.onInput(currentVal);
           }
         }
       };
 
-      const openForUserInput = ({ inputEl, onSelect, onInput } = {}) => {
-        if (!isMobileViewport() || !inputEl) return;
-        targetInputEl = inputEl;
-        onSelectCallback = onSelect || null;
-        onInputCallback = onInput || null;
+      const openForConfig = (cfg) => {
+        if (!isMobileViewport() || !cfg || !cfg.inputEl) return;
+        currentConfig = cfg;
 
-        if (document.activeElement === inputEl) {
-          try {
-            inputEl.blur();
-          } catch (e) {}
+        if (typeof cfg.onBeforeOpen === 'function') {
+          cfg.onBeforeOpen();
+        }
+
+        blurWithoutScroll(cfg.inputEl);
+
+        if (searchInputEl) {
+          searchInputEl.placeholder = cfg.placeholder || `${cfg.title || '候補'}を検索...`;
+          searchInputEl.value = cfg.inputEl.value || '';
         }
 
         isOpen = true;
-        searchInputEl.value = inputEl.value || '';
         backdropEl.classList.add('is-open');
         backdropEl.setAttribute('aria-hidden', 'false');
         updateSheetViewportLayout();
@@ -1503,18 +1555,24 @@
 
         openingGuardTimer = setTimeout(() => {
           if (!isOpen) return;
-          searchInputEl.focus();
+          blurWithoutScroll(cfg.inputEl);
+          try {
+            searchInputEl.focus({ preventScroll: true });
+          } catch (e) {
+            searchInputEl.focus();
+          }
           updateSheetViewportLayout();
-        }, 60);
+        }, 50);
       };
 
       searchInputEl.addEventListener('input', () => {
-        if (!isOpen) return;
-        if (targetInputEl) {
-          targetInputEl.value = searchInputEl.value || '';
+        if (!isOpen || !currentConfig) return;
+        const val = searchInputEl.value || '';
+        if (currentConfig.inputEl) {
+          currentConfig.inputEl.value = val;
         }
-        if (typeof onInputCallback === 'function') {
-          onInputCallback(searchInputEl.value || '');
+        if (typeof currentConfig.onInput === 'function') {
+          currentConfig.onInput(val);
         }
         renderList();
       });
@@ -1522,14 +1580,18 @@
       if (clearBtnEl) {
         clearBtnEl.addEventListener('click', () => {
           searchInputEl.value = '';
-          if (targetInputEl) {
-            targetInputEl.value = '';
+          if (currentConfig && currentConfig.inputEl) {
+            currentConfig.inputEl.value = '';
           }
-          if (typeof onInputCallback === 'function') {
-            onInputCallback('');
+          if (currentConfig && typeof currentConfig.onInput === 'function') {
+            currentConfig.onInput('');
           }
           renderList();
-          searchInputEl.focus();
+          try {
+            searchInputEl.focus({ preventScroll: true });
+          } catch (e) {
+            searchInputEl.focus();
+          }
         });
       }
 
@@ -1538,9 +1600,13 @@
           const vv = window.visualViewport;
           const kbVisible = Boolean(vv && window.innerHeight - vv.height > 120);
           if (kbVisible) {
-            searchInputEl.blur();
+            blurWithoutScroll(searchInputEl);
           } else {
-            searchInputEl.focus();
+            try {
+              searchInputEl.focus({ preventScroll: true });
+            } catch (e) {
+              searchInputEl.focus();
+            }
           }
           setTimeout(updateSheetViewportLayout, 180);
         });
@@ -1568,7 +1634,7 @@
       });
 
       return {
-        openForUserInput,
+        openForConfig,
         close,
         refresh: () => {
           if (isOpen) renderList();
@@ -1576,7 +1642,7 @@
       };
     }
 
-    const userBottomSheetPicker = createUserBottomSheetPicker();
+    const mobileBottomSheetPicker = createMobileBottomSheetPicker();
 
     function createSuggestDropdownController({
       inputEl,
@@ -1584,9 +1650,14 @@
       getItems,
       onSelect,
       onInput,
+      onBeforeOpen,
       clearOnDismiss = false,
       maxItems = 30,
-      emptyText = '該当する候補がありません（手入力も可能です）'
+      emptyText = '該当する候補がありません（手入力も可能です）',
+      sheetTitle = '候補',
+      sheetPlaceholder = 'キーワード・カナで検索...',
+      showUserQuickChips = false,
+      trackUserUsage = false
     }) {
       if (!inputEl || !dropdownEl || typeof getItems !== 'function') {
         return { open: () => {}, close: () => {}, refresh: () => {}, destroy: () => {} };
@@ -1599,6 +1670,26 @@
       let hasCommittedSelection = false;
       let touchStartY = 0;
 
+      const sheetConfig = {
+        inputEl,
+        getItems,
+        onSelect,
+        onInput,
+        onBeforeOpen,
+        maxItems: Math.max(maxItems, 40),
+        emptyText,
+        title: sheetTitle,
+        placeholder: sheetPlaceholder,
+        showUserQuickChips,
+        trackUserUsage
+      };
+
+      const openSheetIfMobile = () => {
+        if (!isMobileViewport()) return false;
+        mobileBottomSheetPicker.openForConfig(sheetConfig);
+        return true;
+      };
+
       const updateDropdownPositionAndHeight = () => {
         if (!isOpen) return;
         const vv = window.visualViewport;
@@ -1606,34 +1697,20 @@
         const viewportHeight = vv ? vv.height : window.innerHeight;
         const viewportBottom = viewportTop + viewportHeight;
 
-        const rect = inputEl.getBoundingClientRect();
-        const spaceBelow = viewportBottom - rect.bottom - 10;
-        const spaceAbove = rect.top - viewportTop - 10;
+        const targetEl = inputEl.closest('.input-clear-wrap') || inputEl;
+        const rect = targetEl.getBoundingClientRect();
+        const spaceBelow = viewportBottom - rect.bottom - 12;
+        const spaceAbove = rect.top - viewportTop - 12;
 
-        if (spaceBelow < 130 && spaceAbove > spaceBelow) {
+        if (spaceBelow < 140 && spaceAbove > spaceBelow) {
           dropdownEl.classList.add('is-above');
-          const maxH = Math.max(110, Math.min(260, Math.floor(spaceAbove)));
+          const maxH = Math.max(110, Math.min(240, Math.floor(spaceAbove)));
           dropdownEl.style.maxHeight = `${maxH}px`;
         } else {
           dropdownEl.classList.remove('is-above');
-          const maxH = Math.max(110, Math.min(260, Math.floor(spaceBelow)));
+          const maxH = Math.max(110, Math.min(240, Math.floor(spaceBelow)));
           dropdownEl.style.maxHeight = `${maxH}px`;
         }
-      };
-
-      const ensureInputVisibleAboveKeyboard = () => {
-        if (!isMobileViewport()) return;
-        setTimeout(() => {
-          if (document.activeElement !== inputEl) return;
-          const vv = window.visualViewport;
-          const viewportHeight = vv ? vv.height : window.innerHeight;
-          const rect = inputEl.getBoundingClientRect();
-          if (rect.top > viewportHeight * 0.28 || rect.top < 12) {
-            const targetScrollY = window.scrollY + rect.top - Math.max(16, Math.floor(viewportHeight * 0.16));
-            window.scrollTo({ top: Math.max(0, targetScrollY), behavior: 'smooth' });
-          }
-          setTimeout(updateDropdownPositionAndHeight, 120);
-        }, 260);
       };
 
       const close = () => {
@@ -1660,6 +1737,10 @@
       };
 
       const render = () => {
+        if (openSheetIfMobile()) return;
+        if (typeof onBeforeOpen === 'function') {
+          onBeforeOpen();
+        }
         hasCommittedSelection = false;
         const rawQuery = inputEl.value || '';
         const keywords = splitSearchKeywords(rawQuery);
@@ -1675,35 +1756,6 @@
           .slice(0, maxItems);
 
         dropdownEl.innerHTML = '';
-
-        if (isMobileViewport() && matched.length > 0) {
-          const toolbar = document.createElement('div');
-          toolbar.className = 'kana-suggest-toolbar';
-
-          const countSpan = document.createElement('span');
-          countSpan.textContent = `候補 ${matched.length}件（上下スクロール可）`;
-          toolbar.appendChild(countSpan);
-
-          const kbBtn = document.createElement('button');
-          kbBtn.type = 'button';
-          kbBtn.className = 'kana-suggest-kb-btn';
-          kbBtn.textContent = 'キーボードを閉じる ✕';
-          const hideKeyboardOnly = (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            isTouchingDropdown = true;
-            inputEl.blur();
-            setTimeout(() => {
-              isTouchingDropdown = false;
-              updateDropdownPositionAndHeight();
-            }, 220);
-          };
-          kbBtn.addEventListener('mousedown', hideKeyboardOnly);
-          kbBtn.addEventListener('touchend', hideKeyboardOnly, { passive: false });
-          toolbar.appendChild(kbBtn);
-
-          dropdownEl.appendChild(toolbar);
-        }
 
         if (matched.length === 0) {
           const emptyDiv = document.createElement('div');
@@ -1728,17 +1780,16 @@
           titleDiv.textContent = item.label;
           row.appendChild(titleDiv);
 
-          if (item.sub) {
-            const subSpan = document.createElement('span');
-            subSpan.className = 'kana-suggest-sub';
-            subSpan.textContent = item.sub;
-            row.appendChild(subSpan);
-          }
-
           const commitSelection = () => {
             hasCommittedSelection = true;
             const nextVal = item.value !== undefined ? item.value : item.label;
             inputEl.value = nextVal;
+            if (trackUserUsage && nextVal) {
+              const activeIssuer = issuerInput ? issuerInput.value.trim() : '';
+              if (activeIssuer) {
+                recordIssuerUserUsage(activeIssuer, nextVal);
+              }
+            }
             close();
             if (typeof onSelect === 'function') {
               onSelect(item);
@@ -1802,16 +1853,23 @@
         }, 60);
       };
 
+      const handleClick = (e) => {
+        if (openSheetIfMobile()) {
+          e.preventDefault();
+        }
+      };
+
       const handleFocus = () => {
+        if (openSheetIfMobile()) return;
         if (blurTimer) {
           clearTimeout(blurTimer);
           blurTimer = null;
         }
         render();
-        ensureInputVisibleAboveKeyboard();
       };
 
       const handleInput = () => {
+        if (isMobileViewport()) return;
         hasCommittedSelection = false;
         if (typeof onInput === 'function') {
           onInput(inputEl.value || '');
@@ -1820,6 +1878,7 @@
       };
 
       const handleBlur = () => {
+        if (isMobileViewport()) return;
         if (blurTimer) {
           clearTimeout(blurTimer);
         }
@@ -1850,6 +1909,7 @@
         }
       };
 
+      inputEl.addEventListener('click', handleClick);
       inputEl.addEventListener('focus', handleFocus);
       inputEl.addEventListener('input', handleInput);
       inputEl.addEventListener('blur', handleBlur);
@@ -1864,13 +1924,17 @@
       }
 
       return {
-        open: render,
+        open: () => {
+          if (!openSheetIfMobile()) render();
+        },
         close,
         refresh: () => {
+          mobileBottomSheetPicker.refresh();
           if (isOpen) render();
         },
         destroy: () => {
           close();
+          inputEl.removeEventListener('click', handleClick);
           inputEl.removeEventListener('focus', handleFocus);
           inputEl.removeEventListener('input', handleInput);
           inputEl.removeEventListener('blur', handleBlur);
@@ -1907,7 +1971,7 @@
 
     function closeAllSuggestDropdowns() {
       dropdownControllers.forEach((ctrl) => ctrl.close());
-      userBottomSheetPicker.close({ syncBackValue: false, blurSearch: true });
+      mobileBottomSheetPicker.close({ syncBackValue: false, blurSearch: true });
     }
 
     function getUserFuriganaList(userName) {
@@ -2731,7 +2795,7 @@
         if (data && data.ok && Array.isArray(data.orders)) {
           remoteIssuerOrders = data.orders;
           renderRecentOrderSelect();
-          userBottomSheetPicker.refresh();
+          mobileBottomSheetPicker.refresh();
         }
       } catch (e) {}
     }
@@ -2857,12 +2921,12 @@
 
       if (focusTarget === 'maker1') {
         const firstMaker = itemsContainer.querySelector('.item-card [data-field="メーカー"]');
-        firstMaker?.focus();
+        firstMaker?.focus({ preventScroll: true });
       } else if (focusTarget === 'item1') {
         const firstProduct = itemsContainer.querySelector('.item-card [data-field="品名"]');
-        firstProduct?.focus();
+        firstProduct?.focus({ preventScroll: true });
       } else if (!isMobileViewport()) {
-        userNameInput.focus();
+        userNameInput.focus({ preventScroll: true });
       }
     }
 
@@ -2948,17 +3012,19 @@
 
     function refreshGlobalSuggestions() {
       syncDeliveryRequestOptions(catalogState.deliveryRequests || []);
-      ['issuer', 'contactPerson', 'siteName', 'siteAddress', 'orderSource', 'directAddress'].forEach((key) => {
+      ['issuer', 'userName', 'contactPerson', 'siteName', 'siteAddress', 'orderSource', 'directAddress'].forEach((key) => {
         const ctrl = dropdownControllers.get(key);
         if (ctrl) ctrl.refresh();
       });
-      userBottomSheetPicker.refresh();
+      mobileBottomSheetPicker.refresh();
     }
 
     function initHeaderSuggestDropdowns() {
       registerDropdown('issuer', {
         inputEl: issuerInput,
         dropdownEl: document.getElementById('issuerSuggestList'),
+        sheetTitle: '発行者候補',
+        sheetPlaceholder: '発行者名で検索...',
         getItems: () =>
           uniqueValues([...FALLBACK_DATA.issuers, ...(catalogState.issuers || [])]).map((name) => ({
             label: name
@@ -2968,29 +3034,13 @@
         }
       });
 
-      const openUserPickerMobile = () => {
-        if (!isMobileViewport()) return;
-        userBottomSheetPicker.openForUserInput({
-          inputEl: userNameInput,
-          onSelect: () => {
-            applyCustomerHistoryAutofill();
-          },
-          onInput: () => {
-            renderCustomerHistoryLookup();
-          }
-        });
-      };
-      userNameInput.addEventListener('click', openUserPickerMobile);
-      userNameInput.addEventListener('focus', () => {
-        if (isMobileViewport()) {
-          openUserPickerMobile();
-        } else {
-          dropdownControllers.get('userName')?.open();
-        }
-      });
       registerDropdown('userName', {
         inputEl: userNameInput,
         dropdownEl: document.getElementById('userSuggestList'),
+        sheetTitle: 'ユーザー名候補',
+        sheetPlaceholder: 'ユーザー名・カナで検索...',
+        showUserQuickChips: true,
+        trackUserUsage: true,
         getItems: () =>
           getAllUserCandidates().map((u) => ({
             label: u,
@@ -2998,12 +3048,17 @@
           })),
         onSelect: () => {
           applyCustomerHistoryAutofill();
+        },
+        onInput: () => {
+          renderCustomerHistoryLookup();
         }
       });
 
       registerDropdown('contactPerson', {
         inputEl: contactPersonInput,
         dropdownEl: document.getElementById('contactPersonSuggestList'),
+        sheetTitle: '担当者候補',
+        sheetPlaceholder: '担当者名で検索...',
         getItems: () =>
           getMasterContactEntries(userNameInput.value.trim()).names.map((name) => ({
             label: name
@@ -3016,6 +3071,8 @@
       registerDropdown('siteName', {
         inputEl: siteNameInput,
         dropdownEl: document.getElementById('siteNameSuggestList'),
+        sheetTitle: '現場名候補',
+        sheetPlaceholder: '現場名・住所で検索...',
         getItems: () => {
           const user = resolveCanonicalUserName(userNameInput.value.trim());
           const rows = catalogState.customerOrders || [];
@@ -3025,9 +3082,11 @@
                 (!user || normalizeText(r.userName) === normalizeText(user)) &&
                 normalizeText(r.siteName) === normalizeText(site)
             );
+            const addr = matchedRow && matchedRow.siteAddress ? matchedRow.siteAddress : '';
             return {
               label: site,
-              sub: matchedRow && matchedRow.siteAddress ? matchedRow.siteAddress : ''
+              sub: addr,
+              searchText: [site, addr].filter(Boolean).join(' ')
             };
           });
         },
@@ -3045,6 +3104,8 @@
       registerDropdown('siteAddress', {
         inputEl: siteAddressInput,
         dropdownEl: document.getElementById('siteAddressSuggestList'),
+        sheetTitle: '現場住所候補',
+        sheetPlaceholder: '住所で検索...',
         getItems: () =>
           getAllSiteAddressCandidates().map((addr) => ({
             label: addr
@@ -3054,6 +3115,8 @@
       registerDropdown('orderSource', {
         inputEl: orderSourceInput,
         dropdownEl: document.getElementById('orderSourceSuggestList'),
+        sheetTitle: '発注先候補',
+        sheetPlaceholder: '発注先で検索...',
         getItems: () =>
           uniqueValues(catalogState.orderSources || []).map((src) => ({
             label: src
@@ -3063,6 +3126,8 @@
       registerDropdown('directAddress', {
         inputEl: directAddressInput,
         dropdownEl: document.getElementById('directAddressSuggestList'),
+        sheetTitle: '直送住所候補',
+        sheetPlaceholder: '直送先住所で検索...',
         getItems: () =>
           getAllSiteAddressCandidates().map((addr) => ({
             label: addr
@@ -3771,9 +3836,16 @@
       const unitInput = card.querySelector('[data-field="単位"]');
       const remarkInput = card.querySelector('[data-field="摘要"]');
 
+      const beforeOpenItemDropdown = () => {
+        setActiveItemCard(card, { scrollIntoView: false });
+      };
+
       registerDropdown(`${prefix}maker`, {
         inputEl: makerInput,
         dropdownEl: card.querySelector('[data-suggest="メーカー"]'),
+        sheetTitle: `メーカー${idx}候補`,
+        sheetPlaceholder: 'メーカー名で検索...',
+        onBeforeOpen: beforeOpenItemDropdown,
         getItems: () => (catalogState.makers || []).map((m) => ({ label: m })),
         onSelect: () => {
           applyMakerFilter(card, false);
@@ -3784,15 +3856,20 @@
       registerDropdown(`${prefix}name`, {
         inputEl: nameInput,
         dropdownEl: card.querySelector('[data-suggest="品名"]'),
+        sheetTitle: `品名${idx}候補`,
+        sheetPlaceholder: '品名・カナで検索...',
+        onBeforeOpen: beforeOpenItemDropdown,
         getItems: (q) =>
           getPrioritizedProductCandidates(makerInput.value.trim(), q).map((prod) => {
             const hist = findProductHistoryEntry(prod);
             const maker = resolveMakerForProduct(prod);
             const latestColor = hist && hist.latest && hist.latest.color ? `色:${hist.latest.color}` : '';
             const latestSize = hist && hist.latest && hist.latest.size ? `容量:${hist.latest.size}` : '';
+            const sub = [maker, latestColor, latestSize].filter(Boolean).join(' / ');
             return {
               label: prod,
-              sub: [maker, latestColor, latestSize].filter(Boolean).join(' / ')
+              sub,
+              searchText: [prod, sub].filter(Boolean).join(' ')
             };
           }),
         onSelect: () => {
@@ -3813,6 +3890,9 @@
       registerDropdown(`${prefix}detail`, {
         inputEl: detailInput,
         dropdownEl: card.querySelector('[data-suggest="詳細"]'),
+        sheetTitle: `詳細${idx}候補`,
+        sheetPlaceholder: '詳細で検索...',
+        onBeforeOpen: beforeOpenItemDropdown,
         getItems: () => DETAIL_OPTIONS.map((d) => ({ label: d })),
         onSelect: () => {
           applyDetailPreset(card);
@@ -3822,6 +3902,9 @@
       registerDropdown(`${prefix}gloss`, {
         inputEl: glossInput,
         dropdownEl: card.querySelector('[data-suggest="艶"]'),
+        sheetTitle: `艶${idx}候補`,
+        sheetPlaceholder: '艶指定で検索...',
+        onBeforeOpen: beforeOpenItemDropdown,
         getItems: () => {
           const hist = findProductHistoryEntry(nameInput.value.trim());
           return getPrioritizedSpecCandidates(hist, 'gloss', userNameInput.value.trim(), siteNameInput.value.trim())
@@ -3832,6 +3915,9 @@
       registerDropdown(`${prefix}color`, {
         inputEl: colorInput,
         dropdownEl: card.querySelector('[data-suggest="色"]'),
+        sheetTitle: `色${idx}候補`,
+        sheetPlaceholder: '色番・色名で検索...',
+        onBeforeOpen: beforeOpenItemDropdown,
         getItems: () => {
           const hist = findProductHistoryEntry(nameInput.value.trim());
           return getPrioritizedSpecCandidates(hist, 'color', userNameInput.value.trim(), siteNameInput.value.trim())
@@ -3842,6 +3928,9 @@
       registerDropdown(`${prefix}size`, {
         inputEl: sizeInput,
         dropdownEl: card.querySelector('[data-suggest="容量"]'),
+        sheetTitle: `容量${idx}候補`,
+        sheetPlaceholder: '容量・荷姿で検索...',
+        onBeforeOpen: beforeOpenItemDropdown,
         getItems: () => {
           const hist = findProductHistoryEntry(nameInput.value.trim());
           return getPrioritizedSpecCandidates(hist, 'size', userNameInput.value.trim(), siteNameInput.value.trim())
@@ -3852,6 +3941,9 @@
       registerDropdown(`${prefix}unit`, {
         inputEl: unitInput,
         dropdownEl: card.querySelector('[data-suggest="単位"]'),
+        sheetTitle: `単位${idx}候補`,
+        sheetPlaceholder: '単位で検索...',
+        onBeforeOpen: beforeOpenItemDropdown,
         getItems: () => {
           const hist = findProductHistoryEntry(nameInput.value.trim());
           const histUnits = getPrioritizedSpecCandidates(hist, 'unit', userNameInput.value.trim(), siteNameInput.value.trim());
@@ -3862,6 +3954,9 @@
       registerDropdown(`${prefix}remark`, {
         inputEl: remarkInput,
         dropdownEl: card.querySelector('[data-suggest="摘要"]'),
+        sheetTitle: `摘要${idx}候補`,
+        sheetPlaceholder: '摘要で検索...',
+        onBeforeOpen: beforeOpenItemDropdown,
         getItems: () => REMARK_OPTIONS.map((r) => ({ label: r }))
       });
     }
@@ -4490,7 +4585,7 @@
         dropdownControllers.get(targetId)?.close();
 
         if (targetId === 'userName') {
-          userBottomSheetPicker.close({ syncBackValue: false, blurSearch: true });
+          mobileBottomSheetPicker.close({ syncBackValue: false, blurSearch: true });
           el.value = '';
           contactPersonInput.value = '';
           phoneInput.value = '';
@@ -4532,7 +4627,7 @@
           localStorage.setItem(STORAGE_KEY_DEVICE_ISSUER, val);
         } catch (e) {}
         renderRecentOrderSelect();
-        userBottomSheetPicker.refresh();
+        mobileBottomSheetPicker.refresh();
         await Promise.all([
           syncIssuerToSheet(true),
           fetchOrdersByIssuerFromGas(val)
@@ -4544,7 +4639,7 @@
         } catch (e) {}
         remoteIssuerOrders = [];
         renderRecentOrderSelect();
-        userBottomSheetPicker.refresh();
+        mobileBottomSheetPicker.refresh();
         setStatus('端末の発行者記憶をクリアしました');
       }
     });
