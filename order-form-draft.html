@@ -359,12 +359,6 @@
     .mobile-picker-item:active {
       background: #eff6ff;
     }
-    .mobile-picker-sub {
-      display: block;
-      font-size: 11px;
-      color: #64748b;
-      margin-top: 2px;
-    }
     @media (min-width: 769px) {
       .mobile-picker-backdrop {
         display: none !important;
@@ -1292,7 +1286,6 @@
         });
       }
 
-      // 同一発行者の送信履歴からも補完
       if (issuerKey) {
         getCombinedRecentOrders().forEach((order, idx) => {
           const orderIssuer = normalizeText((order.payload && order.payload['発行者']) || order.issuer || '');
@@ -1320,7 +1313,7 @@
       return uniqueValues([...sortedPersonal, ...fallbackUsers]).slice(0, limit);
     }
 
-    /* スマホ専用：ユーザー名ボトムシートコントローラ */
+    /* スマホ専用：ユーザー名ボトムシートコントローラ（フリガナ非表示・検索用には保持） */
     function createUserBottomSheetPicker() {
       const backdropEl = document.getElementById('mobilePickerBackdrop');
       const sheetEl = backdropEl ? backdropEl.querySelector('.mobile-picker-sheet') : null;
@@ -1419,14 +1412,10 @@
         renderFrequentChips();
         const query = searchInputEl.value || '';
         const keywords = splitSearchKeywords(query);
-        const candidates = getAllUserCandidates().map((u) => {
-          const furiganas = getUserFuriganaList(u);
-          return {
-            label: u,
-            sub: furiganas.length > 0 ? furiganas.join(' / ') : '',
-            searchText: getUserSearchHaystack(u)
-          };
-        });
+        const candidates = getAllUserCandidates().map((u) => ({
+          label: u,
+          searchText: getUserSearchHaystack(u)
+        }));
 
         const matched = candidates
           .filter((item) => {
@@ -1445,7 +1434,7 @@
         if (matched.length === 0) {
           const emptyRow = document.createElement('div');
           emptyRow.className = 'mobile-picker-item';
-          emptyRow.innerHTML = '<span class="mobile-picker-sub">該当する候補がありません（このまま「閉じる」で手入力できます）</span>';
+          emptyRow.innerHTML = '<span class="kana-suggest-sub">該当する候補がありません（このまま「閉じる」で手入力できます）</span>';
           listEl.appendChild(emptyRow);
           return;
         }
@@ -1458,13 +1447,6 @@
           const labelDiv = document.createElement('div');
           labelDiv.textContent = item.label;
           row.appendChild(labelDiv);
-
-          if (item.sub) {
-            const subSpan = document.createElement('span');
-            subSpan.className = 'mobile-picker-sub';
-            subSpan.textContent = item.sub;
-            row.appendChild(subSpan);
-          }
 
           row.addEventListener('click', () => {
             const nextVal = item.label;
