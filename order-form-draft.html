@@ -2097,25 +2097,170 @@
       renderPendingQueue();
     }
 
+    function ensureQueueOrderId(payload) {
+      if (!payload || typeof payload !== 'object') return '';
+      const existing = String(payload.orderId || '').trim();
+      if (existing) return existing;
+      const generated = typeof generateClientOrderId === 'function'
+        ? generateClientOrderId()
+        : `ORD-${Date.now()}-${Math.floor(100 + Math.random() * 900)}`;
+      payload.orderId = generated;
+      return generated;
+    }
+
+    let lastPendingQueueRenderSignature = '';
+
     function upsertPendingQueueItem(payload, state = 'error', errorMessage = '') {
-      if (!payload || !payload.orderId) return;
-      const list = getPendingQueue().filter((item) => item.orderId !== payload.orderId);
-      list.unshift({
-        orderId: payload.orderId,
+      if (!payload || typeof payload !== 'object') return;
+      const orderId = ensureQueueOrderId(payload);
+      if (!orderId) return;
+
+      const currentQueue = getPendingQueue();
+      const prevItem = currentQueue.find((item) => item && item.orderId === orderId);
+      const nextPayload = { ...payload, orderId };
+
+      let nextErrorMessage = '';
+      if (state === 'sending') {
+        nextErrorMessage = errorMessage || (prevItem ? prevItem.errorMessage || '' : '');
+      } else if (state === 'error') {
+        nextErrorMessage = errorMessage || (prevItem ? prevItem.errorMessage || '' : '送信失敗');
+      } else {
+        nextErrorMessage = errorMessage || '';
+      }
+
+      const nextList = currentQueue.filter((item) => item && item.orderId !== orderId);
+      nextList.unshift({
+        orderId,
         state,
-        errorMessage: errorMessage || '',
-        savedAt: new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' }),
-        payload
+        errorMessage: nextErrorMessage,
+        savedAt: (prevItem && prevItem.savedAt) ||
+          new Date().toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' }),
+        payload: nextPayload
       });
-      savePendingQueue(list);
+      savePendingQueue(nextList);
     }
 
     function removePendingQueueItem(orderId) {
-      if (!orderId) return;
-      const next = getPendingQueue().filter((item) => item.orderId !== orderId);
+      const targetId = String(orderId || '').trim();
+      if (!targetId) return;
+      const next = getPendingQueue().filter((item) => item && item.orderId !== targetId);
       savePendingQueue(next);
     }
 
+    function renderPendingQueue() {
+      if (!pendingQueueCardEl || !pendingQueueListEl || !pendingQueueTitleEl) return;
+
+      const queue = getPendingQueue().filter((item) => item && item.payload);
+      const count = queue.length;
+
+      const signature = JSON.stringify(
+        queue.map((item) => [
+          item.orderId,
+          item.state,
+          item.errorMessage || '',
+          item.savedAt || '',
+          item.payload['ユーザー名'] || '',
+          item.payload['現場名'] || '',
+          item.payload['品名1'] || '',
+          item.payload['色1'] || '',
+          item.payload['容量1'] || '',
+          item.payload['数量1'] || '',
+          item.payload['単位1'] || '',
+          item.payload.mode || ''
+        ])
+      );
+
+      if (signature === lastPendingQueueRenderSignature) {
+        return;
+      }
+      lastPendingQueueRenderSignature = signature;
+
+      pendingQueueTitleEl.textContent = `未送信キュー（${count}件）`;
+
+      if (count === 0) {
+        pendingQueueCardEl.style.display = 'none';
+        pendingQueueListEl.innerHTML = '';
+        syncBottomMemoSpacing();
+        return;
+      }
+
+      pendingQueueCardEl.style.display = 'block';
+      const fragment = document.createDocumentFragment();
+
+      queue.forEach((item) => {
+        const p = item.payload;
+        const row = document.createElement('div');
+        row.className = 'queue-row';
+
+        const stateLabel =
+          item.state === 'sending' ? '送信中...' :
+          item.state === 'error' ? `失敗${item.errorMessage ? `（${item.errorMessage}）` : ''}` :
+          '待機中';
+
+        const info = document.createElement('div');
+        const summary = [
+          p['ユーザー名'],
+          p['現場名'],
+          [p['品名1'], p['色1'], p['容量1'], p['数量1'] && p['単位1'] ? `${p['数量1']}${p['単位1']}` : '']
+            .filter(Boolean)
+            .join(' ')
+        ].filter(Boolean).join(' / ');
+
+        info.innerHTML = `
+          <div><strong>[${escapeHtml(item.savedAt || '')}]</strong> ${escapeHtml(summary || item.orderId)}</div>
+          <div class="sub">状態: ${escapeHtml(stateLabel)}（ID: ${escapeHtml(item.orderId)}）</div>
+        `;
+
+        const actions = document.createElement('div');
+        actions.className = 'btn-group';
+
+        const retryBtn = document.createElement('button');
+        retryBtn.type = 'button';
+        retryBtn.className = 'btn-ghost';
+        retryBtn.textContent = '再送';
+        retryBtn.disabled = item.state === 'sending';
+        retryBtn.addEventListener('click', () => {
+          retrySingleQueueItem(item.orderId);
+        });
+
+        const loadBtn = document.createElement('button');
+        loadBtn.type = 'button';
+        loadBtn.className = 'btn-ghost';
+        loadBtn.textContent = 'フォームへ戻す';
+        loadBtn.disabled = item.state === 'sending';
+        loadBtn.addEventListener('click', () => {
+          populateFormFromPayload(p);
+          if (p.mode === 'update' && p.orderId) {
+            setEditMode(p.orderId);
+          } else {
+            setEditMode('');
+          }
+          removePendingQueueItem(item.orderId);
+          setStatus(`未送信キューから注文をフォームへ読み込みました（ID: ${item.orderId}）`);
+        });
+
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'btn-danger';
+        delBtn.textContent = '削除';
+        delBtn.disabled = item.state === 'sending';
+        delBtn.addEventListener('click', () => {
+          removePendingQueueItem(item.orderId);
+          setStatus(`未送信キューから1件削除しました（ID: ${item.orderId}）`);
+        });
+
+        actions.appendChild(retryBtn);
+        actions.appendChild(loadBtn);
+        actions.appendChild(delBtn);
+
+        row.appendChild(info);
+        row.appendChild(actions);
+        fragment.appendChild(row);
+      });
+
+      pendingQueueListEl.replaceChildren(fragment);
+      syncBottomMemoSpacing();
+    }
     async function sendPayloadToGas(gasUrl, payload) {
       await fetch(gasUrl, {
         method: 'POST',
@@ -2152,10 +2297,18 @@
     }
 
     async function retryAllPendingQueue() {
+  const gasUrl = getGasUrl();
+  if (!gasUrl) {
+    setStatus('送信先URLが設定されていません', 'error');
+    showToast('送信先URLが設定されていません', 'error');
+    return;
+  }
+
   const queue = getPendingQueue();
   if (!Array.isArray(queue) || queue.length === 0) {
-    showToast('再送待ちの未送信データはありません');
-    renderPendingQueueModal_();
+    renderPendingQueue();
+    setStatus('再送待ちの未送信キューはありません');
+    showToast('再送待ちの未送信キューはありません', 'info');
     return;
   }
 
@@ -2164,85 +2317,54 @@
 
   for (let i = 0; i < queue.length; i++) {
     const entry = queue[i];
+    if (!entry || !entry.payload) continue;
+
+    const orderId = entry.orderId || entry.payload.orderId || '';
+    const payload = {
+      ...entry.payload,
+      ...(orderId ? { orderId } : {})
+    };
+
+    upsertPendingQueueItem(payload, 'sending', '');
     try {
-      await sendPayloadToGas(entry.payload, entry.meta || {});
-      entry.status = 'sent';
-      entry.sentAt = new Date().toISOString();
-      entry.lastError = '';
+      await sendPayloadToGas(gasUrl, payload);
+      const activeOrderId = ensureQueueOrderId({
+      ...entry.payload,
+      ...(entry.orderId ? { orderId: entry.orderId } : {})
+    });
+    const payload = {
+      ...entry.payload,
+      orderId: activeOrderId
+    };
+
+    upsertPendingQueueItem(payload, 'sending', '');
+    try {
+      await sendPayloadToGas(gasUrl, payload);
+      if (activeOrderId) {
+        removePendingQueueItem(activeOrderId);
+      }
+      clearBackupPayload();
+      saveRecentOrder(payload);
       successCount++;
     } catch (err) {
-      entry.status = 'failed';
-      entry.retryCount = (entry.retryCount || 0) + 1;
-      entry.lastError = (err && err.message) ? err.message : String(err || '送信エラー');
+      const msg = (err && err.message) ? err.message : String(err || '送信エラー');
+      upsertPendingQueueItem(payload, 'error', msg);
       failCount++;
     }
   }
 
-  // 送信成功分をキューから除外して保存
-  const remaining = queue.filter((item) => item.status !== 'sent');
-  savePendingQueue(remaining);
-  updatePendingQueueBadge_();
-  renderPendingQueueModal_();
+  renderPendingQueue();
 
   if (failCount === 0) {
-    showToast(`未送信データ ${successCount} 件を再送しました`);
+    const msg = `未送信キュー ${successCount} 件を再送しました`;
+    setStatus(msg, 'success');
+    showToast(msg, 'success');
   } else {
-    showToast(`再送完了：成功 ${successCount} 件 / 失敗 ${failCount} 件`);
+    const msg = `再送完了：成功 ${successCount} 件 / 失敗 ${failCount} 件`;
+    setStatus(msg, 'warn');
+    showToast(msg, 'warn');
   }
 }
-    function renderPendingQueue() {
-      if (!pendingQueueCardEl || !pendingQueueTitleEl || !pendingQueueListEl) return;
-      const list = getPendingQueue();
-      if (list.length === 0) {
-        pendingQueueCardEl.style.display = 'none';
-        pendingQueueListEl.innerHTML = '';
-        return;
-      }
-
-      pendingQueueCardEl.style.display = 'block';
-      pendingQueueTitleEl.textContent = `未送信キュー（${list.length}件）`;
-      pendingQueueListEl.innerHTML = '';
-
-      list.forEach((item) => {
-        const p = item.payload || {};
-        const row = document.createElement('div');
-        row.className = 'queue-row';
-
-        const stateLabel = item.state === 'sending' ? '送信中' : '要再送';
-        const summary = [
-          p['ユーザー名'],
-          p['現場名'],
-          [p['品名1'], p['色1']].filter(Boolean).join(' / ')
-        ].filter(Boolean).join(' / ') || item.orderId;
-
-        const info = document.createElement('div');
-        info.innerHTML = `<strong>[${stateLabel} ${item.savedAt || ''}]</strong> ${escapeHtml(summary)}${item.errorMessage ? ` <span class="sub">(${escapeHtml(item.errorMessage)})</span>` : ''}`;
-
-        const actions = document.createElement('div');
-        actions.className = 'btn-group';
-
-        const retryBtn = document.createElement('button');
-        retryBtn.type = 'button';
-        retryBtn.className = 'btn-ghost';
-        retryBtn.textContent = '再送';
-        retryBtn.addEventListener('click', () => retrySingleQueueItem(item.orderId));
-
-        const delBtn = document.createElement('button');
-        delBtn.type = 'button';
-        delBtn.className = 'btn-danger';
-        delBtn.textContent = '削除';
-        delBtn.addEventListener('click', () => {
-          removePendingQueueItem(item.orderId);
-          setStatus('未送信キューから1件削除しました');
-        });
-
-        actions.appendChild(retryBtn);
-        actions.appendChild(delBtn);
-        row.appendChild(info);
-        row.appendChild(actions);
-        pendingQueueListEl.appendChild(row);
-      });
-    }
 
     function isMobileViewport() {
       return window.innerWidth <= 768;
