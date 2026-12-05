@@ -1975,243 +1975,6 @@
         });
       });
     }
-        const addrMatch = line.match(/^(?:住所|現場住所|直送先?|納品先?住所)\s*[:：\-]\s*(.+)$/);
-        if (addrMatch && addrMatch[1]) {
-          const val = addrMatch[1].trim();
-          addCandidate('addr', `住所: ${val}`, () => {
-            if (destinationSelect.value.trim() === '直送' && directAddressInput) {
-              directAddressInput.value = val;
-              flashAutoField(directAddressInput);
-            } else {
-              siteAddressInput.value = val;
-              flashAutoField(siteAddressInput);
-            }
-          });
-        }
-        const telMatch = line.match(/(?:電話|TEL|Tel|携帯)\s*[:：\-]?\s*(0\d{1,3}-?\d{2,4}-?\d{3,4})/);
-        if (telMatch && telMatch[1]) {
-          const val = telMatch[1].trim();
-          addCandidate('tel', `電話: ${val}`, () => {
-            if (destinationSelect.value.trim() === '直送' && directPhoneInput) {
-              directPhoneInput.value = val;
-              flashAutoField(directPhoneInput);
-            } else {
-              phoneInput.value = val;
-              flashAutoField(phoneInput);
-            }
-          });
-        }
-      });
-
-      const allProducts = uniqueValues(Object.values(catalogState.productsByMaker || {}).flat());
-      allProducts.forEach((pName) => {
-        if (pName && pName.length >= 2 && matchesKeywords(norm, splitSearchKeywords(pName))) {
-          addCandidate('product', `品名: ${pName}`, () => {
-            const card = getTargetItemCardForAutofill();
-            if (!card) return;
-            const nEl = card.querySelector('[data-field="品名"]');
-            if (nEl) {
-              nEl.value = pName;
-              flashAutoField(nEl);
-              applyProductHistoryFilter(card, true);
-              if (historyAutoAdvanceCheck && historyAutoAdvanceCheck.checked) {
-                advanceTargetCardAfterHistoryApply(card);
-              }
-            }
-          });
-        }
-      });
-
-      const qtyMatches = Array.from(norm.matchAll(/(\d+)\s*(缶|本|袋|ケース|枚|部|パック|個|セット|巻|丁)/g));
-      qtyMatches.slice(0, 6).forEach((m) => {
-        const qty = m[1];
-        const unit = m[2];
-        addCandidate('qtyUnit', `明細へ反映: ${qty}${unit}`, () => {
-          const card = getTargetItemCardForAutofill();
-          if (!card) return;
-          const qEl = card.querySelector('[data-field="数量"]');
-          const uEl = card.querySelector('[data-field="単位"]');
-          if (qEl) {
-            qEl.value = String(Math.max(1, Number(qty) || 1));
-            flashAutoField(qEl);
-          }
-          if (uEl) {
-            uEl.value = unit;
-            flashAutoField(uEl);
-          }
-          setStatus(`明細${card.dataset.index}に数量「${qEl ? qEl.value : qty}」・単位「${unit}」を反映しました`, 'success');
-        });
-      });
-
-      return candidates.slice(0, 16);
-    }
-
-    // =========================================================
-    // 郵便番号 ⇔ 住所 相互検索・付与（ZipCloud API使用）
-    // =========================================================
-    const ZIPCLOUD_API_URL = 'https://zipcloud.ibsnet.co.jp/api/search';
-
-    function formatZipCode_(raw7Digits) {
-      const digits = String(raw7Digits || '').replace(/\D/g, '');
-      if (digits.length !== 7) return '';
-      return `${digits.slice(0, 3)}-${digits.slice(3)}`;
-    }
-
-    function extractStandaloneZip7_(text) {
-      const norm = String(text || '').normalize('NFKC').trim();
-      const m = norm.match(/^〒?\s*(\d{3})-?(\d{4})\s*$/);
-      if (!m) return '';
-      return `${m[1]}${m[2]}`;
-    }
-
-    function hasLeadingZip_(addrText) {
-      return /^〒?\s*\d{3}-?\d{4}/.test(String(addrText || '').normalize('NFKC').trim());
-    }
-
-    function cleanAddressForSearch_(addrText) {
-      return String(addrText || '')
-        .normalize('NFKC')
-        .replace(/^〒?\s*\d{3}-?\d{4}\s*/, '')
-        .replace(/\s*(?:第?\d+(?:丁目|番地|号)|[\d]+-[\d]+(?:-[\d]+)?|[\d]+階.*|号室.*|ビル.*|マンション.*|ハイツ.*|アパート.*|県-[\d\-]+).*$/, '')
-        .trim();
-    }
-
-    function buildAddressSearchQueries_(addrText) {
-      const base = cleanAddressForSearch_(addrText);
-      if (!base) return [];
-      const queries = [base];
-
-      const hasPref = /(?:北海道|.+都|.+府|.+県)/.test(base);
-      if (!hasPref) {
-        const prefs = ['埼玉県', '群馬県', '栃木県', '千葉県', '東京都', '茨城県', '神奈川県'];
-        prefs.forEach((pref) => {
-          queries.push(`${pref}${base}`);
-        });
-      }
-      return Array.from(new Set(queries));
-    }
-
-    async function fetchZipCloud_(paramsObj) {
-      const qs = new URLSearchParams(paramsObj).toString();
-      const res = await fetch(`${ZIPCLOUD_API_URL}?${qs}`, { method: 'GET' });
-      if (!res.ok) {
-        throw new Error(`HTTP ${res.status}`);
-      }
-      const json = await res.json();
-      if (json.status !== 200) {
-        throw new Error(json.message || '検索エラー');
-      }
-      return Array.isArray(json.results) ? json.results : [];
-    }
-
-    // [2] 郵便番号 → 住所補完
-    async function lookupAddressByZip_(zip7) {
-      const results = await fetchZipCloud_({ zipcode: zip7 });
-      if (results.length === 0) return null;
-      const r = results[0];
-      const pref = r.address1 || '';
-      const city = r.address2 || '';
-      const town = r.address3 || '';
-      const formattedZip = formatZipCode_(r.zipcode || zip7);
-      return {
-        zipcode: formattedZip,
-        address: `〒${formattedZip} ${pref}${city}${town}`.trim(),
-        count: results.length
-      };
-    }
-
-    // [1] 住所 → 郵便番号検索・先頭付与
-    async function lookupZipByAddress_(rawAddr) {
-      const candidates = buildAddressSearchQueries_(rawAddr);
-      for (const q of candidates) {
-        const results = await fetchZipCloud_({ address: q, limit: 1 });
-        if (results.length > 0) {
-          const r = results[0];
-          const formattedZip = formatZipCode_(r.zipcode);
-          if (formattedZip) {
-            return {
-              zipcode: formattedZip,
-              matchedQuery: q,
-              count: results.length
-            };
-          }
-        }
-      }
-      return null;
-    }
-
-    async function handleZipAddressAction_(inputEl, btnEl, { silentOnNoMatch = false } = {}) {
-      if (!inputEl) return;
-      const currentVal = String(inputEl.value || '').trim();
-      if (!currentVal) {
-        if (!silentOnNoMatch) {
-          setStatus('郵便番号（7桁）または住所を入力してから実行してください', 'warn');
-          showToast('郵便番号または住所を入力してください', 'warn');
-        }
-        return;
-      }
-
-      if (btnEl) btnEl.disabled = true;
-      try {
-        const zip7 = extractStandaloneZip7_(currentVal);
-
-        if (zip7) {
-          setStatus(`郵便番号 ${formatZipCode_(zip7)} から住所を検索中...`, 'sending');
-          const found = await lookupAddressByZip_(zip7);
-          if (!found) {
-            setStatus(`郵便番号 ${formatZipCode_(zip7)} に該当する住所が見つかりませんでした`, 'warn');
-            if (!silentOnNoMatch) showToast('該当する住所が見つかりませんでした', 'warn');
-            return;
-          }
-          inputEl.value = found.address;
-          flashAutoField(inputEl);
-          inputEl.dispatchEvent(new Event('change', { bubbles: true }));
-          const msg = found.count > 1
-            ? `住所を反映しました（${found.address} ※複数町域のため番地等を確認してください）`
-            : `住所を反映しました（${found.address}）`;
-          setStatus(msg, 'success');
-          if (!silentOnNoMatch) showToast('郵便番号から住所を反映しました', 'success');
-          return;
-        }
-
-        if (hasLeadingZip_(currentVal)) {
-          const normalizedLeading = currentVal
-            .normalize('NFKC')
-            .replace(/^〒?\s*(\d{3})-?(\d{4})\s*/, (_, a, b) => `〒${a}-${b} `);
-          if (normalizedLeading !== currentVal) {
-            inputEl.value = normalizedLeading;
-            flashAutoField(inputEl);
-            inputEl.dispatchEvent(new Event('change', { bubbles: true }));
-          }
-          if (!silentOnNoMatch) {
-            setStatus('すでに郵便番号が付与されています');
-          }
-          return;
-        }
-
-        setStatus(`住所から郵便番号を検索中...`, 'sending');
-        const zipResult = await lookupZipByAddress_(currentVal);
-        if (!zipResult) {
-          setStatus(`「${currentVal}」に一致する郵便番号が見つかりませんでした`, 'warn');
-          if (!silentOnNoMatch) showToast('郵便番号が見つかりませんでした', 'warn');
-          return;
-        }
-
-        inputEl.value = `〒${zipResult.zipcode} ${currentVal}`;
-        flashAutoField(inputEl);
-        inputEl.dispatchEvent(new Event('change', { bubbles: true }));
-        setStatus(`郵便番号 〒${zipResult.zipcode} を付与しました（検索語：${zipResult.matchedQuery}）`, 'success');
-        if (!silentOnNoMatch) showToast(`〒${zipResult.zipcode} を付与しました`, 'success');
-      } catch (err) {
-        setStatus(`郵便番号検索エラー: ${err.message}`, 'error');
-        if (!silentOnNoMatch) showToast(`郵便番号検索に失敗しました: ${err.message}`, 'error');
-      } finally {
-        if (btnEl) btnEl.disabled = false;
-      }
-    }
-
-    function initZipAddressFeature() return candidates.slice(0, 16);
-    }
     
     function renderLineMemoExtractions() {
       if (!memoExtractBoxEl || !memoExtractChipsEl || !lineMemoAreaEl) return;
@@ -2221,27 +1984,27 @@
       if (list.length === 0) {
         memoExtractBoxEl.classList.remove('is-open');
         syncBottomMemoSpacing();
-        showToast('メモから自動抽出できる項目が見つかりませんでした', 'warn');
+        setStatus('メモから抽出できる候補が見つかりませんでした', 'warn');
         return;
       }
 
-      list.forEach((cand) => {
+      list.forEach((item) => {
         const btn = document.createElement('button');
         btn.type = 'button';
         btn.className = 'chip';
-        btn.textContent = cand.label;
+        btn.textContent = item.label;
         btn.addEventListener('click', () => {
-          cand.applyFn();
-          setStatus(`メモ抽出を反映しました：${cand.label}`, 'success');
+          item.applyFn();
+          syncBottomMemoSpacing();
         });
         memoExtractChipsEl.appendChild(btn);
       });
 
       memoExtractBoxEl.classList.add('is-open');
       syncBottomMemoSpacing();
-      setStatus(`LINEメモから${list.length}件の候補を抽出しました`);
+      setStatus(`メモから${list.length}件の候補を抽出しました`, 'success');
     }
-
+    
     function initLineMemoFeature() {
       if (!lineMemoAreaEl) return;
       try {
