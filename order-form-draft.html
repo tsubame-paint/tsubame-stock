@@ -25,6 +25,7 @@
       --memo-bg: #f0fdf4;
       --memo-border: #86efac;
       --memo-accent: #15803d;
+      --bottom-memo-space: 210px;
     }
     * { box-sizing: border-box; }
     html, body {
@@ -33,12 +34,13 @@
     }
     body {
       margin: 0;
-      padding: 16px;
+      padding: 16px 16px var(--bottom-memo-space) 16px;
       background: var(--bg);
       color: var(--text);
       font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
       font-size: 14px;
       line-height: 1.45;
+      transition: padding-bottom 0.18s ease;
     }
     .container {
       width: 100%;
@@ -74,23 +76,46 @@
       background: var(--edit-bg);
       border-color: var(--edit-border);
     }
-    .card.line-memo-card {
+
+    /* 画面下部固定：LINE貼り付けメモ */
+    .card.line-memo-card.is-fixed-bottom {
+      position: fixed;
+      left: 50%;
+      bottom: 0;
+      transform: translateX(-50%);
+      width: min(1080px, calc(100% - 24px));
+      max-width: 1080px;
+      margin-bottom: 0;
+      z-index: 750;
       background: var(--memo-bg);
       border-color: var(--memo-border);
+      border-bottom-left-radius: 0;
+      border-bottom-right-radius: 0;
+      padding: 10px 14px 12px 14px;
+      box-shadow: 0 -8px 24px rgba(15, 23, 42, 0.16);
     }
     .card.line-memo-card .card-title {
       border-left-color: var(--memo-accent);
+      font-size: 14px;
+    }
+    .card.line-memo-card.is-fixed-bottom .card-head {
+      margin-bottom: 8px;
+      gap: 6px;
+    }
+    .card.line-memo-card.is-fixed-bottom .card-head.is-collapsed {
+      margin-bottom: 0;
     }
     .line-memo-textarea {
-      min-height: 108px;
+      min-height: 76px;
+      max-height: 160px;
       background: #ffffff;
       border-color: #86efac;
       font-size: 13px;
-      line-height: 1.55;
+      line-height: 1.5;
       resize: vertical;
     }
     .line-memo-footer {
-      margin-top: 8px;
+      margin-top: 6px;
       display: flex;
       flex-wrap: wrap;
       justify-content: space-between;
@@ -113,14 +138,16 @@
       cursor: pointer;
     }
     .memo-extract-box {
-      margin-top: 10px;
-      padding: 10px 12px;
+      margin-top: 8px;
+      padding: 8px 10px;
       border-radius: 8px;
       border: 1px solid #86efac;
       background: #ffffff;
       display: none;
       flex-direction: column;
-      gap: 8px;
+      gap: 6px;
+      max-height: 112px;
+      overflow-y: auto;
     }
     .memo-extract-box.is-open {
       display: flex;
@@ -166,8 +193,17 @@
       .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
     @media (max-width: 640px) {
-      body { padding: 12px; }
+      body { padding: 12px 12px var(--bottom-memo-space) 12px; }
       .card { padding: 14px 12px; }
+      .card.line-memo-card.is-fixed-bottom {
+        width: calc(100% - 12px);
+        padding: 8px 10px 10px 10px;
+      }
+      .line-memo-textarea {
+        min-height: 60px;
+        max-height: 110px;
+        font-size: 12.5px;
+      }
       .grid-4, .grid-3, .grid-2 { grid-template-columns: minmax(0, 1fr); }
     }
     .field {
@@ -331,7 +367,7 @@
       }
     }
 
-    /* スマホ専用：汎用ボトムシート */
+    /* スマホ専用：汎用ボトムシート（下部固定メモより前面に出す） */
     .mobile-picker-backdrop {
       display: none;
       position: fixed;
@@ -844,7 +880,7 @@
     <div class="topbar">
       <div>
         <h1>受注フォーム（GAS連動・v5.4）</h1>
-        <div class="sub">発行者記憶・LINEメモ抽出・未送信キュー・一括履歴反映・明細並び替え・カナ検索対応</div>
+        <div class="sub">発行者記憶・下部固定LINEメモ・未送信キュー・一括履歴反映・明細並び替え・カナ検索対応</div>
       </div>
       <div class="btn-group">
         <button type="button" class="btn-ghost" id="reloadCatalogBtn">マスター再読込</button>
@@ -862,36 +898,6 @@
       </div>
       <div class="sub">通信エラーや送信中状態の注文を端末内に保持しています。必要に応じて再送できます。</div>
       <div id="pendingQueueList" class="queue-list"></div>
-    </div>
-
-    <!-- LINE貼り付けメモ（GAS送信には含まれないローカル参照用メモ） -->
-    <div class="card line-memo-card" id="lineMemoCard">
-      <div class="card-head" id="lineMemoHead">
-        <h2 class="card-title">LINE貼り付けメモ（見ながら入力用・端末内保存）</h2>
-        <div class="btn-group">
-          <button type="button" class="btn-ghost" id="extractLineMemoBtn">メモから抽出</button>
-          <button type="button" class="btn-ghost" id="toggleLineMemoBtn">折りたたむ</button>
-          <button type="button" class="btn-ghost" id="clearLineMemoBtn">メモをクリア</button>
-        </div>
-      </div>
-      <div id="lineMemoBody">
-        <textarea
-          id="lineMemoArea"
-          class="line-memo-textarea"
-          placeholder="ここにLINEの注文文や現場・納期メモを貼り付けて、見ながらフォームに入力できます（送信データには含まれません）"
-        ></textarea>
-        <div id="memoExtractBox" class="memo-extract-box">
-          <div class="memo-extract-title">メモから抽出した候補（クリックで反映）</div>
-          <div id="memoExtractChips" class="memo-extract-chips"></div>
-        </div>
-        <div class="line-memo-footer">
-          <label class="line-memo-keep-label" title="フォーム送信後もLINEメモを残します">
-            <input type="checkbox" id="keepLineMemoOnSubmitCheck" checked />
-            送信後もメモを残す
-          </label>
-          <span id="lineMemoStatus" class="sub">端末内に自動保存されます</span>
-        </div>
-      </div>
     </div>
 
     <form id="orderForm" autocomplete="off">
@@ -1206,6 +1212,36 @@
     </form>
   </div>
 
+  <!-- ページ下部固定：LINE貼り付けメモ（GAS送信には含まれないローカル参照用メモ） -->
+  <div class="card line-memo-card is-fixed-bottom" id="lineMemoCard">
+    <div class="card-head" id="lineMemoHead">
+      <h2 class="card-title">LINE貼り付けメモ（下部固定・端末内保存）</h2>
+      <div class="btn-group">
+        <button type="button" class="btn-ghost" id="extractLineMemoBtn">メモから抽出</button>
+        <button type="button" class="btn-ghost" id="toggleLineMemoBtn">折りたたむ</button>
+        <button type="button" class="btn-ghost" id="clearLineMemoBtn">メモをクリア</button>
+      </div>
+    </div>
+    <div id="lineMemoBody">
+      <textarea
+        id="lineMemoArea"
+        class="line-memo-textarea"
+        placeholder="ここにLINEの注文文や現場・納期メモを貼り付けて、下部で見ながらフォームに入力できます（送信データには含まれません）"
+      ></textarea>
+      <div id="memoExtractBox" class="memo-extract-box">
+        <div class="memo-extract-title">メモから抽出した候補（クリックで反映）</div>
+        <div id="memoExtractChips" class="memo-extract-chips"></div>
+      </div>
+      <div class="line-memo-footer">
+        <label class="line-memo-keep-label" title="フォーム送信後もLINEメモを残します">
+          <input type="checkbox" id="keepLineMemoOnSubmitCheck" checked />
+          送信後もメモを残す
+        </label>
+        <span id="lineMemoStatus" class="sub">端末内に自動保存されます</span>
+      </div>
+    </div>
+  </div>
+
   <script>
     const FORM_VERSION = '5.4';
     const MAX_ITEMS = 6;
@@ -1408,6 +1444,7 @@
     const retryAllQueueBtn = document.getElementById('retryAllQueueBtn');
     const clearQueueBtn = document.getElementById('clearQueueBtn');
 
+    const lineMemoCardEl = document.getElementById('lineMemoCard');
     const lineMemoHeadEl = document.getElementById('lineMemoHead');
     const lineMemoBodyEl = document.getElementById('lineMemoBody');
     const lineMemoAreaEl = document.getElementById('lineMemoArea');
@@ -1438,11 +1475,21 @@
       }, 900);
     }
 
+    /* 下部固定LINEメモの高さに合わせて本文下部の余白を自動調整 */
+    function syncBottomMemoSpacing() {
+      if (!lineMemoCardEl) return;
+      requestAnimationFrame(() => {
+        const rect = lineMemoCardEl.getBoundingClientRect();
+        const space = Math.max(64, Math.ceil(rect.height + 16));
+        document.documentElement.style.setProperty('--bottom-memo-space', `${space}px`);
+      });
+    }
+
     function updateLineMemoStatus() {
       if (!lineMemoStatusEl || !lineMemoAreaEl) return;
       const len = String(lineMemoAreaEl.value || '').length;
       if (len === 0) {
-        lineMemoStatusEl.textContent = '端末内に自動保存されます';
+        lineMemoStatusEl.textContent = '下部固定・端末内に自動保存されます';
       } else {
         lineMemoStatusEl.textContent = `保存済み（${len}文字）— 送信データには含まれません`;
       }
@@ -1454,6 +1501,7 @@
         localStorage.setItem(STORAGE_KEY_LINE_MEMO, lineMemoAreaEl.value || '');
       } catch (e) {}
       updateLineMemoStatus();
+      syncBottomMemoSpacing();
     }
 
     function setLineMemoCollapsed(collapsed) {
@@ -1470,6 +1518,7 @@
       try {
         localStorage.setItem(STORAGE_KEY_LINE_MEMO_COLLAPSED, isCollapsed ? '1' : '0');
       } catch (e) {}
+      syncBottomMemoSpacing();
     }
 
     function extractCandidatesFromLineMemo(rawText) {
@@ -1486,7 +1535,6 @@
         candidates.push({ type, label, applyFn });
       };
 
-      // 顧客・現場候補の逆引きマッチ
       getAllUserCandidates().forEach((uName) => {
         if (uName && matchesKeywords(norm, splitSearchKeywords(uName))) {
           addCandidate('user', `ユーザー: ${uName}`, () => {
@@ -1508,7 +1556,6 @@
         }
       });
 
-      // 納期・時間帯
       if (/明日/.test(norm)) {
         const ymd = formatDateYmd(tomorrow);
         addCandidate('date', `希望納期: ${ymd.replace(/-/g, '/')}`, () => {
@@ -1566,7 +1613,6 @@
         });
       }
 
-      // 届け先
       if (/現場直送/.test(norm)) {
         addCandidate('dest', '届け先: 現場直送', () => {
           destinationSelect.value = '現場直送';
@@ -1599,7 +1645,6 @@
         });
       }
 
-      // 現場名・住所・電話ラベル
       const lines = norm.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
       lines.forEach((line) => {
         const siteMatch = line.match(/^(?:現場(?:名)?|物件(?:名)?|工事(?:名)?)\s*[:：\-]\s*(.+)$/);
@@ -1639,7 +1684,6 @@
         }
       });
 
-      // 商品マスター逆引きマッチ
       const allProducts = uniqueValues(Object.values(catalogState.productsByMaker || {}).flat());
       allProducts.forEach((pName) => {
         if (pName && pName.length >= 2 && matchesKeywords(norm, splitSearchKeywords(pName))) {
@@ -1659,7 +1703,6 @@
         }
       });
 
-      // 数量・単位（例：2缶、3本、1袋）
       const qtyMatches = Array.from(norm.matchAll(/(\d+)\s*(缶|本|袋|ケース|枚|部|パック|個|セット|巻|丁)/g));
       qtyMatches.slice(0, 6).forEach((m) => {
         const qty = m[1];
@@ -1691,6 +1734,7 @@
 
       if (list.length === 0) {
         memoExtractBoxEl.classList.remove('is-open');
+        syncBottomMemoSpacing();
         showToast('メモから自動抽出できる項目が見つかりませんでした', 'warn');
         return;
       }
@@ -1708,6 +1752,7 @@
       });
 
       memoExtractBoxEl.classList.add('is-open');
+      syncBottomMemoSpacing();
       setStatus(`LINEメモから${list.length}件の候補を抽出しました`);
     }
 
@@ -1729,6 +1774,7 @@
       } catch (e) {}
 
       updateLineMemoStatus();
+      syncBottomMemoSpacing();
 
       lineMemoAreaEl.addEventListener('input', () => {
         saveLineMemoState();
@@ -1762,10 +1808,17 @@
           if (memoExtractBoxEl) {
             memoExtractBoxEl.classList.remove('is-open');
           }
+          syncBottomMemoSpacing();
           lineMemoAreaEl.focus({ preventScroll: true });
           setStatus('LINE貼り付けメモをクリアしました');
         });
       }
+
+      if (typeof ResizeObserver !== 'undefined' && lineMemoCardEl) {
+        const ro = new ResizeObserver(() => syncBottomMemoSpacing());
+        ro.observe(lineMemoCardEl);
+      }
+      window.addEventListener('resize', syncBottomMemoSpacing);
     }
 
     /* 未送信キュー管理 */
@@ -1939,7 +1992,6 @@
       return keywords.every((kw) => normHay.includes(kw));
     }
 
-    /* 先頭一致 ＞ 単語境界一致 ＞ 部分一致 スコア計算 */
     function computeMatchScore(text, keywords) {
       if (!Array.isArray(keywords) || keywords.length === 0) return 0;
       const norm = normalizeText(text);
@@ -2017,7 +2069,6 @@
       return Array.from(new Set((arr || []).map((v) => String(v || '').trim()).filter(Boolean)));
     }
 
-    /* 発行者別のよく使うユーザー集計・記録 */
     function getIssuerUserUsageMap() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY_ISSUER_USER_USAGE);
@@ -2103,7 +2154,6 @@
       return uniqueValues([...sortedPersonal, ...fallbackUsers]).slice(0, limit);
     }
 
-    /* スマホ専用：汎用ボトムシートコントローラ */
     function createMobileBottomSheetPicker() {
       const backdropEl = document.getElementById('mobilePickerBackdrop');
       const sheetEl = backdropEl ? backdropEl.querySelector('.mobile-picker-sheet') : null;
@@ -2459,11 +2509,12 @@
         const vv = window.visualViewport;
         const viewportTop = vv ? vv.offsetTop : 0;
         const viewportHeight = vv ? vv.height : window.innerHeight;
-        const viewportBottom = viewportTop + viewportHeight;
+        const memoRect = lineMemoCardEl ? lineMemoCardEl.getBoundingClientRect() : null;
+        const bottomLimit = memoRect ? Math.min(viewportTop + viewportHeight, memoRect.top) : (viewportTop + viewportHeight);
 
         const targetEl = inputEl.closest('.input-clear-wrap') || inputEl;
         const rect = targetEl.getBoundingClientRect();
-        const spaceBelow = viewportBottom - rect.bottom - 12;
+        const spaceBelow = bottomLimit - rect.bottom - 12;
         const spaceAbove = rect.top - viewportTop - 12;
 
         if (spaceBelow < 140 && spaceAbove > spaceBelow) {
@@ -3780,6 +3831,7 @@
         if (memoExtractBoxEl) {
           memoExtractBoxEl.classList.remove('is-open');
         }
+        syncBottomMemoSpacing();
       }
 
       issuerInput.value = savedIssuer;
@@ -5859,6 +5911,7 @@
     refreshGlobalSuggestions();
     addItemRow({ 数量: '1', 単位: '缶' }, { setActive: true, scrollIntoView: false, silent: true });
     renderCustomerHistoryLookup();
+    syncBottomMemoSpacing();
     if (issuerInput.value.trim()) {
       fetchOrdersByIssuerFromGas(issuerInput.value.trim());
     }
