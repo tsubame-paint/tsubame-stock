@@ -1164,12 +1164,12 @@
                 <button type="button" class="help-btn" data-help-key="directAddress" aria-label="直送住所の説明">？</button>
               </div>
               <div class="address-input-group">
-                  <div class="input-clear-wrap">
-                    <input id="directAddress" name="直送住所" type="text" autocomplete="off" placeholder="郵便番号7桁 または 直送先の住所を入力" />
-                    <button type="button" class="field-clear-btn" data-clear-target="directAddress" data-label="直送住所" title="直送住所を削除">×</button>
-                  </div>
-                  <button type="button" class="zip-lookup-btn" data-zip-target="directAddress" title="7桁の郵便番号から住所を検索、または住所から郵便番号を先頭に付与">〒検索/付与</button>
-                </div>
+  <div class="input-clear-wrap">
+    <input id="directAddress" name="直送住所" type="text" autocomplete="off" placeholder="郵便番号7桁 または 住所（例：〒272-0133 千葉県市川市行徳駅前2丁目11-2）" />
+    <button type="button" class="field-clear-btn" data-clear-target="directAddress" data-label="直送住所" title="直送住所を削除">×</button>
+  </div>
+  <button type="button" class="zip-lookup-btn" data-zip-target="directAddress" title="7桁の郵便番号から住所を検索、または住所から郵便番号を先頭に付与">〒検索/付与</button>
+</div>
               <div id="directAddressSuggestList" class="kana-suggest-dropdown" role="listbox" aria-label="直送住所候補"></div>
               <div class="field-help-box" data-help-for="directAddress"></div>
             </div>
@@ -1809,28 +1809,36 @@
       return /^〒?\s*\d{3}-?\d{4}/.test(String(addrText || '').normalize('NFKC').trim());
     }
 
-    function cleanAddressForSearch_(addrText) {
-      return String(addrText || '')
-        .normalize('NFKC')
-        .replace(/^〒?\s*\d{3}-?\d{4}\s*/, '')
-        .replace(/\s*(?:第?\d+(?:丁目|番地|号)|[\d]+-[\d]+(?:-[\d]+)?|[\d]+階.*|号室.*|ビル.*|マンション.*|ハイツ.*|アパート.*|県-[\d\-]+).*$/, '')
-        .trim();
-    }
+    function cleanAddressForSearch_(raw) {
+  return String(raw || '')
+    .replace(/〒\s*\d{3}-?\d{4}/g, ' ')
+    .replace(/(都道府県|北海道|東京都|大阪府|京都府|.{2,3}県)/g, ' ')
+    // 「5丁目6-17」「2-11-2」などの番地・枝番・建物名以降を削る
+    .replace(/(\d+\s*丁目|\d+\s*番地?|\d+\s*号|\d+[-‐−ーー]\d+).*$/g, ' ')
+    .replace(/[0-9０-９\-‐−ーー]+$/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
 
     function buildAddressSearchQueries_(addrText) {
-      const base = cleanAddressForSearch_(addrText);
-      if (!base) return [];
-      const queries = [base];
+  const base = cleanAddressForSearch_(addrText);
+  if (!base) return [];
 
-      const hasPref = /(?:北海道|.+都|.+府|.+県)/.test(base);
-      if (!hasPref) {
-        const prefs = ['埼玉県', '群馬県', '栃木県', '千葉県', '東京都', '茨城県', '神奈川県'];
-        prefs.forEach((pref) => {
-          queries.push(`${pref}${base}`);
-        });
-      }
-      return Array.from(new Set(queries));
-    }
+  const queries = [];
+  const hasPref = /(?:北海道|.{2,3}都|.{2,3}府|.{2,3}県)/.test(base);
+
+  if (hasPref) {
+    queries.push(base);
+  } else {
+    const prefs = ['埼玉県', '群馬県', '栃木県', '千葉県', '東京都', '茨城県', '神奈川県'];
+    prefs.forEach((pref) => {
+      queries.push(`${pref}${base}`);
+    });
+    queries.push(base);
+  }
+
+  return Array.from(new Set(queries));
+}
 
     async function fetchZipCloud_(paramsObj) {
       const qs = new URLSearchParams(paramsObj).toString();
@@ -1845,7 +1853,7 @@
       return Array.isArray(json.results) ? json.results : [];
     }
 
-    // [2] 郵便番号 → 住所補完
+    // 郵便番号 → 住所補完
     async function lookupAddressByZip_(zip7) {
       const results = await fetchZipCloud_({ zipcode: zip7 });
       if (results.length === 0) return null;
@@ -1861,7 +1869,7 @@
       };
     }
 
-    // [1] 住所 → 郵便番号検索・先頭付与
+    // 住所 → 郵便番号検索・先頭付与
     async function lookupZipByAddress_(rawAddr) {
       const candidates = buildAddressSearchQueries_(rawAddr);
       for (const q of candidates) {
@@ -1896,7 +1904,7 @@
       try {
         const zip7 = extractStandaloneZip7_(currentVal);
 
-        // パターン2：7桁の郵便番号のみが入力されている場合 → 住所を自動入力
+        // 7桁の郵便番号のみ → 住所を自動入力
         if (zip7) {
           setStatus(`郵便番号 ${formatZipCode_(zip7)} から住所を検索中...`, 'sending');
           const found = await lookupAddressByZip_(zip7);
@@ -1916,7 +1924,7 @@
           return;
         }
 
-        // パターン1：住所が入力されている場合 → 先頭に 〒XXX-XXXX を付与
+        // 先頭にすでに郵便番号がある場合 → 整形のみ
         if (hasLeadingZip_(currentVal)) {
           const normalizedLeading = currentVal
             .normalize('NFKC')
@@ -1932,7 +1940,8 @@
           return;
         }
 
-        setStatus(`住所から郵便番号を検索中...`, 'sending');
+        // 住所入力 → 郵便番号を検索して先頭に付与
+        setStatus('住所から郵便番号を検索中...', 'sending');
         const zipResult = await lookupZipByAddress_(currentVal);
         if (!zipResult) {
           setStatus(`「${currentVal}」に一致する郵便番号が見つかりませんでした`, 'warn');
@@ -2143,13 +2152,44 @@
     }
 
     async function retryAllPendingQueue() {
-      const list = getPendingQueue();
-      if (list.length === 0) return;
-      for (const item of list) {
-        await retrySingleQueueItem(item.orderId);
-      }
-    }
+  const queue = getPendingQueue();
+  if (!Array.isArray(queue) || queue.length === 0) {
+    showToast('再送待ちの未送信データはありません');
+    renderPendingQueueModal_();
+    return;
+  }
 
+  let successCount = 0;
+  let failCount = 0;
+
+  for (let i = 0; i < queue.length; i++) {
+    const entry = queue[i];
+    try {
+      await sendPayloadToGas(entry.payload, entry.meta || {});
+      entry.status = 'sent';
+      entry.sentAt = new Date().toISOString();
+      entry.lastError = '';
+      successCount++;
+    } catch (err) {
+      entry.status = 'failed';
+      entry.retryCount = (entry.retryCount || 0) + 1;
+      entry.lastError = (err && err.message) ? err.message : String(err || '送信エラー');
+      failCount++;
+    }
+  }
+
+  // 送信成功分をキューから除外して保存
+  const remaining = queue.filter((item) => item.status !== 'sent');
+  savePendingQueue(remaining);
+  updatePendingQueueBadge_();
+  renderPendingQueueModal_();
+
+  if (failCount === 0) {
+    showToast(`未送信データ ${successCount} 件を再送しました`);
+  } else {
+    showToast(`再送完了：成功 ${successCount} 件 / 失敗 ${failCount} 件`);
+  }
+}
     function renderPendingQueue() {
       if (!pendingQueueCardEl || !pendingQueueTitleEl || !pendingQueueListEl) return;
       const list = getPendingQueue();
