@@ -2261,13 +2261,34 @@
       pendingQueueListEl.replaceChildren(fragment);
       syncBottomMemoSpacing();
     }
-    async function sendPayloadToGas(gasUrl, payload) {
-      await fetch(gasUrl, {
-        method: 'POST',
-        mode: 'no-cors',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify(payload)
-      });
+    const GAS_SEND_TIMEOUT_MS = 15000;
+
+    async function sendPayloadToGas(gasUrl, payload, { timeoutMs = GAS_SEND_TIMEOUT_MS } = {}) {
+      const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timerId = controller
+        ? setTimeout(() => controller.abort(new Error(`送信がタイムアウトしました（${Math.round(timeoutMs / 1000)}秒）`)), timeoutMs)
+        : null;
+
+      try {
+        await fetch(gasUrl, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(payload),
+          ...(controller ? { signal: controller.signal } : {})
+        });
+        return {
+          transportOk: true,
+          verifiedByServer: false
+        };
+      } catch (err) {
+        if (err && err.name === 'AbortError') {
+          throw new Error(`送信がタイムアウトしました（${Math.round(timeoutMs / 1000)}秒）`);
+        }
+        throw err;
+      } finally {
+        if (timerId) clearTimeout(timerId);
+      }
     }
 
     async function retrySingleQueueItem(orderId) {
@@ -2319,16 +2340,7 @@
     const entry = queue[i];
     if (!entry || !entry.payload) continue;
 
-    const orderId = entry.orderId || entry.payload.orderId || '';
-    const payload = {
-      ...entry.payload,
-      ...(orderId ? { orderId } : {})
-    };
-
-    upsertPendingQueueItem(payload, 'sending', '');
-    try {
-      await sendPayloadToGas(gasUrl, payload);
-      const activeOrderId = ensureQueueOrderId({
+    const activeOrderId = ensureQueueOrderId({
       ...entry.payload,
       ...(entry.orderId ? { orderId: entry.orderId } : {})
     });
