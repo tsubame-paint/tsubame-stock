@@ -4481,7 +4481,7 @@
       renderCustomerHistoryLookup();
     }
 
-    function applyContactAutofill() {
+function applyContactAutofill() {
       const u = normalizeText(resolveCanonicalUserName(userNameInput.value.trim()));
       const c = normalizeText(contactPersonInput.value.trim());
       if (!u) {
@@ -4497,10 +4497,8 @@
         null;
 
       if (matched) {
-        if (matched.phone) {
-          phoneInput.value = matched.phone;
-          flashAutoField(phoneInput);
-        }
+        phoneInput.value = matched.phone || '';
+        flashAutoField(phoneInput);
         if (matched.siteName) {
           siteNameInput.value = matched.siteName;
           flashAutoField(siteNameInput);
@@ -4518,6 +4516,9 @@
           setDeliveryRequestSelectValue(matched.deliveryRequest);
           flashAutoField(deliveryRequestSelect);
         }
+      } else if (!c) {
+        phoneInput.value = '';
+        flashAutoField(phoneInput);
       }
 
       refreshGlobalSuggestions();
@@ -4582,25 +4583,14 @@
         maxItems: 30,
         sheetTitle: 'ユーザー名',
         sheetPlaceholder: '顧客名・ひらがな・カタカナ・半角カナで検索...',
-        showUserQuickChips: true,
+        showUserQuickChips: false,
         trackUserUsage: true,
         getItems: () => {
-          const activeIssuer = issuerInput.value.trim();
-          const frequent = getFrequentUsersForIssuer(activeIssuer, 5);
-          const ordered = uniqueValues([...frequent, ...userList]);
-          return ordered.map((u) => {
+          return userList.map((u) => {
             const furiganas = getUserFuriganaList(u);
-            const subParts = [];
-            if (frequent.includes(u) && activeIssuer) {
-              subParts.push(`${activeIssuer}でよく利用`);
-            }
-            if (furiganas.length > 0) {
-              subParts.push(`かな: ${furiganas.join(' / ')}`);
-            }
             return {
               label: u,
               value: u,
-              sub: subParts.join(' ・ '),
               searchText: `${u} ${furiganas.join(' ')}`
             };
           });
@@ -4612,7 +4602,6 @@
           renderCustomerHistoryLookup();
         }
       });
-
       registerDropdown('contactPerson', {
         inputEl: contactPersonInput,
         dropdownEl: document.getElementById('contactPersonSuggestList'),
@@ -4659,7 +4648,7 @@
         sheetTitle: '発注先',
         sheetPlaceholder: '発注先名で検索...',
         getItems: () => {
-          const sources = uniqueValues([...(catalogState.orderSources || []), ...(catalogState.makers || [])]);
+          const sources = uniqueValues(catalogState.orderSources || []);
           return sources.map((src) => ({ label: src, value: src }));
         }
       });
@@ -5875,53 +5864,58 @@
       customerHistoryFilterEl.addEventListener('input', renderCustomerHistoryLookup);
     }
 
-    document.querySelectorAll('.field-clear-btn[data-clear-target]').forEach((btn) => {
-      btn.addEventListener('click', () => {
+document.querySelectorAll('.field-clear-btn[data-clear-target]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
         const targetId = btn.dataset.clearTarget;
         const label = btn.dataset.label || targetId;
         const el = document.getElementById(targetId);
         if (!el) return;
         el.value = '';
-        el.focus();
 
         if (targetId === 'issuer') {
           saveDeviceIssuer('');
           renderRecentOrderSelect();
           fetchOrdersByIssuerFromGas('');
           mobileBottomSheetPicker.refresh();
-          const ctrl = dropdownControllers.get('issuer');
-          if (ctrl) ctrl.refresh();
         } else if (targetId === 'userName') {
           contactPersonInput.value = '';
           phoneInput.value = '';
           siteNameInput.value = '';
           siteAddressInput.value = '';
-          refreshGlobalSuggestions();
           renderCustomerHistoryLookup();
-          const ctrl = dropdownControllers.get('userName');
-          if (ctrl) ctrl.refresh();
         } else if (targetId === 'contactPerson') {
-          refreshGlobalSuggestions();
-          renderCustomerHistoryLookup();
-          const ctrl = dropdownControllers.get('contactPerson');
-          if (ctrl) ctrl.refresh();
+          applyContactAutofill();
         } else if (targetId === 'siteName') {
           siteAddressInput.value = '';
           renderCustomerHistoryLookup();
-          const ctrl = dropdownControllers.get('siteName');
-          if (ctrl) ctrl.refresh();
         } else if (targetId === 'destination') {
           syncDirectDeliveryVisibility({ clearWhenHidden: true });
-          refreshGlobalSuggestions();
-        } else if (targetId === 'directName') {
-          const ctrl = dropdownControllers.get('directName');
-          if (ctrl) ctrl.refresh();
-        } else if (targetId === 'directAddress') {
-          const ctrl = dropdownControllers.get('directAddress');
-          if (ctrl) ctrl.refresh();
         }
 
+        refreshGlobalSuggestions();
         setStatus(`${label}を削除しました`);
+
+        const ctrl = dropdownControllers.get(targetId);
+        if (ctrl && typeof ctrl.open === 'function') {
+          setTimeout(() => {
+            if (!isMobileViewport()) {
+              try {
+                el.focus({ preventScroll: true });
+              } catch (err) {
+                el.focus();
+              }
+            }
+            ctrl.open();
+          }, 0);
+        } else if (!isMobileViewport()) {
+          try {
+            el.focus({ preventScroll: true });
+          } catch (err) {
+            el.focus();
+          }
+        }
       });
     });
 
