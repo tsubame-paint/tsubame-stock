@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>受注フォーム（GAS連動・v5.4）</title>
+  <title>受注フォーム（GAS連動・v5.5）</title>
   <style>
     :root {
       --bg: #f1f5f9;
@@ -907,7 +907,7 @@
   <div class="container">
     <div class="topbar">
       <div>
-        <h1>受注フォーム（GAS連動・v5.4）</h1>
+        <h1>受注フォーム（GAS連動・v5.5）</h1>
         <div class="sub">発行者記憶・下部固定LINEメモ・未送信キュー・一括履歴反映・明細並び替え・カナ検索対応</div>
       </div>
       <div class="btn-group">
@@ -967,7 +967,6 @@
           </div>
         </div>
       </div>
-
       <!-- 1. 基本・納品情報 -->
       <div class="card">
         <div class="card-head">
@@ -1045,7 +1044,7 @@
               <label for="siteAddress">現場住所（選択・入力）</label>
               <button type="button" class="help-btn" data-help-key="siteAddress" aria-label="現場住所の説明">？</button>
             </div>
-           <div class="address-input-group">
+            <div class="address-input-group">
               <div class="input-clear-wrap">
                 <input id="siteAddress" name="現場住所" type="text" autocomplete="off" placeholder="郵便番号7桁 または 住所（例：〒272-0133 千葉県市川市行徳駅前2丁目11−2）" />
                 <button type="button" class="field-clear-btn" data-clear-target="siteAddress" data-label="現場住所" title="現場住所を削除">×</button>
@@ -1164,12 +1163,12 @@
                 <button type="button" class="help-btn" data-help-key="directAddress" aria-label="直送住所の説明">？</button>
               </div>
               <div class="address-input-group">
-  <div class="input-clear-wrap">
-    <input id="directAddress" name="直送住所" type="text" autocomplete="off" placeholder="郵便番号7桁 または 住所（例：〒272-0133 千葉県市川市行徳駅前2丁目11-2）" />
-    <button type="button" class="field-clear-btn" data-clear-target="directAddress" data-label="直送住所" title="直送住所を削除">×</button>
-  </div>
-  <button type="button" class="zip-lookup-btn" data-zip-target="directAddress" title="7桁の郵便番号から住所を検索、または住所から郵便番号を先頭に付与">〒検索/付与</button>
-</div>
+                <div class="input-clear-wrap">
+                  <input id="directAddress" name="直送住所" type="text" autocomplete="off" placeholder="郵便番号7桁 または 住所（例：〒272-0133 千葉県市川市行徳駅前2丁目11-2）" />
+                  <button type="button" class="field-clear-btn" data-clear-target="directAddress" data-label="直送住所" title="直送住所を削除">×</button>
+                </div>
+                <button type="button" class="zip-lookup-btn" data-zip-target="directAddress" title="7桁の郵便番号から住所を検索、または住所から郵便番号を先頭に付与">〒検索/付与</button>
+              </div>
               <div id="directAddressSuggestList" class="kana-suggest-dropdown" role="listbox" aria-label="直送住所候補"></div>
               <div class="field-help-box" data-help-for="directAddress"></div>
             </div>
@@ -1287,9 +1286,8 @@
       </div>
     </div>
   </div>
-
   <script>
-    const FORM_VERSION = '5.4';
+    const FORM_VERSION = '5.5';
     const MAX_ITEMS = 6;
     const ITEM_FIELDS = ['メーカー', '品名', '詳細', '艶', '色', '容量', '数量', '単位', '摘要'];
     const DETAIL_OPTIONS = ['生ネタサンプル', '塗板', 'カタログ', '見本帳'];
@@ -1787,7 +1785,8 @@
 
       return candidates.slice(0, 16);
     }
-        // =========================================================
+
+    // =========================================================
     // 郵便番号 ⇔ 住所 相互検索・付与（ZipCloud API使用）
     // =========================================================
     const ZIPCLOUD_API_URL = 'https://zipcloud.ibsnet.co.jp/api/search';
@@ -1810,35 +1809,34 @@
     }
 
     function cleanAddressForSearch_(raw) {
-  return String(raw || '')
-    .replace(/〒\s*\d{3}-?\d{4}/g, ' ')
-    .replace(/(都道府県|北海道|東京都|大阪府|京都府|.{2,3}県)/g, ' ')
-    // 「5丁目6-17」「2-11-2」などの番地・枝番・建物名以降を削る
-    .replace(/(\d+\s*丁目|\d+\s*番地?|\d+\s*号|\d+[-‐−ーー]\d+).*$/g, ' ')
-    .replace(/[0-9０-９\-‐−ーー]+$/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
+      return String(raw || '')
+        .replace(/〒\s*\d{3}-?\d{4}/g, ' ')
+        .replace(/(都道府県|北海道|東京都|大阪府|京都府|.{2,3}県)/g, ' ')
+        .replace(/(\d+\s*丁目|\d+\s*番地?|\d+\s*号|\d+[-‐−ーー]\d+).*$/g, ' ')
+        .replace(/[0-9０-９\-‐−ーー]+$/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
 
     function buildAddressSearchQueries_(addrText) {
-  const base = cleanAddressForSearch_(addrText);
-  if (!base) return [];
+      const base = cleanAddressForSearch_(addrText);
+      if (!base) return [];
 
-  const queries = [];
-  const hasPref = /(?:北海道|.{2,3}都|.{2,3}府|.{2,3}県)/.test(base);
+      const queries = [];
+      const hasPref = /(?:北海道|.{2,3}都|.{2,3}府|.{2,3}県)/.test(base);
 
-  if (hasPref) {
-    queries.push(base);
-  } else {
-    const prefs = ['埼玉県', '群馬県', '栃木県', '千葉県', '東京都', '茨城県', '神奈川県'];
-    prefs.forEach((pref) => {
-      queries.push(`${pref}${base}`);
-    });
-    queries.push(base);
-  }
+      if (hasPref) {
+        queries.push(base);
+      } else {
+        const prefs = ['埼玉県', '群馬県', '栃木県', '千葉県', '東京都', '茨城県', '神奈川県'];
+        prefs.forEach((pref) => {
+          queries.push(`${pref}${base}`);
+        });
+        queries.push(base);
+      }
 
-  return Array.from(new Set(queries));
-}
+      return Array.from(new Set(queries));
+    }
 
     async function fetchZipCloud_(paramsObj) {
       const qs = new URLSearchParams(paramsObj).toString();
@@ -1853,7 +1851,6 @@
       return Array.isArray(json.results) ? json.results : [];
     }
 
-    // 郵便番号 → 住所補完
     async function lookupAddressByZip_(zip7) {
       const results = await fetchZipCloud_({ zipcode: zip7 });
       if (results.length === 0) return null;
@@ -1869,7 +1866,6 @@
       };
     }
 
-    // 住所 → 郵便番号検索・先頭付与
     async function lookupZipByAddress_(rawAddr) {
       const candidates = buildAddressSearchQueries_(rawAddr);
       for (const q of candidates) {
@@ -1904,7 +1900,6 @@
       try {
         const zip7 = extractStandaloneZip7_(currentVal);
 
-        // 7桁の郵便番号のみ → 住所を自動入力
         if (zip7) {
           setStatus(`郵便番号 ${formatZipCode_(zip7)} から住所を検索中...`, 'sending');
           const found = await lookupAddressByZip_(zip7);
@@ -1924,7 +1919,6 @@
           return;
         }
 
-        // 先頭にすでに郵便番号がある場合 → 整形のみ
         if (hasLeadingZip_(currentVal)) {
           const normalizedLeading = currentVal
             .normalize('NFKC')
@@ -1940,7 +1934,6 @@
           return;
         }
 
-        // 住所入力 → 郵便番号を検索して先頭に付与
         setStatus('住所から郵便番号を検索中...', 'sending');
         const zipResult = await lookupZipByAddress_(currentVal);
         if (!zipResult) {
@@ -1984,7 +1977,7 @@
         });
       });
     }
-    
+
     function renderLineMemoExtractions() {
       if (!memoExtractBoxEl || !memoExtractChipsEl || !lineMemoAreaEl) return;
       const list = extractCandidatesFromLineMemo(lineMemoAreaEl.value);
@@ -2013,7 +2006,7 @@
       syncBottomMemoSpacing();
       setStatus(`メモから${list.length}件の候補を抽出しました`, 'success');
     }
-    
+
     function initLineMemoFeature() {
       if (!lineMemoAreaEl) return;
       try {
@@ -2078,7 +2071,6 @@
       }
       window.addEventListener('resize', syncBottomMemoSpacing);
     }
-
     /* 未送信キュー管理 */
     function getPendingQueue() {
       try {
@@ -2261,6 +2253,7 @@
       pendingQueueListEl.replaceChildren(fragment);
       syncBottomMemoSpacing();
     }
+
     const GAS_SEND_TIMEOUT_MS = 15000;
 
     async function sendPayloadToGas(gasUrl, payload, { timeoutMs = GAS_SEND_TIMEOUT_MS } = {}) {
@@ -2318,65 +2311,65 @@
     }
 
     async function retryAllPendingQueue() {
-  const gasUrl = getGasUrl();
-  if (!gasUrl) {
-    setStatus('送信先URLが設定されていません', 'error');
-    showToast('送信先URLが設定されていません', 'error');
-    return;
-  }
-
-  const queue = getPendingQueue();
-  if (!Array.isArray(queue) || queue.length === 0) {
-    renderPendingQueue();
-    setStatus('再送待ちの未送信キューはありません');
-    showToast('再送待ちの未送信キューはありません', 'info');
-    return;
-  }
-
-  let successCount = 0;
-  let failCount = 0;
-
-  for (let i = 0; i < queue.length; i++) {
-    const entry = queue[i];
-    if (!entry || !entry.payload) continue;
-
-    const activeOrderId = ensureQueueOrderId({
-      ...entry.payload,
-      ...(entry.orderId ? { orderId: entry.orderId } : {})
-    });
-    const payload = {
-      ...entry.payload,
-      orderId: activeOrderId
-    };
-
-    upsertPendingQueueItem(payload, 'sending', '');
-    try {
-      await sendPayloadToGas(gasUrl, payload);
-      if (activeOrderId) {
-        removePendingQueueItem(activeOrderId);
+      const gasUrl = getGasUrl();
+      if (!gasUrl) {
+        setStatus('送信先URLが設定されていません', 'error');
+        showToast('送信先URLが設定されていません', 'error');
+        return;
       }
-      clearBackupPayload();
-      saveRecentOrder(payload);
-      successCount++;
-    } catch (err) {
-      const msg = (err && err.message) ? err.message : String(err || '送信エラー');
-      upsertPendingQueueItem(payload, 'error', msg);
-      failCount++;
+
+      const queue = getPendingQueue();
+      if (!Array.isArray(queue) || queue.length === 0) {
+        renderPendingQueue();
+        setStatus('再送待ちの未送信キューはありません');
+        showToast('再送待ちの未送信キューはありません', 'info');
+        return;
+      }
+
+      let successCount = 0;
+      let failCount = 0;
+
+      for (let i = 0; i < queue.length; i++) {
+        const entry = queue[i];
+        if (!entry || !entry.payload) continue;
+
+        const activeOrderId = ensureQueueOrderId({
+          ...entry.payload,
+          ...(entry.orderId ? { orderId: entry.orderId } : {})
+        });
+        const payload = {
+          ...entry.payload,
+          orderId: activeOrderId
+        };
+
+        upsertPendingQueueItem(payload, 'sending', '');
+        try {
+          await sendPayloadToGas(gasUrl, payload);
+          if (activeOrderId) {
+            removePendingQueueItem(activeOrderId);
+          }
+          clearBackupPayload();
+          saveRecentOrder(payload);
+          successCount++;
+        } catch (err) {
+          const msg = (err && err.message) ? err.message : String(err || '送信エラー');
+          upsertPendingQueueItem(payload, 'error', msg);
+          failCount++;
+        }
+      }
+
+      renderPendingQueue();
+
+      if (failCount === 0) {
+        const msg = `未送信キュー ${successCount} 件を再送しました`;
+        setStatus(msg, 'success');
+        showToast(msg, 'success');
+      } else {
+        const msg = `再送完了：成功 ${successCount} 件 / 失敗 ${failCount} 件`;
+        setStatus(msg, 'warn');
+        showToast(msg, 'warn');
+      }
     }
-  }
-
-  renderPendingQueue();
-
-  if (failCount === 0) {
-    const msg = `未送信キュー ${successCount} 件を再送しました`;
-    setStatus(msg, 'success');
-    showToast(msg, 'success');
-  } else {
-    const msg = `再送完了：成功 ${successCount} 件 / 失敗 ${failCount} 件`;
-    setStatus(msg, 'warn');
-    showToast(msg, 'warn');
-  }
-}
 
     function isMobileViewport() {
       return window.innerWidth <= 768;
@@ -2432,6 +2425,7 @@
       return score;
     }
 
+    /* 文字数ズレ（全角/半角・空白圧縮）に対応したハイライト描画 */
     function renderHighlightedText(containerEl, rawText, keywords) {
       containerEl.innerHTML = '';
       const text = String(rawText || '');
@@ -2440,19 +2434,40 @@
         return;
       }
 
-      const normText = normalizeText(text);
-      if (normText.length !== text.length) {
-        containerEl.textContent = text;
-        return;
-      }
+      const chars = Array.from(text);
+      const normChars = [];
+      const charIndexMap = [];
 
+      chars.forEach((ch, idx) => {
+        const n = normalizeText(ch);
+        if (n.length > 0) {
+          for (let k = 0; k < n.length; k++) {
+            normChars.push(n[k]);
+            charIndexMap.push(idx);
+          }
+        } else {
+          // 空白文字は正規化で1スペースにまとまるケースを考慮
+          if (normChars.length === 0 || normChars[normChars.length - 1] !== ' ') {
+            normChars.push(' ');
+            charIndexMap.push(idx);
+          }
+        }
+      });
+
+      const normStr = normChars.join('');
       const ranges = [];
+
       keywords.forEach((kw) => {
+        if (!kw) return;
         let pos = 0;
-        while (pos < normText.length) {
-          const found = normText.indexOf(kw, pos);
+        while (pos < normStr.length) {
+          const found = normStr.indexOf(kw, pos);
           if (found === -1) break;
-          ranges.push([found, found + kw.length]);
+          const startRawIdx = charIndexMap[found];
+          const endRawCharIdx = charIndexMap[Math.min(charIndexMap.length - 1, found + kw.length - 1)];
+          if (typeof startRawIdx === 'number' && typeof endRawCharIdx === 'number') {
+            ranges.push([startRawIdx, endRawCharIdx + 1]);
+          }
           pos = found + Math.max(1, kw.length);
         }
       });
@@ -2475,23 +2490,22 @@
       let cursor = 0;
       merged.forEach(([s, e]) => {
         if (s > cursor) {
-          containerEl.appendChild(document.createTextNode(text.slice(cursor, s)));
+          containerEl.appendChild(document.createTextNode(chars.slice(cursor, s).join('')));
         }
         const mark = document.createElement('mark');
         mark.className = 'match-highlight';
-        mark.textContent = text.slice(s, e);
+        mark.textContent = chars.slice(s, e).join('');
         containerEl.appendChild(mark);
         cursor = e;
       });
-      if (cursor < text.length) {
-        containerEl.appendChild(document.createTextNode(text.slice(cursor)));
+      if (cursor < chars.length) {
+        containerEl.appendChild(document.createTextNode(chars.slice(cursor).join('')));
       }
     }
 
     function uniqueValues(arr) {
       return Array.from(new Set((arr || []).map((v) => String(v || '').trim()).filter(Boolean)));
     }
-
     function getIssuerUserUsageMap() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY_ISSUER_USER_USAGE);
@@ -2706,7 +2720,7 @@
           .slice(0, cfg.maxItems || 40)
           .map((x) => x.item);
 
-        const baseTitle = cfg.title || '候補';
+        const baseTitle = typeof cfg.getTitle === 'function' ? cfg.getTitle() : (cfg.title || '候補');
         if (titleEl) {
           titleEl.textContent = `${baseTitle}（${matched.length}件）`;
         }
@@ -2780,7 +2794,8 @@
         blurWithoutScroll(cfg.inputEl);
 
         if (searchInputEl) {
-          searchInputEl.placeholder = cfg.placeholder || `${cfg.title || '候補'}を検索...`;
+          const resolvedTitle = typeof cfg.getTitle === 'function' ? cfg.getTitle() : (cfg.title || '候補');
+          searchInputEl.placeholder = cfg.placeholder || `${resolvedTitle}を検索...`;
           searchInputEl.value = cfg.inputEl.value || '';
         }
 
@@ -2892,6 +2907,7 @@
       maxItems = 30,
       emptyText = '該当する候補がありません（手入力も可能です）',
       sheetTitle = '候補',
+      getSheetTitle = null,
       sheetPlaceholder = 'キーワード・カナで検索...',
       showUserQuickChips = false,
       trackUserUsage = false
@@ -2916,6 +2932,7 @@
         maxItems: Math.max(maxItems, 40),
         emptyText,
         title: sheetTitle,
+        getTitle: getSheetTitle,
         placeholder: sheetPlaceholder,
         showUserQuickChips,
         trackUserUsage
@@ -3226,7 +3243,6 @@
       dropdownControllers.forEach((ctrl) => ctrl.close());
       mobileBottomSheetPicker.close({ syncBackValue: false, blurSearch: true });
     }
-
     function getUserFuriganaList(userName) {
       const cleanUser = String(userName || '').trim();
       if (!cleanUser) return [];
@@ -5236,10 +5252,17 @@
       }
     }
 
+    /* 明細番号変更時はドロップダウンを再生成せずタイトル更新のみ行う */
     function attachItemRowSuggestDropdowns(card) {
       const idx = card.dataset.index;
       const prefix = `item-${idx}-`;
-      destroyDropdownsByPrefix(prefix);
+      if (Array.from(dropdownControllers.keys()).some((k) => k.startsWith(prefix))) {
+        ['maker', 'name', 'detail', 'gloss', 'color', 'size', 'unit', 'remark'].forEach((subKey) => {
+          const ctrl = dropdownControllers.get(`${prefix}${subKey}`);
+          if (ctrl) ctrl.refresh();
+        });
+        return;
+      }
 
       const makerInput = card.querySelector('[data-field="メーカー"]');
       const nameInput = card.querySelector('[data-field="品名"]');
@@ -5257,7 +5280,7 @@
       registerDropdown(`${prefix}maker`, {
         inputEl: makerInput,
         dropdownEl: card.querySelector('[data-suggest="メーカー"]'),
-        sheetTitle: `メーカー${idx}候補`,
+        getSheetTitle: () => `メーカー${card.dataset.index}候補`,
         sheetPlaceholder: 'メーカー名で検索...',
         onBeforeOpen: beforeOpenItemDropdown,
         getItems: () => (catalogState.makers || []).map((m) => ({ label: m })),
@@ -5270,7 +5293,7 @@
       registerDropdown(`${prefix}name`, {
         inputEl: nameInput,
         dropdownEl: card.querySelector('[data-suggest="品名"]'),
-        sheetTitle: `品名${idx}候補`,
+        getSheetTitle: () => `品名${card.dataset.index}候補`,
         sheetPlaceholder: '品名・カナで検索...',
         onBeforeOpen: beforeOpenItemDropdown,
         getItems: (q) =>
@@ -5304,7 +5327,7 @@
       registerDropdown(`${prefix}detail`, {
         inputEl: detailInput,
         dropdownEl: card.querySelector('[data-suggest="詳細"]'),
-        sheetTitle: `詳細${idx}候補`,
+        getSheetTitle: () => `詳細${card.dataset.index}候補`,
         sheetPlaceholder: '詳細で検索...',
         onBeforeOpen: beforeOpenItemDropdown,
         getItems: () => DETAIL_OPTIONS.map((d) => ({ label: d })),
@@ -5316,7 +5339,7 @@
       registerDropdown(`${prefix}gloss`, {
         inputEl: glossInput,
         dropdownEl: card.querySelector('[data-suggest="艶"]'),
-        sheetTitle: `艶${idx}候補`,
+        getSheetTitle: () => `艶${card.dataset.index}候補`,
         sheetPlaceholder: '艶指定で検索...',
         onBeforeOpen: beforeOpenItemDropdown,
         getItems: () => {
@@ -5329,7 +5352,7 @@
       registerDropdown(`${prefix}color`, {
         inputEl: colorInput,
         dropdownEl: card.querySelector('[data-suggest="色"]'),
-        sheetTitle: `色${idx}候補`,
+        getSheetTitle: () => `色${card.dataset.index}候補`,
         sheetPlaceholder: '色番・色名で検索...',
         onBeforeOpen: beforeOpenItemDropdown,
         getItems: () => {
@@ -5342,7 +5365,7 @@
       registerDropdown(`${prefix}size`, {
         inputEl: sizeInput,
         dropdownEl: card.querySelector('[data-suggest="容量"]'),
-        sheetTitle: `容量${idx}候補`,
+        getSheetTitle: () => `容量${card.dataset.index}候補`,
         sheetPlaceholder: '容量・荷姿で検索...',
         onBeforeOpen: beforeOpenItemDropdown,
         getItems: () => {
@@ -5355,7 +5378,7 @@
       registerDropdown(`${prefix}unit`, {
         inputEl: unitInput,
         dropdownEl: card.querySelector('[data-suggest="単位"]'),
-        sheetTitle: `単位${idx}候補`,
+        getSheetTitle: () => `単位${card.dataset.index}候補`,
         sheetPlaceholder: '単位で検索...',
         onBeforeOpen: beforeOpenItemDropdown,
         getItems: () => {
@@ -5368,7 +5391,7 @@
       registerDropdown(`${prefix}remark`, {
         inputEl: remarkInput,
         dropdownEl: card.querySelector('[data-suggest="摘要"]'),
-        sheetTitle: `摘要${idx}候補`,
+        getSheetTitle: () => `摘要${card.dataset.index}候補`,
         sheetPlaceholder: '摘要で検索...',
         onBeforeOpen: beforeOpenItemDropdown,
         getItems: () => REMARK_OPTIONS.map((r) => ({ label: r }))
@@ -5785,9 +5808,6 @@
         }
       });
 
-      for (let i = 1; i <= MAX_ITEMS; i++) {
-        destroyDropdownsByPrefix(`item-${i}-`);
-      }
       cards.forEach((card) => {
         attachItemRowSuggestDropdowns(card);
       });
