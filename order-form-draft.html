@@ -1151,7 +1151,7 @@
                 <button type="button" class="help-btn" data-help-key="directName" aria-label="直送先名称の説明">？</button>
               </div>
               <div class="input-clear-wrap">
-                <input id="directName" name="直送先名称" type="text" autocomplete="off" placeholder="直送先の名称・現場名を入力" />
+                <input id="directName" name="直送先名称" type="text" autocomplete="off" placeholder="直送先名（例：〇〇建設 現場事務所）" />
                 <button type="button" class="field-clear-btn" data-clear-target="directName" data-label="直送先名称" title="直送先名称を削除">×</button>
               </div>
               <div id="directNameSuggestList" class="kana-suggest-dropdown" role="listbox" aria-label="直送先名称候補"></div>
@@ -2219,20 +2219,31 @@
           retrySingleQueueItem(item.orderId);
         });
 
-        const loadBtn = document.createElement('button');
+const loadBtn = document.createElement('button');
         loadBtn.type = 'button';
         loadBtn.className = 'btn-ghost';
         loadBtn.textContent = 'フォームへ戻す';
         loadBtn.disabled = item.state === 'sending';
         loadBtn.addEventListener('click', () => {
-          populateFormFromPayload(p);
-          if (p.mode === 'update' && p.orderId) {
-            setEditMode(p.orderId);
+          const restoredPayload = {
+            ...p,
+            orderId: p.orderId || item.orderId
+          };
+          populateFormFromPayload(restoredPayload);
+          if (restoredPayload.mode === 'update' && restoredPayload.orderId) {
+            setEditMode(restoredPayload.orderId);
           } else {
             setEditMode('');
           }
+          if (restoredPayload.orderId) {
+            saveBackupPayload(restoredPayload, 'restored-from-queue');
+          }
           removePendingQueueItem(item.orderId);
-          setStatus(`未送信キューから注文をフォームへ読み込みました（ID: ${item.orderId}）`);
+          setStatus(
+            `未送信キューから注文をフォームへ読み込みました（ID: ${restoredPayload.orderId || item.orderId}）`,
+            'info'
+          );
+          showToast('未送信キューの内容をフォームへ戻しました', 'info');
         });
 
         const delBtn = document.createElement('button');
@@ -3626,9 +3637,14 @@
 
 function getDirectColumnCandidates(columnName) {
       const out = [];
+      const seenNorm = new Set();
       const add = (val) => {
         const clean = String(val || '').trim();
-        if (clean && !out.includes(clean)) out.push(clean);
+        if (!clean) return;
+        const normKey = normalizeText(clean);
+        if (seenNorm.has(normKey)) return;
+        seenNorm.add(normKey);
+        out.push(clean);
       };
 
       // 1. 端末の直送先控え（name / address / phone）
