@@ -3139,6 +3139,11 @@
           blurTimer = null;
         }
         render();
+        setTimeout(() => {
+          if (!isMobileViewport() && document.activeElement === inputEl && !isOpen) {
+            render();
+          }
+        }, 0);
       };
 
       const handleInput = () => {
@@ -3619,28 +3624,49 @@
       });
     }
 
-    function getDirectNameCandidates() {
+function getDirectColumnCandidates(columnName) {
       const out = [];
       const add = (val) => {
         const clean = String(val || '').trim();
         if (clean && !out.includes(clean)) out.push(clean);
       };
 
-      const selectedUser = resolveCanonicalUserName(userNameInput.value.trim());
-      const orders = catalogState.customerOrders || [];
-
-      if (selectedUser) {
-        orders
-          .filter((o) => normalizeText(o.userName) === normalizeText(selectedUser))
-          .forEach((o) => add(o.siteName));
-        add(selectedUser);
+      // 1. 端末の直送先控え（name / address / phone）
+      const historyFieldMap = {
+        '直送先名称': 'name',
+        '直送住所': 'address',
+        '直送先電話番号': 'phone'
+      };
+      const histKey = historyFieldMap[columnName];
+      if (histKey) {
+        getSavedDirectHistory().forEach((item) => add(item && item[histKey]));
       }
 
-      getSavedDirectHistory().forEach((item) => add(item.name));
-      orders.forEach((o) => {
-        add(o.siteName);
-        add(o.userName);
+      // 2. 直近送信履歴の payload から同じ列名の値を取得
+      getCombinedRecentOrders().forEach((entry) => {
+        const p = entry && entry.payload;
+        if (p && p[columnName] !== undefined) {
+          add(p[columnName]);
+        }
       });
+
+      // 3. マスター（customerOrders）側に同名のキーがあれば参照
+      const catalogKeyMap = {
+        '直送先名称': 'directName',
+        '直送住所': 'directAddress',
+        '直送先電話番号': 'directPhone'
+      };
+      const catKey = catalogKeyMap[columnName];
+      if (catKey) {
+        (catalogState.customerOrders || []).forEach((row) => {
+          if (row && row[catKey] !== undefined) {
+            add(row[catKey]);
+          }
+          if (row && row[columnName] !== undefined) {
+            add(row[columnName]);
+          }
+        });
+      }
 
       return out;
     }
@@ -4653,25 +4679,26 @@ function applyContactAutofill() {
         }
       });
 
-      if (directNameInput) {
+if (directNameInput) {
         registerDropdown('directName', {
           inputEl: directNameInput,
           dropdownEl: document.getElementById('directNameSuggestList'),
           maxItems: 25,
           sheetTitle: '直送先名称',
-          sheetPlaceholder: '直送先名称・現場名で検索...',
-          getItems: () => getDirectNameCandidates().map((n) => ({ label: n, value: n })),
+          sheetPlaceholder: '直送先名称で検索...',
+          getItems: () => getDirectColumnCandidates('直送先名称').map((n) => ({ label: n, value: n })),
           onSelect: (item) => {
             const chosen = item ? (item.value || item.label) : directNameInput.value.trim();
-            const rows = catalogState.customerOrders || [];
-            const matched = rows.find((r) => normalizeText(r.siteName) === normalizeText(chosen));
-            if (matched) {
-              if (matched.siteAddress && directAddressInput && !directAddressInput.value.trim()) {
-                directAddressInput.value = matched.siteAddress;
+            const historyMatch = getSavedDirectHistory().find(
+              (h) => normalizeText(h.name) === normalizeText(chosen)
+            );
+            if (historyMatch) {
+              if (historyMatch.address && directAddressInput) {
+                directAddressInput.value = historyMatch.address;
                 flashAutoField(directAddressInput);
               }
-              if (matched.phone && directPhoneInput && !directPhoneInput.value.trim()) {
-                directPhoneInput.value = matched.phone;
+              if (historyMatch.phone && directPhoneInput) {
+                directPhoneInput.value = historyMatch.phone;
                 flashAutoField(directPhoneInput);
               }
             }
@@ -4683,14 +4710,22 @@ function applyContactAutofill() {
         registerDropdown('directAddress', {
           inputEl: directAddressInput,
           dropdownEl: document.getElementById('directAddressSuggestList'),
-          maxItems: 20,
+          maxItems: 25,
           sheetTitle: '直送住所',
-          sheetPlaceholder: '直送先住所・郵便番号で検索...',
-          getItems: () => {
-            const fromHistory = getSavedDirectHistory().map((h) => h.address);
-            const fromOrders = getAddressesForContext(userNameInput.value.trim(), siteNameInput.value.trim());
-            return uniqueValues([...fromHistory, ...fromOrders]).map((a) => ({ label: a, value: a }));
-          }
+          sheetPlaceholder: '直送住所・郵便番号で検索...',
+          getItems: () => getDirectColumnCandidates('直送住所').map((a) => ({ label: a, value: a }))
+        });
+      }
+
+      const directPhoneSuggestEl = document.getElementById('directPhoneSuggestList');
+      if (directPhoneInput && directPhoneSuggestEl) {
+        registerDropdown('directPhone', {
+          inputEl: directPhoneInput,
+          dropdownEl: directPhoneSuggestEl,
+          maxItems: 25,
+          sheetTitle: '直送先電話番号',
+          sheetPlaceholder: '直送先電話番号で検索...',
+          getItems: () => getDirectColumnCandidates('直送先電話番号').map((p) => ({ label: p, value: p }))
         });
       }
     }
@@ -5310,7 +5345,7 @@ function applyContactAutofill() {
       setStatus(`明細を${direction < 0 ? '上' : '下'}へ移動しました（現在：明細${card.dataset.index}）`);
     }
 
-    function renumberItems() {
+function renumberItems() {
       const cards = Array.from(itemsContainer.querySelectorAll('.item-card'));
       cards.forEach((c, i) => {
         const newIndex = i + 1;
@@ -5324,10 +5359,15 @@ function applyContactAutofill() {
         if (moveDownBtn) moveDownBtn.disabled = i === cards.length - 1;
 
         refreshItemHelpTexts(c);
-      });
 
-      cards.forEach((c) => {
-        attachItemRowSuggestDropdowns(c);
+        if (!itemCardDropdownMap.has(c)) {
+          attachItemRowSuggestDropdowns(c);
+        } else {
+          const ctrlMap = itemCardDropdownMap.get(c);
+          Object.values(ctrlMap || {}).forEach((ctrl) => {
+            if (ctrl && typeof ctrl.refresh === 'function') ctrl.refresh();
+          });
+        }
         applyMakerFilter(c, false);
       });
 
