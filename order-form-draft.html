@@ -3936,40 +3936,43 @@
       }
     }
 
-    function setActiveItemCard(card, { scrollIntoView = false } = {}) {
+    function setActiveItemCard(card, { scrollIntoView = false, collapseOthers = true } = {}) {
       if (!card || !itemsContainer.contains(card)) return;
       activeItemCard = card;
+      setItemCardCollapsed(card, false);
       syncActiveDetailUI();
-      syncItemCardsCollapseByActive();
+
+      if (collapseOthers) {
+        itemsContainer.querySelectorAll('.item-card').forEach((otherCard) => {
+          if (otherCard !== card) {
+            setItemCardCollapsed(otherCard, true);
+          }
+        });
+      }
+
       if (scrollIntoView) {
-        card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        requestAnimationFrame(() => {
+          const rect = card.getBoundingClientRect();
+          const memoRect = lineMemoCardEl ? lineMemoCardEl.getBoundingClientRect() : null;
+          const navRect = (thumbNavBarEl && getComputedStyle(thumbNavBarEl).display !== 'none')
+            ? thumbNavBarEl.getBoundingClientRect()
+            : null;
+          const bottomObstacleTop = Math.min(
+            memoRect ? memoRect.top : window.innerHeight,
+            navRect ? navRect.top : window.innerHeight
+          );
+
+          if (rect.bottom > bottomObstacleTop - 12) {
+            window.scrollBy({
+              top: rect.bottom - (bottomObstacleTop - 12),
+              behavior: 'smooth'
+            });
+          } else if (rect.top < 12) {
+            card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          }
+        });
       }
     }
-
-    itemsContainer.addEventListener('input', (e) => {
-      const card = e.target.closest('.item-card');
-      if (card) refreshItemCardSummary(card);
-    });
-
-    itemsContainer.addEventListener('change', (e) => {
-      const card = e.target.closest('.item-card');
-      if (card) refreshItemCardSummary(card);
-    });
-
-    itemsContainer.addEventListener('focusin', (e) => {
-      const card = e.target.closest('.item-card');
-      if (card) {
-        setActiveItemCard(card, { scrollIntoView: false });
-      }
-    });
-
-    itemsContainer.addEventListener('click', (e) => {
-      if (e.target.closest('.remove-item-btn')) return;
-      const card = e.target.closest('.item-card');
-      if (card) {
-        setActiveItemCard(card, { scrollIntoView: false });
-      }
-    });
 
     function getTargetItemCardForAutofill() {
       syncActiveDetailUI();
@@ -5741,22 +5744,25 @@
 
     function focusItemCardInput(card, { scrollIntoView = true } = {}) {
       if (!card || !itemsContainer.contains(card)) return;
-      setItemCardCollapsed(card, false);
-      setActiveItemCard(card, { scrollIntoView });
+
+      setActiveItemCard(card, { scrollIntoView, collapseOthers: true });
+      syncBottomMemoSpacing();
 
       if (!isMobileViewport()) {
         const preferredInput =
           card.querySelector('[data-field="メーカー"]') ||
           card.querySelector('[data-field="品名"]') ||
           card.querySelector('input, select');
+
         if (preferredInput && typeof preferredInput.focus === 'function') {
-          requestAnimationFrame(() => {
+          setTimeout(() => {
+            if (!itemsContainer.contains(card)) return;
             try {
               preferredInput.focus({ preventScroll: true });
             } catch (err) {
               preferredInput.focus();
             }
-          });
+          }, 50);
         }
       }
     }
