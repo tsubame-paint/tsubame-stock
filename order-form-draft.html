@@ -869,6 +869,40 @@
     .toast.success { background: #15803d; }
     .toast.warn { background: #b45309; }
     .toast.error { background: #dc2626; }
+
+    /* ▼ ここから追加：マスター再読込ボタンの動的表示 */
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .btn-reload-spinner {
+      display: none;
+      width: 12px;
+      height: 12px;
+      margin-right: 6px;
+      border: 2px solid currentColor;
+      border-right-color: transparent;
+      border-radius: 999px;
+      vertical-align: -2px;
+      animation: spin 0.7s linear infinite;
+    }
+
+    #reloadCatalogBtn.is-loading .btn-reload-spinner {
+      display: inline-block;
+    }
+
+    #reloadCatalogBtn.is-success {
+      border-color: #86efac;
+      background: #f0fdf4;
+      color: #15803d;
+    }
+
+    #reloadCatalogBtn.is-error {
+      border-color: #fca5a5;
+      background: #fef2f2;
+      color: #dc2626;
+    }
+    /* ▲ ここまで追加 */
   </style>
 </head>
 <body>
@@ -911,7 +945,10 @@
         <div class="sub">発行者記憶・下部固定LINEメモ・未送信キュー・一括履歴反映・明細並び替え・カナ検索対応</div>
       </div>
       <div class="btn-group">
-        <button type="button" class="btn-ghost" id="reloadCatalogBtn">マスター再読込</button>
+        <button type="button" class="btn-ghost" id="reloadCatalogBtn">
+          <span class="btn-reload-spinner" aria-hidden="true"></span>
+          <span class="btn-reload-label">マスター再読込</span>
+        </button>
       </div>
     </div>
 
@@ -4326,10 +4363,62 @@ function getDirectColumnCandidates(columnName) {
       refreshAllItemProductLists();
       renderCustomerHistoryLookup();
     }
+let catalogFetchSeq = 0;
+    let reloadBtnResetTimer = null;
+
+    function setReloadButtonState(state, text = '') {
+      if (!reloadCatalogBtn) return;
+      const labelEl = reloadCatalogBtn.querySelector('.btn-reload-label');
+
+      if (reloadBtnResetTimer) {
+        clearTimeout(reloadBtnResetTimer);
+        reloadBtnResetTimer = null;
+      }
+
+      reloadCatalogBtn.classList.remove('is-loading', 'is-success', 'is-error');
+      reloadCatalogBtn.disabled = false;
+
+      if (state === 'loading') {
+        reloadCatalogBtn.classList.add('is-loading');
+        reloadCatalogBtn.disabled = true;
+        if (labelEl) labelEl.textContent = text || '再読込中...';
+        return;
+      }
+
+      if (state === 'success') {
+        reloadCatalogBtn.classList.add('is-success');
+        if (labelEl) labelEl.textContent = text || '読込完了';
+        reloadBtnResetTimer = setTimeout(() => {
+          setReloadButtonState('idle');
+        }, 3000);
+        return;
+      }
+
+      if (state === 'error') {
+        reloadCatalogBtn.classList.add('is-error');
+        if (labelEl) labelEl.textContent = text || '読込失敗';
+        reloadBtnResetTimer = setTimeout(() => {
+          setReloadButtonState('idle');
+        }, 3500);
+        return;
+      }
+
+      if (labelEl) labelEl.textContent = 'マスター再読込';
+    }
+
+    function summarizeCatalogCounts() {
+      const makerCount = Array.isArray(catalogState.makers) ? catalogState.makers.length : 0;
+      const productCount = uniqueValues(Object.values(catalogState.productsByMaker || {}).flat()).length;
+      const customerCount = Array.isArray(catalogState.customerOrders) ? catalogState.customerOrders.length : 0;
+      return `メーカー${makerCount} / 品名${productCount} / 顧客行${customerCount}`;
+    }
+
     async function loadCatalogFromGas({ force = false } = {}) {
+      const seq = ++catalogFetchSeq;
       const url = getGasUrl();
       if (!url) {
-        setStatus('送信先URLが設定されていません（オフライン初期値で動作中）');
+        setStatus('送信先URLが設定されていません（オフライン初期値で動作中）', 'warn');
+        setReloadButtonState('error', 'URL未設定');
         renderRecentOrderSelect();
         renderCustomerHistoryLookup();
         return;
@@ -4341,7 +4430,8 @@ function getDirectColumnCandidates(columnName) {
         renderCustomerHistoryLookup();
       }
 
-      setStatus('マスターデータを同期中...');
+      setReloadButtonState('loading', force ? '再読込中...' : '同期中...');
+      setStatus(force ? 'マスターデータを再読込中...' : 'マスターデータを同期中...', 'sending');
       try {
         const sep = url.includes('?') ? '&' : '?';
         const reqUrl = `${url}${sep}action=catalog&deviceId=${encodeURIComponent(deviceId)}&_t=${Date.now()}`;
@@ -4349,6 +4439,7 @@ function getDirectColumnCandidates(columnName) {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
         if (!data || !data.ok) throw new Error(data.error || 'マスター取得失敗');
+        if (seq !== catalogFetchSeq) return;
 
         applyCatalogData(data);
         saveCatalogCache(data);
@@ -4361,15 +4452,29 @@ function getDirectColumnCandidates(columnName) {
           fetchOrdersByIssuerFromGas(currentIssuer);
         }
 
-        setStatus(`マスター同期完了（更新: ${data.updatedAt || '最新'}）`);
+        const countsText = summarizeCatalogCounts();
+        const updatedLabel = data.updatedAt ? `更新: ${data.updatedAt}` : '最新取得';
+        setStatus(`マスター同期完了（${updatedLabel}・${countsText}）`, 'success');
+        setReloadButtonState('success', '読込完了');
+        if (force) {
+          showToast(`マスターを再読込しました（${countsText}）`, 'success');
+        }
       } catch (err) {
+        if (seq !== catalogFetchSeq) return;
+        const errDetail = (err && err.message) ? err.message : '取得失敗';
+
         if (!force && restoreCatalogCache()) {
           refreshGlobalSuggestions();
           refreshAllItemProductLists();
           renderCustomerHistoryLookup();
-          setStatus('キャッシュ済みマスターで動作中（最新同期に失敗）');
+          setStatus(`キャッシュ済みマスターで動作中（同期失敗: ${errDetail}）`, 'warn');
+          setReloadButtonState('error', 'キャッシュ使用');
         } else {
-          setStatus('オフライン初期値で動作中（マスター未同期）');
+          setStatus(`マスター読込エラー（${errDetail}）— オフライン初期値で動作中`, 'error');
+          setReloadButtonState('error', '読込失敗');
+          if (force) {
+            showToast(`マスター再読込に失敗しました: ${errDetail}`, 'error');
+          }
         }
       }
     }
