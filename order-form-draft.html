@@ -5648,7 +5648,7 @@
         const newCard = createItemCard(currentCount + 1, vals);
         card.insertAdjacentElement('afterend', newCard);
         renumberItems();
-        setActiveItemCard(newCard, { scrollIntoView: true });
+        focusItemCardInput(newCard, { scrollIntoView: true });
         setStatus(`明細${card.dataset.index}を複製して明細${newCard.dataset.index}に追加しました`, 'success');
       });
 
@@ -5712,7 +5712,7 @@
         const newCard = createItemCard(currentCount + 1, { 数量: '1', 単位: '缶' });
         card.insertAdjacentElement('afterend', newCard);
         renumberItems();
-        setActiveItemCard(newCard, { scrollIntoView: true });
+        focusItemCardInput(newCard, { scrollIntoView: true });
         setStatus(`明細${card.dataset.index}の下に明細${newCard.dataset.index}を追加しました`);
       });
 
@@ -5737,6 +5737,28 @@
       renumberItems();
       setActiveItemCard(card, { scrollIntoView: true });
       setStatus(`明細を${direction < 0 ? '上' : '下'}へ移動しました（現在：明細${card.dataset.index}）`);
+    }
+
+    function focusItemCardInput(card, { scrollIntoView = true } = {}) {
+      if (!card || !itemsContainer.contains(card)) return;
+      setItemCardCollapsed(card, false);
+      setActiveItemCard(card, { scrollIntoView });
+
+      if (!isMobileViewport()) {
+        const preferredInput =
+          card.querySelector('[data-field="メーカー"]') ||
+          card.querySelector('[data-field="品名"]') ||
+          card.querySelector('input, select');
+        if (preferredInput && typeof preferredInput.focus === 'function') {
+          requestAnimationFrame(() => {
+            try {
+              preferredInput.focus({ preventScroll: true });
+            } catch (err) {
+              preferredInput.focus();
+            }
+          });
+        }
+      }
     }
 
     function addItemRow(initialValues = {}, { setActive = false, scrollIntoView = false, silent = false } = {}) {
