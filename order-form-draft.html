@@ -4140,12 +4140,11 @@
       const targetSlice = records.slice(0, MAX_ITEMS);
       let cards = Array.from(itemsContainer.querySelectorAll('.item-card'));
 
+      const targetCardQueue = [];
       let startCard = getTargetItemCardForAutofill();
       if (!isItemCardEmpty(startCard)) {
         const firstEmpty = cards.find((c) => isItemCardEmpty(c));
-        if (firstEmpty) {
-          startCard = firstEmpty;
-        }
+        if (firstEmpty) startCard = firstEmpty;
       }
       let startIdx = cards.indexOf(startCard);
       if (startIdx < 0) startIdx = 0;
@@ -4155,9 +4154,13 @@
         cards = Array.from(itemsContainer.querySelectorAll('.item-card'));
       }
 
+      for (let i = startIdx; i < cards.length && targetCardQueue.length < targetSlice.length; i++) {
+        targetCardQueue.push(cards[i]);
+      }
+
       let appliedCount = 0;
-      targetSlice.forEach((rec, offset) => {
-        const targetCard = cards[startIdx + offset];
+      targetSlice.slice(0, targetCardQueue.length).forEach((rec, idx) => {
+        const targetCard = targetCardQueue[idx];
         if (!targetCard) return;
         applyHistoryRecordToCard(targetCard, rec, { autoAdvance: false });
         appliedCount += 1;
@@ -4821,14 +4824,9 @@
       const c = normalizeText(currentContact);
 
       if (!u) {
-        siteNameInput.value = '';
-        siteAddressInput.value = '';
         renderCustomerHistoryLookup();
         return;
       }
-
-      siteNameInput.value = '';
-      siteAddressInput.value = '';
 
       const rows = catalogState.customerOrders || [];
       const userRows = rows.filter((r) => {
@@ -5934,38 +5932,47 @@
     }
 
     function clearBasicFields({ keepIssuer = true, keepCustomer = false } = {}) {
-  if (!keepIssuer && issuerInput) {
-    issuerInput.value = '';
-  }
+      if (!keepIssuer && issuerInput) {
+        issuerInput.value = '';
+      }
 
-  if (!keepCustomer) {
-    if (userNameInput) userNameInput.value = '';
-    if (contactPersonInput) contactPersonInput.value = '';
-    if (phoneInput) phoneInput.value = '';
-    if (siteNameInput) siteNameInput.value = '';
-    if (siteAddressInput) siteAddressInput.value = '';
-    if (directNameInput) directNameInput.value = '';
-    if (directAddressInput) directAddressInput.value = '';
-    if (destinationSelect) destinationSelect.value = '貴社';
-    if (deliveryRequestSelect) deliveryRequestSelect.value = '';
-  } else {
-    // 同顧客で連続入力する場合：
-    // 顧客名・担当者・電話番号・現場名・現場住所・直送先などは保持し、
-    // 今回の注文固有の納品指定や手配元などはリセットする
-    if (deliveryRequestSelect) deliveryRequestSelect.value = '';
-    if (orderSourceInput) orderSourceInput.value = '';
-  }
+      if (!keepCustomer) {
+        if (userNameInput) userNameInput.value = '';
+        if (contactPersonInput) contactPersonInput.value = '';
+        if (phoneInput) phoneInput.value = '';
+        if (siteNameInput) siteNameInput.value = '';
+        if (siteAddressInput) siteAddressInput.value = '';
+        if (directNameInput) directNameInput.value = '';
+        if (directAddressInput) directAddressInput.value = '';
+        if (directPhoneInput) directPhoneInput.value = '';
+        if (destinationSelect) destinationSelect.value = '貴社';
+        if (deliveryRequestSelect) deliveryRequestSelect.value = '';
+        if (orderSourceInput) orderSourceInput.value = '';
+        syncDirectDeliveryVisibility({ clearWhenHidden: true });
+      } else {
+        // 同顧客で連続入力する場合：
+        // 顧客名・担当者・電話番号・現場名・現場住所・直送先などは保持し、
+        // 今回の注文固有の納品指定や手配元などはリセットする
+        if (deliveryRequestSelect) deliveryRequestSelect.value = '';
+        if (orderSourceInput) orderSourceInput.value = '';
+        syncDirectDeliveryVisibility({ clearWhenHidden: false });
+      }
 
-  const deliveryDateEl = document.getElementById('deliveryDate');
-  const deliveryTimeEl = document.getElementById('deliveryTime');
-  if (deliveryDateEl) deliveryDateEl.value = '';
-  if (deliveryTimeEl) deliveryTimeEl.value = '';
-}
+      const deliveryDateEl = document.getElementById('deliveryDate');
+      const deliveryTimeEl = document.getElementById('deliveryTime');
+      const etcNoteEl = document.getElementById('etcNote');
+      if (deliveryDateEl) deliveryDateEl.value = '';
+      if (deliveryTimeEl) deliveryTimeEl.value = '';
+      if (!keepCustomer && etcNoteEl) etcNoteEl.value = '';
+    }
 
     function resetFormAfterSubmit({ keepCustomer = false } = {}) {
       clearBasicFields({ keepIssuer: true, keepCustomer });
       resetAllItemsToSingleRow();
       setEditMode('');
+      if (keepCustomer) {
+        renderCustomerHistoryLookup();
+      }
       if (keepLineMemoOnSubmitCheck && !keepLineMemoOnSubmitCheck.checked && lineMemoAreaEl) {
         lineMemoAreaEl.value = '';
         saveLineMemoState();
@@ -6088,89 +6095,6 @@
       }
 
       resetFormAfterSubmit({ keepCustomer: shouldKeepCustomer });
-      const ZIP_CACHE_PREFIX = 'tsubame_zip_cache_v1_';
-const ZIP_CACHE_TTL_MS = 1000 * 60 * 60 * 24 * 30; // 30日
-
-function getCachedAddress(zip) {
-  try {
-    const raw = localStorage.getItem(ZIP_CACHE_PREFIX + zip);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    if (!parsed || !parsed.address || Date.now() - parsed.savedAt > ZIP_CACHE_TTL_MS) {
-      localStorage.removeItem(ZIP_CACHE_PREFIX + zip);
-      return null;
-    }
-    return parsed.address;
-  } catch (_) {
-    return null;
-  }
-}
-
-function setCachedAddress(zip, address) {
-  try {
-    localStorage.setItem(
-      ZIP_CACHE_PREFIX + zip,
-      JSON.stringify({ address, savedAt: Date.now() })
-    );
-  } catch (_) {}
-}
-
-async function lookupZipcode(zipValue, targetInput = siteAddressInput, { timeoutMs = 4000 } = {}) {
-  const cleanZip = String(zipValue || '').replace(/[^0-9]/g, '');
-  if (cleanZip.length !== 7) {
-    if (typeof showToast === 'function') {
-      showToast('郵便番号は7桁で入力してください', 'error');
-    }
-    return null;
-  }
-
-  const cached = getCachedAddress(cleanZip);
-  if (cached) {
-    if (targetInput && !targetInput.value.trim()) {
-      targetInput.value = cached;
-    }
-    return cached;
-  }
-
-  const controller = new AbortController();
-  const timerId = setTimeout(() => controller.abort(), timeoutMs);
-
-  try {
-    const url = `https://zipcloud.ibsnet.co.jp/api/search?zipcode=${encodeURIComponent(cleanZip)}`;
-    const response = await fetch(url, { signal: controller.signal });
-    if (!response.ok) {
-      throw new Error(`HTTP ${response.status}`);
-    }
-
-    const data = await response.json();
-    if (data.status !== 200 || !Array.isArray(data.results) || data.results.length === 0) {
-      if (typeof showToast === 'function') {
-        showToast('該当する住所が見つかりませんでした（手入力で続行できます）', 'error');
-      }
-      return null;
-    }
-
-    const r = data.results[0];
-    const address = `${r.address1 || ''}${r.address2 || ''}${r.address3 || ''}`;
-    setCachedAddress(cleanZip, address);
-
-    if (targetInput && !targetInput.value.trim()) {
-      targetInput.value = address;
-    }
-    return address;
-  } catch (err) {
-    if (typeof showToast === 'function') {
-      if (err && err.name === 'AbortError') {
-        showToast('住所検索がタイムアウトしました。手入力で続行できます', 'error');
-      } else {
-        showToast('住所検索に接続できませんでした。手入力で続行できます', 'error');
-      }
-    }
-    return null;
-  } finally {
-    clearTimeout(timerId);
-  }
-}
 
       if (!gasUrl) {
         saveBackupPayload(payload, 'no-gas-url');
