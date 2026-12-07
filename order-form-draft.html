@@ -5715,11 +5715,17 @@ function renumberItems() {
       const timeEl = document.getElementById('deliveryTime');
 
       if (presetKey === 'stock') {
+        if (userNameInput) {
+          userNameInput.value = '在庫';
+          flashAutoField(userNameInput);
+          const activeIssuer = issuerInput ? issuerInput.value.trim() : '';
+          if (activeIssuer) {
+            recordIssuerUserUsage(activeIssuer, '在庫');
+          }
+          renderCustomerHistoryLookup();
+        }
         destinationSelect.value = '貴社';
         syncDirectDeliveryVisibility({ clearWhenHidden: true });
-        if (!etcEl.value.includes('在庫')) {
-          etcEl.value = etcEl.value ? `${etcEl.value} / 在庫` : '在庫';
-        }
       } else if (presetKey === 'company-direct') {
         destinationSelect.value = '貴社直送';
         syncDirectDeliveryVisibility({ clearWhenHidden: true });
