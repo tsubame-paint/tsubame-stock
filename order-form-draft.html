@@ -5636,6 +5636,21 @@ function renumberItems() {
         timeEl.value = 'AM';
       }
     }
+    orderForm.addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter' || e.isComposing) return;
+
+  const target = e.target;
+  if (!target) return;
+
+  // 複数行メモ（textarea）は改行を許可
+  if (target.tagName === 'TEXTAREA') return;
+
+  // 「フォーム送信」ボタン自体を Enter で押した場合は送信を許可
+  if (target.tagName === 'BUTTON' && target.type === 'submit') return;
+
+  // その他の入力欄やボタンでの Enter によるフォーム送信をブロック
+  e.preventDefault();
+});
 orderForm.addEventListener('submit', (e) => {
   e.preventDefault();
   closeAllSuggestDropdowns();
