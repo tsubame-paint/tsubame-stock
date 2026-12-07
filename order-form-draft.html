@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>受注フォーム（GAS連動・v5.5）</title>
+  <title>受注フォーム（GAS連動・v5.6）</title>
   <style>
     :root {
       --bg: #f1f5f9;
@@ -870,7 +870,7 @@
     .toast.warn { background: #b45309; }
     .toast.error { background: #dc2626; }
 
-    /* ▼ ここから追加：マスター再読込ボタンの動的表示 */
+    /* マスター再読込ボタンの動的表示 */
     @keyframes spin {
       to { transform: rotate(360deg); }
     }
@@ -904,85 +904,84 @@
     }
 
     /* 片手操作用：下部親指ナビバー（LINE貼り付けメモのすぐ上に配置） */
-.thumb-nav-bar {
-  position: fixed;
-  left: 50%;
-  bottom: var(--thumb-nav-bottom, 128px);
-  transform: translateX(-50%);
-  width: min(1080px, calc(100% - 24px));
-  z-index: 740;
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 6px;
-  padding: 6px 8px;
-  background: rgba(255, 255, 255, 0.96);
-  backdrop-filter: blur(8px);
-  border: 1px solid #93c5fd;
-  border-radius: 10px;
-  box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.12);
-}
-@media (max-width: 640px) {
-  .thumb-nav-bar {
-    width: calc(100% - 12px);
-    padding: 5px 6px;
-    gap: 5px;
-  }
-}
-.thumb-nav-btn {
-  padding: 7px 6px;
-  border-radius: 7px;
-  border: 1px solid #cbd5e1;
-  background: #f8fafc;
-  color: #0f172a;
-  font-size: 12px;
-  font-weight: 700;
-  white-space: nowrap;
-}
-.thumb-nav-btn:active,
-.thumb-nav-btn.is-active {
-  background: var(--primary);
-  border-color: var(--primary);
-  color: #ffffff;
-}
+    .thumb-nav-bar {
+      position: fixed;
+      left: 50%;
+      bottom: var(--thumb-nav-bottom, 128px);
+      transform: translateX(-50%);
+      width: min(1080px, calc(100% - 24px));
+      z-index: 740;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 6px;
+      padding: 6px 8px;
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(8px);
+      border: 1px solid #93c5fd;
+      border-radius: 10px;
+      box-shadow: 0 -4px 16px rgba(15, 23, 42, 0.12);
+    }
+    @media (max-width: 640px) {
+      .thumb-nav-bar {
+        width: calc(100% - 12px);
+        padding: 5px 6px;
+        gap: 5px;
+      }
+    }
+    .thumb-nav-btn {
+      padding: 7px 6px;
+      border-radius: 7px;
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      color: #0f172a;
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .thumb-nav-btn:active,
+    .thumb-nav-btn.is-active {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #ffffff;
+    }
 
-/* カード折りたたみ用 */
-.card-body-collapsible.is-collapsed {
-  display: none;
-}
+    /* カード折りたたみ用 */
+    .card-body-collapsible.is-collapsed {
+      display: none;
+    }
 
-/* 明細1行サマリー表示（非アクティブ・折りたたみ時） */
-.item-card.is-collapsed {
-  padding: 9px 12px;
-  background: #ffffff;
-}
-.item-card.is-collapsed .item-row-upper,
-.item-card.is-collapsed .item-row-lower,
-.item-card.is-collapsed .item-footer-actions {
-  display: none;
-}
-.item-card.is-collapsed .item-top {
-  margin-bottom: 0;
-}
-.item-summary-line {
-  display: none;
-  font-size: 12px;
-  color: #334155;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  max-width: 100%;
-}
-.item-card.is-collapsed .item-summary-line {
-  display: block;
-}
-.item-header-main {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-  flex: 1 1 auto;
-}
-    /* ▲ ここまで追加 */
+    /* 明細1行サマリー表示（非アクティブ・折りたたみ時） */
+    .item-card.is-collapsed {
+      padding: 9px 12px;
+      background: #ffffff;
+    }
+    .item-card.is-collapsed .item-row-upper,
+    .item-card.is-collapsed .item-row-lower,
+    .item-card.is-collapsed .item-footer-actions {
+      display: none;
+    }
+    .item-card.is-collapsed .item-top {
+      margin-bottom: 0;
+    }
+    .item-summary-line {
+      display: none;
+      font-size: 12px;
+      color: #334155;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 100%;
+    }
+    .item-card.is-collapsed .item-summary-line {
+      display: block;
+    }
+    .item-header-main {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+      flex: 1 1 auto;
+    }
   </style>
 </head>
 <body>
@@ -1021,7 +1020,7 @@
   <div class="container">
     <div class="topbar">
       <div>
-        <h1>受注フォーム（GAS連動・v5.5）</h1>
+        <h1>受注フォーム（GAS連動・v5.6）</h1>
         <div class="sub">発行者記憶・下部固定LINEメモ・未送信キュー・一括履歴反映・明細並び替え・カナ検索対応</div>
       </div>
       <div class="btn-group">
@@ -1087,6 +1086,7 @@
           </div>
         </div>
       </div>
+
       <!-- 1. 基本・納品情報 -->
       <div class="card" id="basicInfoCard">
         <div class="card-head">
@@ -1301,6 +1301,7 @@
                 <input id="directPhone" name="直送先電話番号" type="tel" autocomplete="off" placeholder="直送先の電話番号を入力" />
                 <button type="button" class="field-clear-btn" data-clear-target="directPhone" data-label="直送先電話番号" title="直送先電話番号を削除">×</button>
               </div>
+              <div id="directPhoneSuggestList" class="kana-suggest-dropdown" role="listbox" aria-label="直送先電話番号候補"></div>
               <div class="field-help-box" data-help-for="directPhone"></div>
             </div>
           </div>
@@ -1326,7 +1327,6 @@
           <button type="button" class="chip" data-preset="tomorrow-am">明日AM</button>
         </div>
       </div>
-
       <!-- 2. 受注明細 -->
       <div class="card" id="itemsSectionCard">
         <div class="card-head">
@@ -1414,8 +1414,9 @@
       </div>
     </div>
   </div>
+
   <script>
-    const FORM_VERSION = '5.5';
+    const FORM_VERSION = '5.6';
     const MAX_ITEMS = 6;
     const ITEM_FIELDS = ['メーカー', '品名', '詳細', '艶', '色', '容量', '数量', '単位', '摘要'];
     const DETAIL_OPTIONS = ['生ネタサンプル', '塗板', 'カタログ', '見本帳'];
@@ -1459,7 +1460,7 @@
       '品名': 'ひらがな・カタカナ・半角カナでも候補が絞り込まれます。過去の注文履歴がある品名は、ユーザー・現場優先で艶・色・容量・単位が自動反映されます。',
       '詳細': '「生ネタサンプル」「塗板」「カタログ」「見本帳」などを選択・入力します。「塗板」は容量20×30・単位枚、「カタログ」「見本帳」は容量空白・単位部が自動設定され、空にすると連動リセットされます。',
       '艶': '艶指定（例：5F、艶有、艶消し、クリヤーなど）を入力・選択します。',
-      '色': '色番・色名（例：SR-178、白、N-90など）を入力・選択します。',
+      '色': '色番・色名（例：SR-178、白、N-95など）を入力・選択します。',
       '容量': '荷姿・容量（例：15kg、16L、4kg、20×30など）を入力・選択します。',
       '数量': '1を基準に「−」「＋」ボタンで1ずつ増減できます（最小値1固定・直接入力や全選択にも対応）。',
       '単位': '「缶」「本」「袋」「ケース」「枚」「部」などの単位を入力・選択します（初期値は「缶」）。',
@@ -1594,7 +1595,6 @@
       furiganaByUser: { ...FALLBACK_DATA.furiganaByUser }
     };
 
-    let lastSyncedIssuerKey = '';
     let editingOrderId = '';
     let activeItemCard = null;
     let remoteIssuerOrders = [];
@@ -1630,6 +1630,49 @@
     const keepLineMemoOnSubmitCheck = document.getElementById('keepLineMemoOnSubmitCheck');
     const lineMemoStatusEl = document.getElementById('lineMemoStatus');
 
+    const thumbNavBarEl = document.getElementById('thumbNavBar');
+    const editHistoryHeadEl = document.getElementById('editHistoryHead');
+    const editHistoryBodyEl = document.getElementById('editHistoryBody');
+    const toggleEditHistoryBtn = document.getElementById('toggleEditHistoryBtn');
+
+    const editHistoryCard = document.getElementById('editHistoryCard');
+    const recentOrderFilterInput = document.getElementById('recentOrderFilter');
+    const clearRecentOrderFilterBtn = document.getElementById('clearRecentOrderFilterBtn');
+    const recentOrderSelect = document.getElementById('recentOrderSelect');
+    const editModeBadge = document.getElementById('editModeBadge');
+    const exitEditModeBtn = document.getElementById('exitEditModeBtn');
+    const submitBtn = document.getElementById('submitBtn');
+
+    const issuerInput = document.getElementById('issuer');
+    const userNameInput = document.getElementById('userName');
+    const contactPersonInput = document.getElementById('contactPerson');
+    const phoneInput = document.getElementById('phone');
+    const siteNameInput = document.getElementById('siteName');
+    const siteAddressInput = document.getElementById('siteAddress');
+    const destinationSelect = document.getElementById('destination');
+    const deliveryRequestSelect = document.getElementById('deliveryRequest');
+    const orderSourceInput = document.getElementById('orderSource');
+
+    const directDeliveryFieldsEl = document.getElementById('directDeliveryFields');
+    const directNameInput = document.getElementById('directName');
+    const directAddressInput = document.getElementById('directAddress');
+    const directPhoneInput = document.getElementById('directPhone');
+    const savedDirectPresetSelect = document.getElementById('savedDirectPresetSelect');
+    const copyFromSiteBtn = document.getElementById('copyFromSiteBtn');
+
+    const customerHistoryTitleEl = document.getElementById('customerHistoryTitle');
+    const activeDetailTargetBadgeEl = document.getElementById('activeDetailTargetBadge');
+    const customerHistoryFilterEl = document.getElementById('customerHistoryFilter');
+    const customerHistoryListEl = document.getElementById('customerHistoryList');
+
+    const itemsContainer = document.getElementById('itemsContainer');
+    const resetAllItemsBtn = document.getElementById('resetAllItemsBtn');
+    const clearBasicBtn = document.getElementById('clearBasicBtn');
+    const statusText = document.getElementById('statusText');
+    const orderForm = document.getElementById('orderForm');
+
+    const deviceId = getOrCreateDeviceId();
+
     function escapeHtml(str) {
       return String(str || '')
         .replace(/&/g, '&amp;')
@@ -1648,12 +1691,6 @@
         el.classList.remove('is-auto-flash');
       }, 900);
     }
-
-    /* 下部固定LINEメモの高さに合わせて本文下部の余白を自動調整 */
-    const thumbNavBarEl = document.getElementById('thumbNavBar');
-    const editHistoryHeadEl = document.getElementById('editHistoryHead');
-    const editHistoryBodyEl = document.getElementById('editHistoryBody');
-    const toggleEditHistoryBtn = document.getElementById('toggleEditHistoryBtn');
 
     function syncBottomMemoSpacing() {
       if (!lineMemoCardEl) return;
@@ -1724,6 +1761,29 @@
       });
     }
 
+    function getOrCreateDeviceId() {
+      let id = '';
+      try {
+        id = (localStorage.getItem(STORAGE_KEY_DEVICE_ID) || '').trim();
+        if (!id) {
+          id = 'dev-' + Math.random().toString(36).slice(2, 10);
+          localStorage.setItem(STORAGE_KEY_DEVICE_ID, id);
+        }
+      } catch (e) {
+        id = 'dev-temp';
+      }
+      return id;
+    }
+
+    function getGasUrl() {
+      let savedUrl = '';
+      try {
+        savedUrl = (localStorage.getItem(STORAGE_KEY_GAS_URL) || '').trim();
+      } catch (e) {
+        savedUrl = '';
+      }
+      return savedUrl || DEFAULT_GAS_URL.trim();
+    }
     function updateLineMemoStatus() {
       if (!lineMemoStatusEl || !lineMemoAreaEl) return;
       const len = String(lineMemoAreaEl.value || '').length;
@@ -1980,9 +2040,6 @@
       return candidates.slice(0, 16);
     }
 
-    // =========================================================
-    // 郵便番号 ⇔ 住所 相互検索・付与（ZipCloud API使用）
-    // =========================================================
     const ZIPCLOUD_API_URL = 'https://zipcloud.ibsnet.co.jp/api/search';
 
     function formatZipCode_(raw7Digits) {
@@ -2265,7 +2322,7 @@
       }
       window.addEventListener('resize', syncBottomMemoSpacing);
     }
-    /* 未送信キュー管理 */
+
     function getPendingQueue() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY_PENDING_QUEUE);
@@ -2289,9 +2346,7 @@
       if (!payload || typeof payload !== 'object') return '';
       const existing = String(payload.orderId || '').trim();
       if (existing) return existing;
-      const generated = typeof generateClientOrderId === 'function'
-        ? generateClientOrderId()
-        : `ORD-${Date.now()}-${Math.floor(100 + Math.random() * 900)}`;
+      const generated = generateClientOrderId();
       payload.orderId = generated;
       return generated;
     }
@@ -2411,7 +2466,7 @@
           retrySingleQueueItem(item.orderId);
         });
 
-const loadBtn = document.createElement('button');
+        const loadBtn = document.createElement('button');
         loadBtn.type = 'button';
         loadBtn.className = 'btn-ghost';
         loadBtn.textContent = 'フォームへ戻す';
@@ -2632,7 +2687,6 @@ const loadBtn = document.createElement('button');
       return score;
     }
 
-    /* 文字数ズレ（全角/半角・空白圧縮）に対応したハイライト描画 */
     function renderHighlightedText(containerEl, rawText, keywords) {
       containerEl.innerHTML = '';
       const text = String(rawText || '');
@@ -2712,6 +2766,7 @@ const loadBtn = document.createElement('button');
     function uniqueValues(arr) {
       return Array.from(new Set((arr || []).map((v) => String(v || '').trim()).filter(Boolean)));
     }
+
     function getIssuerUserUsageMap() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY_ISSUER_USER_USAGE);
@@ -3461,19 +3516,11 @@ const loadBtn = document.createElement('button');
       }
     }
 
-    function destroyDropdownsByPrefix(prefix) {
-      Array.from(dropdownControllers.keys()).forEach((key) => {
-        if (key.startsWith(prefix)) {
-          dropdownControllers.get(key).destroy();
-          dropdownControllers.delete(key);
-        }
-      });
-    }
-
     function closeAllSuggestDropdowns() {
       dropdownControllers.forEach((ctrl) => ctrl.close());
       mobileBottomSheetPicker.close({ syncBackValue: false, blurSearch: true });
     }
+
     function getUserFuriganaList(userName) {
       const cleanUser = String(userName || '').trim();
       if (!cleanUser) return [];
@@ -3712,68 +3759,6 @@ const loadBtn = document.createElement('button');
       }
     }
 
-    function getOrCreateDeviceId() {
-      let id = '';
-      try {
-        id = (localStorage.getItem(STORAGE_KEY_DEVICE_ID) || '').trim();
-        if (!id) {
-          id = 'dev-' + Math.random().toString(36).slice(2, 10);
-          localStorage.setItem(STORAGE_KEY_DEVICE_ID, id);
-        }
-      } catch (e) {
-        id = 'dev-temp';
-      }
-      return id;
-    }
-
-    function getGasUrl() {
-      let savedUrl = '';
-      try {
-        savedUrl = (localStorage.getItem(STORAGE_KEY_GAS_URL) || '').trim();
-      } catch (e) {
-        savedUrl = '';
-      }
-      return savedUrl || DEFAULT_GAS_URL.trim();
-    }
-
-    const deviceId = getOrCreateDeviceId();
-
-    const editHistoryCard = document.getElementById('editHistoryCard');
-    const recentOrderFilterInput = document.getElementById('recentOrderFilter');
-    const clearRecentOrderFilterBtn = document.getElementById('clearRecentOrderFilterBtn');
-    const recentOrderSelect = document.getElementById('recentOrderSelect');
-    const editModeBadge = document.getElementById('editModeBadge');
-    const exitEditModeBtn = document.getElementById('exitEditModeBtn');
-    const submitBtn = document.getElementById('submitBtn');
-
-    const issuerInput = document.getElementById('issuer');
-    const userNameInput = document.getElementById('userName');
-    const contactPersonInput = document.getElementById('contactPerson');
-    const phoneInput = document.getElementById('phone');
-    const siteNameInput = document.getElementById('siteName');
-    const siteAddressInput = document.getElementById('siteAddress');
-    const destinationSelect = document.getElementById('destination');
-    const deliveryRequestSelect = document.getElementById('deliveryRequest');
-    const orderSourceInput = document.getElementById('orderSource');
-
-    const directDeliveryFieldsEl = document.getElementById('directDeliveryFields');
-    const directNameInput = document.getElementById('directName');
-    const directAddressInput = document.getElementById('directAddress');
-    const directPhoneInput = document.getElementById('directPhone');
-    const savedDirectPresetSelect = document.getElementById('savedDirectPresetSelect');
-    const copyFromSiteBtn = document.getElementById('copyFromSiteBtn');
-
-    const customerHistoryTitleEl = document.getElementById('customerHistoryTitle');
-    const activeDetailTargetBadgeEl = document.getElementById('activeDetailTargetBadge');
-    const customerHistoryFilterEl = document.getElementById('customerHistoryFilter');
-    const customerHistoryListEl = document.getElementById('customerHistoryList');
-
-    const itemsContainer = document.getElementById('itemsContainer');
-    const resetAllItemsBtn = document.getElementById('resetAllItemsBtn');
-    const clearBasicBtn = document.getElementById('clearBasicBtn');
-    const statusText = document.getElementById('statusText');
-    const orderForm = document.getElementById('orderForm');
-
     function getSavedDirectHistory() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY_DIRECT_HISTORY);
@@ -3827,7 +3812,7 @@ const loadBtn = document.createElement('button');
       });
     }
 
-function getDirectColumnCandidates(columnName) {
+    function getDirectColumnCandidates(columnName) {
       const out = [];
       const seenNorm = new Set();
       const add = (val) => {
@@ -3839,7 +3824,6 @@ function getDirectColumnCandidates(columnName) {
         out.push(clean);
       };
 
-      // 1. 端末の直送先控え（name / address / phone）
       const historyFieldMap = {
         '直送先名称': 'name',
         '直送住所': 'address',
@@ -3850,7 +3834,6 @@ function getDirectColumnCandidates(columnName) {
         getSavedDirectHistory().forEach((item) => add(item && item[histKey]));
       }
 
-      // 2. 直近送信履歴の payload から同じ列名の値を取得
       getCombinedRecentOrders().forEach((entry) => {
         const p = entry && entry.payload;
         if (p && p[columnName] !== undefined) {
@@ -3858,7 +3841,6 @@ function getDirectColumnCandidates(columnName) {
         }
       });
 
-      // 3. マスター（customerOrders）側に同名のキーがあれば参照
       const catalogKeyMap = {
         '直送先名称': 'directName',
         '直送住所': 'directAddress',
@@ -3941,6 +3923,11 @@ function getDirectColumnCandidates(columnName) {
       cards.forEach((card) => {
         const isCurrent = card === activeItemCard;
         card.classList.toggle('is-active', isCurrent);
+        const setTargetBtn = card.querySelector('.set-target-btn');
+        if (setTargetBtn) {
+          setTargetBtn.disabled = isCurrent;
+          setTargetBtn.textContent = isCurrent ? '反映先中' : '反映先に指定';
+        }
       });
 
       if (activeDetailTargetBadgeEl) {
@@ -3963,6 +3950,7 @@ function getDirectColumnCandidates(columnName) {
       const card = e.target.closest('.item-card');
       if (card) refreshItemCardSummary(card);
     });
+
     itemsContainer.addEventListener('change', (e) => {
       const card = e.target.closest('.item-card');
       if (card) refreshItemCardSummary(card);
@@ -4129,6 +4117,7 @@ function getDirectColumnCandidates(columnName) {
 
       applyMakerFilter(card, false);
       applyProductHistoryFilter(card, false);
+      refreshItemCardSummary(card);
 
       const appliedIndex = card.dataset.index;
       if (autoAdvance) {
@@ -4477,191 +4466,142 @@ function getDirectColumnCandidates(columnName) {
     }
 
     function populateFormFromPayload(p) {
-  if (!p) return;
+      if (!p) return;
 
-  if (p['発行者']) {
-    issuerInput.value = p['発行者'];
-  }
-  userNameInput.value = p['ユーザー名'] || '';
-  contactPersonInput.value = p['担当者'] || '';
-  phoneInput.value = p['電話番号'] || '';
-  siteNameInput.value = p['現場名'] || '';
-  siteAddressInput.value = p['現場住所'] || '';
-
-  const rawDate = String(p['希望納期'] || '').replace(/\//g, '-');
-  document.getElementById('deliveryDate').value = /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : '';
-  document.getElementById('deliveryTime').value = p['納期時間帯'] || '';
-  destinationSelect.value = p['届け先'] || '貴社';
-  setDeliveryRequestSelectValue(p['配達依頼'] || '');
-  orderSourceInput.value = p['発注先'] || '';
-  if (directNameInput) directNameInput.value = p['直送先名称'] || '';
-  if (directAddressInput) directAddressInput.value = p['直送住所'] || '';
-  if (directPhoneInput) directPhoneInput.value = p['直送先電話番号'] || '';
-  syncDirectDeliveryVisibility({ clearWhenHidden: false });
-  document.getElementById('etcNote').value = p['etc.'] || '';
-
-  const rows = [];
-  for (let i = 1; i <= MAX_ITEMS; i++) {
-    const rowObj = {};
-    let hasAny = false;
-    ITEM_FIELDS.forEach((field) => {
-      const val = p[`${field}${i}`] ?? '';
-      rowObj[field] = val;
-      if (String(val).trim() !== '' && !(field === '数量' && String(val) === '1')) {
-        hasAny = true;
+      if (p['発行者']) {
+        issuerInput.value = p['発行者'];
       }
-    });
-    if (i === 1 || hasAny || String(p[`品名${i}`] || '').trim() !== '') {
-      rows.push(rowObj);
+      userNameInput.value = p['ユーザー名'] || '';
+      contactPersonInput.value = p['担当者'] || '';
+      phoneInput.value = p['電話番号'] || '';
+      siteNameInput.value = p['現場名'] || '';
+      siteAddressInput.value = p['現場住所'] || '';
+
+      const rawDate = String(p['希望納期'] || '').replace(/\//g, '-');
+      document.getElementById('deliveryDate').value = /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : '';
+      document.getElementById('deliveryTime').value = p['納期時間帯'] || '';
+      destinationSelect.value = p['届け先'] || '貴社';
+      setDeliveryRequestSelectValue(p['配達依頼'] || '');
+      orderSourceInput.value = p['発注先'] || '';
+      if (directNameInput) directNameInput.value = p['直送先名称'] || '';
+      if (directAddressInput) directAddressInput.value = p['直送住所'] || '';
+      if (directPhoneInput) directPhoneInput.value = p['直送先電話番号'] || '';
+      syncDirectDeliveryVisibility({ clearWhenHidden: false });
+      document.getElementById('etcNote').value = p['etc.'] || '';
+
+      const rows = [];
+      for (let i = 1; i <= MAX_ITEMS; i++) {
+        const rowObj = {};
+        let hasAny = false;
+        ITEM_FIELDS.forEach((field) => {
+          const val = p[`${field}${i}`] ?? '';
+          rowObj[field] = val;
+          if (String(val).trim() !== '' && !(field === '数量' && String(val) === '1')) {
+            hasAny = true;
+          }
+        });
+        if (i === 1 || hasAny || String(p[`品名${i}`] || '').trim() !== '') {
+          rows.push(rowObj);
+        }
+      }
+
+      Array.from(itemsContainer.querySelectorAll('.item-card')).forEach((c) => destroyCardDropdowns(c));
+      itemsContainer.innerHTML = '';
+      activeItemCard = null;
+      (rows.length ? rows : [{ 数量: '1', 単位: '缶' }]).forEach((r, idx) => {
+        const card = createItemCard(idx + 1, r);
+        itemsContainer.appendChild(card);
+        if (idx === 0) activeItemCard = card;
+      });
+      renumberItems();
+      setActiveItemCard(activeItemCard, { scrollIntoView: false });
+      refreshGlobalSuggestions();
+      refreshAllItemProductLists();
+      renderCustomerHistoryLookup();
     }
-  }
 
-  Array.from(itemsContainer.querySelectorAll('.item-card')).forEach((c) => destroyCardDropdowns(c));
-  itemsContainer.innerHTML = '';
-  activeItemCard = null;
-  (rows.length ? rows : [{ 数量: '1', 単位: '缶' }]).forEach((r, idx) => {
-    const card = createItemCard(idx + 1, r);
-    itemsContainer.appendChild(card);
-    if (idx === 0) activeItemCard = card;
-  });
-  renumberItems();
-  syncActiveDetailUI();
-  refreshGlobalSuggestions();
-  refreshAllItemProductLists();
-  renderCustomerHistoryLookup();
-}
+    function buildItemSummaryText(card) {
+      if (!card) return '';
+      const idx = card.dataset.index || '';
+      const maker = String((card.querySelector('[data-field="メーカー"]') || {}).value || '').trim();
+      const name = String((card.querySelector('[data-field="品名"]') || {}).value || '').trim();
+      const color = String((card.querySelector('[data-field="色"]') || {}).value || '').trim();
+      const size = String((card.querySelector('[data-field="容量"]') || {}).value || '').trim();
+      const qty = String((card.querySelector('[data-field="数量"]') || {}).value || '1').trim();
+      const unit = String((card.querySelector('[data-field="単位"]') || {}).value || '缶').trim();
+      const remark = String((card.querySelector('[data-field="摘要"]') || {}).value || '').trim();
 
-function buildItemSummaryText(card) {
-  if (!card) return '';
-  const idx = card.dataset.index || '';
-  const maker = String((card.querySelector('[data-field="メーカー"]') || {}).value || '').trim();
-  const name = String((card.querySelector('[data-field="品名"]') || {}).value || '').trim();
-  const color = String((card.querySelector('[data-field="色"]') || {}).value || '').trim();
-  const size = String((card.querySelector('[data-field="容量"]') || {}).value || '').trim();
-  const qty = String((card.querySelector('[data-field="数量"]') || {}).value || '1').trim();
-  const unit = String((card.querySelector('[data-field="単位"]') || {}).value || '缶').trim();
-  const remark = String((card.querySelector('[data-field="摘要"]') || {}).value || '').trim();
+      const body = [maker, name, color, size].filter(Boolean).join(' / ');
+      const qtyUnit = (body || remark) ? `${qty || '1'}${unit || '缶'}` : '未入力';
+      return `明細${idx}: ${body || '（品名未入力）'} — ${qtyUnit}${remark ? ` [${remark}]` : ''}`;
+    }
 
-  const body = [maker, name, color, size].filter(Boolean).join(' / ');
-  const qtyUnit = (body || remark) ? `${qty || '1'}${unit || '缶'}` : '未入力';
-  return `明細${idx}: ${body || '（品名未入力）'} — ${qtyUnit}${remark ? ` [${remark}]` : ''}`;
-}
+    function refreshItemCardSummary(card) {
+      if (!card) return;
+      const summaryEl = card.querySelector('[data-summary-line]');
+      if (summaryEl) {
+        summaryEl.textContent = buildItemSummaryText(card);
+      }
+      const toggleBtn = card.querySelector('.toggle-collapse-btn');
+      if (toggleBtn) {
+        toggleBtn.textContent = card.classList.contains('is-collapsed') ? '展開' : '畳む';
+      }
+    }
 
-function refreshItemCardSummary(card) {
-  if (!card) return;
-  const summaryEl = card.querySelector('[data-summary-line]');
-  if (summaryEl) {
-    summaryEl.textContent = buildItemSummaryText(card);
-  }
-  const toggleBtn = card.querySelector('.toggle-collapse-btn');
-  if (toggleBtn) {
-    toggleBtn.textContent = card.classList.contains('is-collapsed') ? '展開' : '畳む';
-  }
-}
+    function setItemCardCollapsed(card, collapsed) {
+      if (!card) return;
+      card.classList.toggle('is-collapsed', Boolean(collapsed));
+      refreshItemCardSummary(card);
+    }
 
-function setItemCardCollapsed(card, collapsed) {
-  if (!card) return;
-  card.classList.toggle('is-collapsed', Boolean(collapsed));
-  refreshItemCardSummary(card);
-}
-
-function syncItemCardsCollapseByActive() {
-  const cards = Array.from(itemsContainer.querySelectorAll('.item-card'));
-  cards.forEach((card) => {
-    const isCurrent = card === activeItemCard;
-    card.classList.toggle('is-collapsed', !isCurrent);
-    refreshItemCardSummary(card);
-  });
-}
-
-function renumberItems() {
-  const cards = Array.from(itemsContainer.querySelectorAll('.item-card'));
-  cards.forEach((c, i) => {
-    const newIndex = i + 1;
-    c.dataset.index = String(newIndex);
-    const badge = c.querySelector('.item-badge');
-    if (badge) badge.textContent = `明細 ${newIndex}`;
-
-    const moveUpBtn = c.querySelector('.move-up-btn');
-    const moveDownBtn = c.querySelector('.move-down-btn');
-    if (moveUpBtn) moveUpBtn.disabled = i === 0;
-    if (moveDownBtn) moveDownBtn.disabled = i === cards.length - 1;
-
-    refreshItemCardSummary(c);
-    refreshItemHelpTexts(c);
-
-    if (!itemCardDropdownMap.has(c)) {
-      attachItemRowSuggestDropdowns(c);
-    } else {
-      const ctrlMap = itemCardDropdownMap.get(c);
-      Object.values(ctrlMap || {}).forEach((ctrl) => {
-        if (ctrl && typeof ctrl.refresh === 'function') ctrl.refresh();
+    function syncItemCardsCollapseByActive() {
+      const cards = Array.from(itemsContainer.querySelectorAll('.item-card'));
+      cards.forEach((card) => {
+        const isCurrent = card === activeItemCard;
+        card.classList.toggle('is-collapsed', !isCurrent);
+        refreshItemCardSummary(card);
       });
     }
-    applyMakerFilter(c, false);
-  });
-
-  syncActiveDetailUI();
-}
-
-function refreshAllItemProductLists() {
-  itemsContainer.querySelectorAll('.item-card').forEach((card) => {
-    refreshItemCardSummary(card);
-    attachItemRowSuggestDropdowns(card);
-    applyMakerFilter(card, false);
-  });
-}
 
     function renumberItems() {
-      // 【改修前】関数内にサマリー/折りたたみ制御がネストされており、外部から呼び出しにくい
-      function buildItemSummaryText(card) {
-        if (!card) return '';
-        const idx = card.dataset.index || '';
-        const maker = String((card.querySelector('[data-field="メーカー"]') || {}).value || '').trim();
-        const name = String((card.querySelector('[data-field="品名"]') || {}).value || '').trim();
-        const color = String((card.querySelector('[data-field="色"]') || {}).value || '').trim();
-        const size = String((card.querySelector('[data-field="容量"]') || {}).value || '').trim();
-        const qty = String((card.querySelector('[data-field="数量"]') || {}).value || '1').trim();
-        const unit = String((card.querySelector('[data-field="単位"]') || {}).value || '缶').trim();
-        const remark = String((card.querySelector('[data-field="摘要"]') || {}).value || '').trim();
-
-        const body = [maker, name, color, size].filter(Boolean).join(' / ');
-        const qtyUnit = (body || remark) ? `${qty || '1'}${unit || '缶'}` : '未入力';
-        return `明細${idx}: ${body || '（品名未入力）'} — ${qtyUnit}${remark ? ` [${remark}]` : ''}`;
-      }
-
-      function refreshItemCardSummary(card) {
-        if (!card) return;
-        const summaryEl = card.querySelector('[data-summary-line]');
-        if (summaryEl) summaryEl.textContent = buildItemSummaryText(card);
-        const toggleBtn = card.querySelector('.toggle-collapse-btn');
-        if (toggleBtn) toggleBtn.textContent = card.classList.contains('is-collapsed') ? '展開' : '畳む';
-      }
-
       const cards = Array.from(itemsContainer.querySelectorAll('.item-card'));
       cards.forEach((c, i) => {
         const newIndex = i + 1;
         c.dataset.index = String(newIndex);
         const badge = c.querySelector('.item-badge');
         if (badge) badge.textContent = `明細 ${newIndex}`;
+
+        const moveUpBtn = c.querySelector('.move-up-btn');
+        const moveDownBtn = c.querySelector('.move-down-btn');
+        if (moveUpBtn) moveUpBtn.disabled = i === 0;
+        if (moveDownBtn) moveDownBtn.disabled = i === cards.length - 1;
+
         refreshItemCardSummary(c);
+        refreshItemHelpTexts(c);
+
+        if (!itemCardDropdownMap.has(c)) {
+          attachItemRowSuggestDropdowns(c);
+        } else {
+          const ctrlMap = itemCardDropdownMap.get(c);
+          Object.values(ctrlMap || {}).forEach((ctrl) => {
+            if (ctrl && typeof ctrl.refresh === 'function') ctrl.refresh();
+          });
+        }
+        applyMakerFilter(c, false);
       });
+
       syncActiveDetailUI();
     }
 
     function refreshAllItemProductLists() {
-      // 【改修前】再描画のたびにリスナが積み上がる可能性がある
       itemsContainer.querySelectorAll('.item-card').forEach((card) => {
-        const btn = card.querySelector('.toggle-collapse-btn');
-        if (btn && !btn.dataset.boundCollapse) {
-          btn.dataset.boundCollapse = '1';
-          btn.addEventListener('click', () => {
-            card.classList.toggle('is-collapsed');
-          });
-        }
+        refreshItemCardSummary(card);
+        attachItemRowSuggestDropdowns(card);
+        applyMakerFilter(card, false);
       });
     }
-let catalogFetchSeq = 0;
+
+    let catalogFetchSeq = 0;
     let reloadBtnResetTimer = null;
 
     function setReloadButtonState(state, text = '') {
@@ -4922,7 +4862,7 @@ let catalogFetchSeq = 0;
       renderCustomerHistoryLookup();
     }
 
-function applyContactAutofill() {
+    function applyContactAutofill() {
       const u = normalizeText(resolveCanonicalUserName(userNameInput.value.trim()));
       const c = normalizeText(contactPersonInput.value.trim());
       if (!u) {
@@ -5043,6 +4983,7 @@ function applyContactAutofill() {
           renderCustomerHistoryLookup();
         }
       });
+
       registerDropdown('contactPerson', {
         inputEl: contactPersonInput,
         dropdownEl: document.getElementById('contactPersonSuggestList'),
@@ -5094,7 +5035,7 @@ function applyContactAutofill() {
         }
       });
 
-if (directNameInput) {
+      if (directNameInput) {
         registerDropdown('directName', {
           inputEl: directNameInput,
           dropdownEl: document.getElementById('directNameSuggestList'),
@@ -5233,6 +5174,7 @@ if (directNameInput) {
         }
         delete card.dataset.detailPreset;
       }
+      refreshItemCardSummary(card);
     }
 
     function applyProductHistoryFilter(card, autofillSpecs = true) {
@@ -5298,6 +5240,8 @@ if (directNameInput) {
         }
       }
 
+      refreshItemCardSummary(card);
+
       const ctrlMap = itemCardDropdownMap.get(card);
       if (ctrlMap) {
         ['艶', '色', '容量', '単位'].forEach((f) => {
@@ -5335,6 +5279,7 @@ if (directNameInput) {
         },
         onSelect: () => {
           applyMakerFilter(card, false);
+          refreshItemCardSummary(card);
         }
       });
 
@@ -5388,6 +5333,9 @@ if (directNameInput) {
             const histOpts = getHistoryOptionsForProduct(prodEl.value.trim(), fieldName);
             const fallbackOpts = fieldName === '単位' ? UNIT_OPTIONS : [];
             return uniqueValues([...histOpts, ...fallbackOpts]).map((v) => ({ label: v, value: v }));
+          },
+          onSelect: () => {
+            refreshItemCardSummary(card);
           }
         });
       });
@@ -5398,31 +5346,13 @@ if (directNameInput) {
         maxItems: 15,
         getSheetTitle: () => `明細${card.dataset.index} 摘要`,
         sheetPlaceholder: '摘要を選択・入力...',
-        getItems: () => REMARK_OPTIONS.map((r) => ({ label: r, value: r }))
+        getItems: () => REMARK_OPTIONS.map((r) => ({ label: r, value: r })),
+        onSelect: () => {
+          refreshItemCardSummary(card);
+        }
       });
 
       itemCardDropdownMap.set(card, ctrlMap);
-    }
-
-    function refreshAllItemProductLists() {
-      itemsContainer.querySelectorAll('.item-card').forEach((card) => {
-        const toggleCollapseBtn = card.querySelector('.toggle-collapse-btn');
-      if (toggleCollapseBtn) {
-        toggleCollapseBtn.addEventListener('click', (e) => {
-          e.preventDefault();
-          e.stopPropagation();
-          const willCollapse = !card.classList.contains('is-collapsed');
-          setItemCardCollapsed(card, willCollapse);
-          if (!willCollapse) {
-            setActiveItemCard(card, { scrollIntoView: false });
-          }
-        });
-      }
-
-      refreshItemCardSummary(card);
-        attachItemRowSuggestDropdowns(card);
-        applyMakerFilter(card, false);
-      });
     }
 
     function createItemCard(index, initialValues = {}) {
@@ -5453,6 +5383,7 @@ if (directNameInput) {
             <div class="item-summary-line" data-summary-line></div>
           </div>
           <div class="item-actions">
+            <button type="button" class="btn-ghost set-target-btn">反映先に指定</button>
             <button type="button" class="btn-ghost toggle-collapse-btn">畳む</button>
             <button type="button" class="btn-ghost move-up-btn" title="1つ上へ移動">↑ 上へ</button>
             <button type="button" class="btn-ghost move-down-btn" title="1つ下へ移動">↓ 下へ</button>
@@ -5591,6 +5522,30 @@ if (directNameInput) {
         });
       });
 
+      const setTargetBtn = card.querySelector('.set-target-btn');
+      if (setTargetBtn) {
+        setTargetBtn.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          setItemCardCollapsed(card, false);
+          setActiveItemCard(card, { scrollIntoView: false });
+          setStatus(`履歴の反映先を明細${card.dataset.index}に設定しました`);
+        });
+      }
+
+      const toggleCollapseBtn = card.querySelector('.toggle-collapse-btn');
+      if (toggleCollapseBtn) {
+        toggleCollapseBtn.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          const willCollapse = !card.classList.contains('is-collapsed');
+          setItemCardCollapsed(card, willCollapse);
+          if (!willCollapse) {
+            setActiveItemCard(card, { scrollIntoView: false });
+          }
+        });
+      }
+
       const qtyInput = card.querySelector('[data-field="数量"]');
       const decBtn = card.querySelector('.qty-dec-btn');
       const incBtn = card.querySelector('.qty-inc-btn');
@@ -5606,6 +5561,7 @@ if (directNameInput) {
         const next = Math.max(1, current + delta);
         qtyInput.value = String(next);
         flashAutoField(qtyInput);
+        refreshItemCardSummary(card);
         qtyInput.dispatchEvent(new Event('change', { bubbles: true }));
       };
 
@@ -5619,9 +5575,11 @@ if (directNameInput) {
         });
         qtyInput.addEventListener('change', () => {
           qtyInput.value = String(normalizeQtyValue(qtyInput.value, 1));
+          refreshItemCardSummary(card);
         });
         qtyInput.addEventListener('blur', () => {
           qtyInput.value = String(normalizeQtyValue(qtyInput.value, 1));
+          refreshItemCardSummary(card);
         });
       }
 
@@ -5657,6 +5615,7 @@ if (directNameInput) {
           } else if (fieldName === '詳細') {
             applyDetailPreset(card, '');
           }
+          refreshItemCardSummary(card);
           const ctrlMap = itemCardDropdownMap.get(card);
           if (ctrlMap && ctrlMap[fieldName]) {
             ctrlMap[fieldName].refresh();
@@ -5704,6 +5663,7 @@ if (directNameInput) {
         });
         delete card.dataset.detailPreset;
         applyMakerFilter(card, false);
+        refreshItemCardSummary(card);
         setActiveItemCard(card, { scrollIntoView: false });
         setStatus(`明細${card.dataset.index}をクリアしました`);
       });
@@ -5757,6 +5717,7 @@ if (directNameInput) {
       });
 
       attachItemRowSuggestDropdowns(card);
+      refreshItemCardSummary(card);
       return card;
     }
 
@@ -5776,78 +5737,6 @@ if (directNameInput) {
       renumberItems();
       setActiveItemCard(card, { scrollIntoView: true });
       setStatus(`明細を${direction < 0 ? '上' : '下'}へ移動しました（現在：明細${card.dataset.index}）`);
-    }
-
-function renumberItems() {
-      const cards = Array.from(itemsContainer.querySelectorAll('.item-card'));
-      cards.forEach((c, i) => {
-        const newIndex = i + 1;
-        c.dataset.index = String(newIndex);
-        const badge = c.querySelector('.item-badge');
-        if (badge) badge.textContent = `明細 ${newIndex}`;
-
-        const moveUpBtn = c.querySelector('.move-up-btn');
-        const moveDownBtn = c.querySelector('.move-down-btn');
-        if (moveUpBtn) moveUpBtn.disabled = i === 0;
-        if (moveDownBtn) moveDownBtn.disabled = i === cards.length - 1;
-
-        refreshItemHelpTexts(c);
-
-        if (!itemCardDropdownMap.has(c)) {
-          attachItemRowSuggestDropdowns(c);
-        } else {
-          const ctrlMap = itemCardDropdownMap.get(c);
-          Object.values(ctrlMap || {}).forEach((ctrl) => {
-            if (ctrl && typeof ctrl.refresh === 'function') ctrl.refresh();
-          });
-        }
-        applyMakerFilter(c, false);
-      });
-
-  function buildItemSummaryText(card) {
-      if (!card) return '';
-      const idx = card.dataset.index || '';
-      const maker = String((card.querySelector('[data-field="メーカー"]') || {}).value || '').trim();
-      const name = String((card.querySelector('[data-field="品名"]') || {}).value || '').trim();
-      const color = String((card.querySelector('[data-field="色"]') || {}).value || '').trim();
-      const size = String((card.querySelector('[data-field="容量"]') || {}).value || '').trim();
-      const qty = String((card.querySelector('[data-field="数量"]') || {}).value || '1').trim();
-      const unit = String((card.querySelector('[data-field="単位"]') || {}).value || '缶').trim();
-      const remark = String((card.querySelector('[data-field="摘要"]') || {}).value || '').trim();
-
-      const body = [maker, name, color, size].filter(Boolean).join(' / ');
-      const qtyUnit = (body || remark) ? `${qty || '1'}${unit || '缶'}` : '未入力';
-      return `明細${idx}: ${body || '（品名未入力）'} — ${qtyUnit}${remark ? ` [${remark}]` : ''}`;
-    }
-
-    function refreshItemCardSummary(card) {
-      if (!card) return;
-      const summaryEl = card.querySelector('[data-summary-line]');
-      if (summaryEl) {
-        summaryEl.textContent = buildItemSummaryText(card);
-      }
-      const toggleBtn = card.querySelector('.toggle-collapse-btn');
-      if (toggleBtn) {
-        toggleBtn.textContent = card.classList.contains('is-collapsed') ? '展開' : '畳む';
-      }
-    }
-
-    function setItemCardCollapsed(card, collapsed) {
-      if (!card) return;
-      card.classList.toggle('is-collapsed', Boolean(collapsed));
-      refreshItemCardSummary(card);
-    }
-
-    function syncItemCardsCollapseByActive() {
-      const cards = Array.from(itemsContainer.querySelectorAll('.item-card'));
-      cards.forEach((card) => {
-        const isCurrent = card === activeItemCard;
-        card.classList.toggle('is-collapsed', !isCurrent);
-        refreshItemCardSummary(card);
-      });
-    }
-
-      syncActiveDetailUI();
     }
 
     function addItemRow(initialValues = {}, { setActive = false, scrollIntoView = false, silent = false } = {}) {
@@ -6066,7 +5955,6 @@ function renumberItems() {
       const tomorrow = new Date(today);
       tomorrow.setDate(today.getDate() + 1);
 
-      const etcEl = document.getElementById('etcNote');
       const dateEl = document.getElementById('deliveryDate');
       const timeEl = document.getElementById('deliveryTime');
 
@@ -6103,118 +5991,114 @@ function renumberItems() {
         timeEl.value = 'AM';
       }
     }
+
     orderForm.addEventListener('keydown', (e) => {
-  if (e.key !== 'Enter' || e.isComposing) return;
+      if (e.key !== 'Enter' || e.isComposing) return;
 
-  const target = e.target;
-  if (!target) return;
+      const target = e.target;
+      if (!target) return;
 
-  // 複数行メモ（textarea）は改行を許可
-  if (target.tagName === 'TEXTAREA') return;
+      if (target.tagName === 'TEXTAREA') return;
+      if (target.tagName === 'BUTTON' && target.type === 'submit') return;
 
-  // 「フォーム送信」ボタン自体を Enter で押した場合は送信を許可
-  if (target.tagName === 'BUTTON' && target.type === 'submit') return;
-
-  // その他の入力欄やボタンでの Enter によるフォーム送信をブロック
-  e.preventDefault();
-});
-orderForm.addEventListener('submit', (e) => {
-  e.preventDefault();
-  closeAllSuggestDropdowns();
-  closeAllHelpBoxes();
-
-  const shouldKeepCustomer = keepCustomerOnNextSubmit;
-  keepCustomerOnNextSubmit = false;
-
-  if (!validateBeforeSubmit()) {
-    return;
-  }
-
-  const gasUrl = getGasUrl();
-  const targetOrderId = editingOrderId || generateClientOrderId();
-  const targetMode = editingOrderId ? 'update' : 'create';
-  const payload = buildPayload(targetOrderId, targetMode);
-
-  const fingerprint = buildSubmissionFingerprint(payload);
-  const nowMs = Date.now();
-  if (fingerprint && fingerprint === lastSubmittedFingerprint && (nowMs - lastSubmittedAtMs) < 15000) {
-    const okDup = window.confirm(
-      '直前とまったく同じ内容の注文が送信されています。\n重複送信しますか？'
-    );
-    if (!okDup) {
-      setStatus('重複送信をキャンセルしました', 'warn');
-      showToast('重複送信をキャンセルしました', 'warn');
-      return;
-    }
-  }
-
-  lastSubmittedFingerprint = fingerprint;
-  lastSubmittedAtMs = Date.now();
-
-  if (payload['発行者']) {
-    saveDeviceIssuer(payload['発行者']);
-    if (payload['ユーザー名']) {
-      recordIssuerUserUsage(payload['発行者'], payload['ユーザー名']);
-    }
-  }
-  if (payload['届け先'] === '直送' && (payload['直送先名称'] || payload['直送住所'] || payload['直送先電話番号'])) {
-    saveDirectHistoryEntry({
-      userName: payload['ユーザー名'],
-      siteName: payload['現場名'],
-      name: payload['直送先名称'],
-      address: payload['直送住所'],
-      phone: payload['直送先電話番号']
+      e.preventDefault();
     });
-  }
 
-  // すぐに次の入力フォームへリセット
-  resetFormAfterSubmit({ keepCustomer: shouldKeepCustomer });
+    orderForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      closeAllSuggestDropdowns();
+      closeAllHelpBoxes();
 
-  if (!gasUrl) {
-    saveBackupPayload(payload, 'no-gas-url');
-    upsertPendingQueueItem(payload, 'error', '送信先URL未設定');
-    setStatus('送信先URL未設定のため未送信キューに保存しました', 'error');
-    showToast('送信先URL未設定のため未送信キューに保存しました', 'error');
-    return;
-  }
+      const shouldKeepCustomer = keepCustomerOnNextSubmit;
+      keepCustomerOnNextSubmit = false;
 
-  saveBackupPayload(payload, 'before-submit');
-  upsertPendingQueueItem(payload, 'sending', '');
-  setStatus(
-    targetMode === 'update'
-      ? `バックグラウンドで変更送信中（ID: ${targetOrderId}）— 次の入力が可能です`
-      : `バックグラウンドで送信中（ID: ${targetOrderId}）— 次の入力が可能です`,
-    'sending'
-  );
-  showToast('バックグラウンド送信を開始しました', 'info');
+      if (!validateBeforeSubmit()) {
+        return;
+      }
 
-  // バックグラウンドで送信（画面遷移・次入力をブロックしない）
-  void (async () => {
-    try {
-      await sendPayloadToGas(gasUrl, payload);
-      removePendingQueueItem(targetOrderId);
-      clearBackupPayload();
-      saveRecentOrder(payload);
+      const gasUrl = getGasUrl();
+      const targetOrderId = editingOrderId || generateClientOrderId();
+      const targetMode = editingOrderId ? 'update' : 'create';
+      const payload = buildPayload(targetOrderId, targetMode);
 
-      const completedMsg = targetMode === 'update'
-        ? `バックグラウンド変更完了（ID: ${targetOrderId}）`
-        : `バックグラウンド送信完了（ID: ${targetOrderId}）`;
-      setStatus(completedMsg, 'success');
-      showToast(completedMsg, 'success');
+      const fingerprint = buildSubmissionFingerprint(payload);
+      const nowMs = Date.now();
+      if (fingerprint && fingerprint === lastSubmittedFingerprint && (nowMs - lastSubmittedAtMs) < 15000) {
+        const okDup = window.confirm(
+          '直前とまったく同じ内容の注文が送信されています。\n重複送信しますか？'
+        );
+        if (!okDup) {
+          setStatus('重複送信をキャンセルしました', 'warn');
+          showToast('重複送信をキャンセルしました', 'warn');
+          return;
+        }
+      }
+
+      lastSubmittedFingerprint = fingerprint;
+      lastSubmittedAtMs = Date.now();
 
       if (payload['発行者']) {
-        setTimeout(() => {
-          fetchOrdersByIssuerFromGas(payload['発行者']);
-        }, 1200);
+        saveDeviceIssuer(payload['発行者']);
+        if (payload['ユーザー名']) {
+          recordIssuerUserUsage(payload['発行者'], payload['ユーザー名']);
+        }
       }
-    } catch (err) {
-      const errMsg = (err && err.message) ? err.message : '送信エラー';
-      upsertPendingQueueItem(payload, 'error', errMsg);
-      setStatus(`送信失敗（ID: ${targetOrderId} / ${errMsg}）— 未送信キューに保存しました`, 'error');
-      showToast(`送信失敗：未送信キューに保存しました（${targetOrderId}）`, 'error');
-    }
-  })();
-});
+      if (payload['届け先'] === '直送' && (payload['直送先名称'] || payload['直送住所'] || payload['直送先電話番号'])) {
+        saveDirectHistoryEntry({
+          userName: payload['ユーザー名'],
+          siteName: payload['現場名'],
+          name: payload['直送先名称'],
+          address: payload['直送住所'],
+          phone: payload['直送先電話番号']
+        });
+      }
+
+      resetFormAfterSubmit({ keepCustomer: shouldKeepCustomer });
+
+      if (!gasUrl) {
+        saveBackupPayload(payload, 'no-gas-url');
+        upsertPendingQueueItem(payload, 'error', '送信先URL未設定');
+        setStatus('送信先URL未設定のため未送信キューに保存しました', 'error');
+        showToast('送信先URL未設定のため未送信キューに保存しました', 'error');
+        return;
+      }
+
+      saveBackupPayload(payload, 'before-submit');
+      upsertPendingQueueItem(payload, 'sending', '');
+      setStatus(
+        targetMode === 'update'
+          ? `バックグラウンドで変更送信中（ID: ${targetOrderId}）— 次の入力が可能です`
+          : `バックグラウンドで送信中（ID: ${targetOrderId}）— 次の入力が可能です`,
+        'sending'
+      );
+      showToast('バックグラウンド送信を開始しました', 'info');
+
+      void (async () => {
+        try {
+          await sendPayloadToGas(gasUrl, payload);
+          removePendingQueueItem(targetOrderId);
+          clearBackupPayload();
+          saveRecentOrder(payload);
+
+          const completedMsg = targetMode === 'update'
+            ? `バックグラウンド変更完了（ID: ${targetOrderId}）`
+            : `バックグラウンド送信完了（ID: ${targetOrderId}）`;
+          setStatus(completedMsg, 'success');
+          showToast(completedMsg, 'success');
+
+          if (payload['発行者']) {
+            setTimeout(() => {
+              fetchOrdersByIssuerFromGas(payload['発行者']);
+            }, 1200);
+          }
+        } catch (err) {
+          const errMsg = (err && err.message) ? err.message : '送信エラー';
+          upsertPendingQueueItem(payload, 'error', errMsg);
+          setStatus(`送信失敗（ID: ${targetOrderId} / ${errMsg}）— 未送信キューに保存しました`, 'error');
+          showToast(`送信失敗：未送信キューに保存しました（${targetOrderId}）`, 'error');
+        }
+      })();
+    });
 
     if (submitKeepCustomerBtn) {
       submitKeepCustomerBtn.addEventListener('click', () => {
@@ -6396,7 +6280,7 @@ orderForm.addEventListener('submit', (e) => {
       customerHistoryFilterEl.addEventListener('input', renderCustomerHistoryLookup);
     }
 
-document.querySelectorAll('.field-clear-btn[data-clear-target]').forEach((btn) => {
+    document.querySelectorAll('.field-clear-btn[data-clear-target]').forEach((btn) => {
       btn.addEventListener('click', (e) => {
         e.preventDefault();
         e.stopPropagation();
