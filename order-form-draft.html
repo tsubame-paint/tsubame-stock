@@ -1472,7 +1472,6 @@
     let remoteIssuerOrders = [];
     let issuerFetchSeq = 0;
     let keepCustomerOnNextSubmit = false;
-    let isSubmittingOrder = false;
     let lastSubmittedFingerprint = '';
     let lastSubmittedAtMs = 0;
     const dropdownControllers = new Map();
@@ -5637,108 +5636,103 @@ function renumberItems() {
         timeEl.value = 'AM';
       }
     }
-    orderForm.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      closeAllSuggestDropdowns();
-      closeAllHelpBoxes();
+orderForm.addEventListener('submit', (e) => {
+  e.preventDefault();
+  closeAllSuggestDropdowns();
+  closeAllHelpBoxes();
 
-      const shouldKeepCustomer = keepCustomerOnNextSubmit;
-      keepCustomerOnNextSubmit = false;
+  const shouldKeepCustomer = keepCustomerOnNextSubmit;
+  keepCustomerOnNextSubmit = false;
 
-      if (isSubmittingOrder) {
-        setStatus('現在送信処理中です。しばらくお待ちください...', 'warn');
-        showToast('現在送信処理中です', 'warn');
-        return;
-      }
+  if (!validateBeforeSubmit()) {
+    return;
+  }
 
-      if (!validateBeforeSubmit()) {
-        return;
-      }
+  const gasUrl = getGasUrl();
+  const targetOrderId = editingOrderId || generateClientOrderId();
+  const targetMode = editingOrderId ? 'update' : 'create';
+  const payload = buildPayload(targetOrderId, targetMode);
 
-      const gasUrl = getGasUrl();
-      const targetOrderId = editingOrderId || generateClientOrderId();
-      const targetMode = editingOrderId ? 'update' : 'create';
-      const payload = buildPayload(targetOrderId, targetMode);
+  const fingerprint = buildSubmissionFingerprint(payload);
+  const nowMs = Date.now();
+  if (fingerprint && fingerprint === lastSubmittedFingerprint && (nowMs - lastSubmittedAtMs) < 15000) {
+    const okDup = window.confirm(
+      '直前とまったく同じ内容の注文が送信されています。\n重複送信しますか？'
+    );
+    if (!okDup) {
+      setStatus('重複送信をキャンセルしました', 'warn');
+      showToast('重複送信をキャンセルしました', 'warn');
+      return;
+    }
+  }
 
-      const fingerprint = buildSubmissionFingerprint(payload);
-      const nowMs = Date.now();
-      if (fingerprint && fingerprint === lastSubmittedFingerprint && (nowMs - lastSubmittedAtMs) < 15000) {
-        const okDup = window.confirm(
-          '直前とまったく同じ内容の注文が送信されています。\n重複送信しますか？'
-        );
-        if (!okDup) {
-          setStatus('重複送信をキャンセルしました', 'warn');
-          showToast('重複送信をキャンセルしました', 'warn');
-          return;
-        }
-      }
+  lastSubmittedFingerprint = fingerprint;
+  lastSubmittedAtMs = Date.now();
 
-      if (!gasUrl) {
-        saveBackupPayload(payload, 'no-gas-url');
-        upsertPendingQueueItem(payload, 'error', '送信先URL未設定');
-        setStatus('送信先URLが設定されていません。未送信キューとバックアップに保存しました', 'error');
-        showToast('送信先URL未設定のため未送信キューに保存しました', 'error');
-        return;
-      }
-
-      isSubmittingOrder = true;
-      if (submitBtn) submitBtn.disabled = true;
-      if (submitKeepCustomerBtn) submitKeepCustomerBtn.disabled = true;
-
-      saveBackupPayload(payload, 'before-submit');
-      upsertPendingQueueItem(payload, 'sending', '');
-      setStatus(targetMode === 'update' ? `変更を送信中（ID: ${targetOrderId}）...` : '注文データを送信中...', 'sending');
-
-      try {
-        await sendPayloadToGas(gasUrl, payload);
-
-        if (payload['発行者']) {
-          saveDeviceIssuer(payload['発行者']);
-          if (payload['ユーザー名']) {
-            recordIssuerUserUsage(payload['発行者'], payload['ユーザー名']);
-          }
-        }
-        if (payload['届け先'] === '直送' && (payload['直送先名称'] || payload['直送住所'] || payload['直送先電話番号'])) {
-          saveDirectHistoryEntry({
-            userName: payload['ユーザー名'],
-            siteName: payload['現場名'],
-            name: payload['直送先名称'],
-            address: payload['直送住所'],
-            phone: payload['直送先電話番号']
-          });
-        }
-
-        removePendingQueueItem(targetOrderId);
-        clearBackupPayload();
-        saveRecentOrder(payload);
-
-        lastSubmittedFingerprint = fingerprint;
-        lastSubmittedAtMs = Date.now();
-
-        const completedMsg = targetMode === 'update'
-          ? `変更送信完了（ID: ${targetOrderId}）— 送信済み履歴を更新しました`
-          : `送信完了（ID: ${targetOrderId}）— 送信済み履歴に保存しました`;
-        setStatus(completedMsg, 'success');
-        showToast(targetMode === 'update' ? '変更を送信しました' : '注文を送信しました', 'success');
-
-        resetFormAfterSubmit({ keepCustomer: shouldKeepCustomer });
-
-        if (payload['発行者']) {
-          setTimeout(() => {
-            fetchOrdersByIssuerFromGas(payload['発行者']);
-          }, 1200);
-        }
-      } catch (err) {
-        upsertPendingQueueItem(payload, 'error', err.message || '送信エラー');
-        setStatus(`送信エラー: ${err.message}（未送信キューとバックアップに保存しました）`, 'error');
-        showToast('送信に失敗しました（未送信キューに保存）', 'error');
-      } finally {
-        isSubmittingOrder = false;
-        keepCustomerOnNextSubmit = false;
-        if (submitBtn) submitBtn.disabled = false;
-        if (submitKeepCustomerBtn) submitKeepCustomerBtn.disabled = false;
-      }
+  if (payload['発行者']) {
+    saveDeviceIssuer(payload['発行者']);
+    if (payload['ユーザー名']) {
+      recordIssuerUserUsage(payload['発行者'], payload['ユーザー名']);
+    }
+  }
+  if (payload['届け先'] === '直送' && (payload['直送先名称'] || payload['直送住所'] || payload['直送先電話番号'])) {
+    saveDirectHistoryEntry({
+      userName: payload['ユーザー名'],
+      siteName: payload['現場名'],
+      name: payload['直送先名称'],
+      address: payload['直送住所'],
+      phone: payload['直送先電話番号']
     });
+  }
+
+  // すぐに次の入力フォームへリセット
+  resetFormAfterSubmit({ keepCustomer: shouldKeepCustomer });
+
+  if (!gasUrl) {
+    saveBackupPayload(payload, 'no-gas-url');
+    upsertPendingQueueItem(payload, 'error', '送信先URL未設定');
+    setStatus('送信先URL未設定のため未送信キューに保存しました', 'error');
+    showToast('送信先URL未設定のため未送信キューに保存しました', 'error');
+    return;
+  }
+
+  saveBackupPayload(payload, 'before-submit');
+  upsertPendingQueueItem(payload, 'sending', '');
+  setStatus(
+    targetMode === 'update'
+      ? `バックグラウンドで変更送信中（ID: ${targetOrderId}）— 次の入力が可能です`
+      : `バックグラウンドで送信中（ID: ${targetOrderId}）— 次の入力が可能です`,
+    'sending'
+  );
+  showToast('バックグラウンド送信を開始しました', 'info');
+
+  // バックグラウンドで送信（画面遷移・次入力をブロックしない）
+  void (async () => {
+    try {
+      await sendPayloadToGas(gasUrl, payload);
+      removePendingQueueItem(targetOrderId);
+      clearBackupPayload();
+      saveRecentOrder(payload);
+
+      const completedMsg = targetMode === 'update'
+        ? `バックグラウンド変更完了（ID: ${targetOrderId}）`
+        : `バックグラウンド送信完了（ID: ${targetOrderId}）`;
+      setStatus(completedMsg, 'success');
+      showToast(completedMsg, 'success');
+
+      if (payload['発行者']) {
+        setTimeout(() => {
+          fetchOrdersByIssuerFromGas(payload['発行者']);
+        }, 1200);
+      }
+    } catch (err) {
+      const errMsg = (err && err.message) ? err.message : '送信エラー';
+      upsertPendingQueueItem(payload, 'error', errMsg);
+      setStatus(`送信失敗（ID: ${targetOrderId} / ${errMsg}）— 未送信キューに保存しました`, 'error');
+      showToast(`送信失敗：未送信キューに保存しました（${targetOrderId}）`, 'error');
+    }
+  })();
+});
 
     if (submitKeepCustomerBtn) {
       submitKeepCustomerBtn.addEventListener('click', () => {
