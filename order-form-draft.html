@@ -4580,9 +4580,14 @@ let catalogFetchSeq = 0;
       const c = normalizeText(currentContact);
 
       if (!u) {
+        siteNameInput.value = '';
+        siteAddressInput.value = '';
         renderCustomerHistoryLookup();
         return;
       }
+
+      siteNameInput.value = '';
+      siteAddressInput.value = '';
 
       const rows = catalogState.customerOrders || [];
       const userRows = rows.filter((r) => {
@@ -4603,14 +4608,6 @@ let catalogFetchSeq = 0;
         if (matched.phone) {
           phoneInput.value = matched.phone;
           flashAutoField(phoneInput);
-        }
-        if (matched.siteName) {
-          siteNameInput.value = matched.siteName;
-          flashAutoField(siteNameInput);
-        }
-        if (matched.siteAddress) {
-          siteAddressInput.value = matched.siteAddress;
-          flashAutoField(siteAddressInput);
         }
         if (matched.destination) {
           destinationSelect.value = matched.destination;
