@@ -1648,7 +1648,8 @@ function createSuggestDropdownController({
     hasCommittedSelection = false;
     const rawQuery = inputEl.value || '';
     const keywords = splitSearchKeywords(rawQuery);
-    const items = Array.isArray(getItems(rawQuery)) ? getItems(rawQuery) : [];
+    const rawItems = getItems(rawQuery);
+    const items = Array.isArray(rawItems) ? rawItems : [];
 
     const matched = items
       .map((item, idx) => {
