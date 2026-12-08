@@ -3505,6 +3505,29 @@ function getProductsForMaker(makerName) {
   return uniqueValues(Object.values(mapObj).flat());
 }
 
+function getProductsForUserAndMaker(userName, makerName) {
+  const baseProducts = getProductsForMaker(makerName);
+  const normUser = normalizeText(resolveCanonicalUserName(userName));
+  if (!normUser) return baseProducts;
+
+  const histMap = catalogState.historyByProduct || {};
+  const userUsedProducts = [];
+
+  Object.entries(histMap).forEach(([prodName, hist]) => {
+    const cleanProd = String(prodName || '').trim();
+    if (!cleanProd || !baseProducts.includes(cleanProd)) return;
+    const entries = hist && Array.isArray(hist.recentEntries) ? hist.recentEntries : [];
+    const matched = entries.some(
+      (e) => e && normalizeText(e.userName) === normUser
+    );
+    if (matched && !userUsedProducts.includes(cleanProd)) {
+      userUsedProducts.push(cleanProd);
+    }
+  });
+
+  return uniqueValues([...userUsedProducts, ...baseProducts]);
+}
+
 function getHistoryOptionsForProduct(productName, fieldName, userName = '') {
   const p = String(productName || '').trim();
   const hist = (catalogState.historyByProduct || {})[p];
@@ -3703,13 +3726,24 @@ function attachItemRowSuggestDropdowns(card) {
     sheetPlaceholder: '品名・ひらがな・カタカナ・半角カナで検索...',
     getItems: () => {
       const mVal = makerEl.value.trim();
-      const list = getProductsForMaker(mVal);
+      const uVal = userNameInput ? userNameInput.value.trim() : '';
+      const list = getProductsForUserAndMaker(uVal, mVal);
+      const normUser = normalizeText(resolveCanonicalUserName(uVal));
+
       return uniqueValues(list).map((p) => {
         const hist = (catalogState.historyByProduct || {})[p];
-        const sub = hist && hist.latest
-          ? [hist.latest.maker, hist.latest.color, hist.latest.size].filter(Boolean).join(' / ')
-          : '';
-        return { label: p, value: p, sub };
+        const entries = hist && Array.isArray(hist.recentEntries) ? hist.recentEntries : [];
+        const userEntry = normUser
+          ? entries.find((e) => e && normalizeText(e.userName) === normUser)
+          : null;
+        const refSpec = userEntry || (hist && hist.latest) || null;
+        const subParts = [];
+        if (userEntry) subParts.push('過去利用あり');
+        if (refSpec) {
+          const specText = [refSpec.maker, refSpec.color, refSpec.size].filter(Boolean).join(' / ');
+          if (specText) subParts.push(specText);
+        }
+        return { label: p, value: p, sub: subParts.join(' · ') };
       });
     },
     onSelect: () => {
