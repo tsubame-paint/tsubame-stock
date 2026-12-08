@@ -3619,27 +3619,52 @@ function getProductsForMaker(makerName) {
   return uniqueValues(Object.values(mapObj).flat());
 }
 
+function getLatestEntryTimeMsForUser_(prodName, normUser) {
+  if (!normUser) return 0;
+  const hist = (catalogState.historyByProduct || {})[prodName];
+  const entries = hist && Array.isArray(hist.recentEntries) ? hist.recentEntries : [];
+  let maxMs = 0;
+
+  entries.forEach((entry, idx) => {
+    if (!entry || normalizeText(entry.userName) !== normUser) return;
+    const rawTs = String(entry.timestamp || '').trim();
+    const parsed = rawTs
+      ? Date.parse(rawTs.replace(/\//g, '-').replace(' ', 'T'))
+      : NaN;
+    const scoreMs = !Number.isNaN(parsed) && parsed > 0
+      ? parsed
+      : Math.max(1, 100000 - idx);
+    if (scoreMs > maxMs) {
+      maxMs = scoreMs;
+    }
+  });
+
+  return maxMs;
+}
+
 function getProductsForUserAndMaker(userName, makerName) {
   const baseProducts = getProductsForMaker(makerName);
   const normUser = normalizeText(resolveCanonicalUserName(userName));
   if (!normUser) return baseProducts;
 
-  const histMap = catalogState.historyByProduct || {};
-  const userUsedProducts = [];
+  const userUsedWithTime = [];
+  const otherProducts = [];
 
-  Object.entries(histMap).forEach(([prodName, hist]) => {
-    const cleanProd = String(prodName || '').trim();
-    if (!cleanProd || !baseProducts.includes(cleanProd)) return;
-    const entries = hist && Array.isArray(hist.recentEntries) ? hist.recentEntries : [];
-    const matched = entries.some(
-      (e) => e && normalizeText(e.userName) === normUser
-    );
-    if (matched && !userUsedProducts.includes(cleanProd)) {
-      userUsedProducts.push(cleanProd);
+  uniqueValues(baseProducts).forEach((cleanProd) => {
+    const latestMs = getLatestEntryTimeMsForUser_(cleanProd, normUser);
+    if (latestMs > 0) {
+      userUsedWithTime.push({ prod: cleanProd, latestMs });
+    } else {
+      otherProducts.push(cleanProd);
     }
   });
 
-  return uniqueValues([...userUsedProducts, ...baseProducts]);
+  userUsedWithTime.sort((a, b) => b.latestMs - a.latestMs);
+
+  return [
+    ...userUsedWithTime.map((item) => item.prod),
+    ...otherProducts
+  ];
 }
 
 function getHistoryOptionsForProduct(productName, fieldName, userName = '') {
