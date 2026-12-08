@@ -4598,8 +4598,11 @@ recentOrderSelect.addEventListener('change', () => {
 });
 
 exitEditModeBtn.addEventListener('click', () => {
+  clearBasicFields({ keepIssuer: true, keepCustomer: false });
+  resetAllItemsToSingleRow();
   setEditMode('');
-  setStatus('新規作成モードに戻しました');
+  renderCustomerHistoryLookup();
+  setStatus('新規作成モードに戻し、入力内容をリセットしました');
 });
 
 destinationSelect.addEventListener('change', () => {
