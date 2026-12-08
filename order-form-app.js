@@ -4255,7 +4255,7 @@ function buildPayload(orderId = '', mode = 'create') {
       if (i <= validRows.length) {
         payload[`${field}${i}`] = rowValues[field] ?? '';
       } else {
-        payload[`${field}${i}`] = field === '数量' ? '1' : '';
+        payload[`${field}${i}`] = '';
       }
     });
   }
