@@ -633,6 +633,30 @@
       flex-wrap: wrap;
       gap: 6px;
       align-items: center;
+      min-width: 0;
+      max-width: 100%;
+    }
+    #savedDirectPresetSelect {
+      flex: 1 1 220px;
+      width: 100%;
+      min-width: 0;
+      max-width: 320px;
+      padding: 4px 8px;
+      font-size: 12px;
+      text-overflow: ellipsis;
+    }
+    @media (max-width: 640px) {
+      .direct-delivery-tools {
+        width: 100%;
+        flex-direction: column;
+        align-items: stretch;
+      }
+      #savedDirectPresetSelect {
+        max-width: 100%;
+      }
+      #copyFromSiteBtn {
+        width: 100%;
+      }
     }
     .history-lookup-box {
       margin-bottom: 12px;
@@ -1258,7 +1282,7 @@
               直送先情報（「届け先：直送」選択時のみ入力・端末控え保存）
             </strong>
             <div class="direct-delivery-tools">
-              <select id="savedDirectPresetSelect" style="width: auto; max-width: 320px; padding: 4px 8px; font-size: 12px;">
+              <select id="savedDirectPresetSelect" aria-label="端末の控えから呼出">
                 <option value="">-- 端末の控えから呼出 --</option>
               </select>
               <button type="button" class="btn-ghost" id="copyFromSiteBtn">現場名・住所・電話を反映</button>
@@ -3802,12 +3826,20 @@
       const list = getSavedDirectHistory();
       savedDirectPresetSelect.innerHTML = '<option value="">-- 端末の控えから呼出 --</option>';
 
+      const trimLabel = (txt, maxLen = 28) => {
+        const s = String(txt || '').trim();
+        if (!s) return '';
+        return s.length > maxLen ? `${s.slice(0, maxLen)}…` : s;
+      };
+
       list.forEach((item, idx) => {
         const opt = document.createElement('option');
         opt.value = String(idx);
-        const head = [item.userName, item.siteName].filter(Boolean).join(' / ');
-        const spec = [item.name, item.address, item.phone].filter(Boolean).join(' / ');
-        opt.textContent = `[${item.updatedAt || ''}] ${head ? head + ' : ' : ''}${spec}`;
+        const head = [trimLabel(item.userName, 14), trimLabel(item.siteName, 16)].filter(Boolean).join(' / ');
+        const spec = [trimLabel(item.name, 18), trimLabel(item.address, 24), trimLabel(item.phone, 15)].filter(Boolean).join(' / ');
+        const fullLabel = `[${item.updatedAt || ''}] ${head ? head + ' : ' : ''}${spec}`;
+        opt.textContent = trimLabel(fullLabel, 56);
+        opt.title = `${item.updatedAt ? `[${item.updatedAt}] ` : ''}${[item.userName, item.siteName, item.name, item.address, item.phone].filter(Boolean).join(' / ')}`;
         savedDirectPresetSelect.appendChild(opt);
       });
     }
