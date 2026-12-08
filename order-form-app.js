@@ -1975,9 +1975,123 @@ function showToast(message, type = 'info', durationMs = 3200) {
   }, durationMs);
 }
 
+let topStatusBannerEl = null;
+let topStatusHideTimer = null;
+
+function ensureTopStatusBanner_() {
+  if (topStatusBannerEl && document.body.contains(topStatusBannerEl)) {
+    return topStatusBannerEl;
+  }
+  const el = document.createElement('div');
+  el.id = 'topSyncStatusBanner';
+  el.setAttribute('role', 'status');
+  el.setAttribute('aria-live', 'polite');
+  el.style.cssText = [
+    'position: sticky;',
+    'top: 0;',
+    'z-index: 950;',
+    'display: none;',
+    'align-items: center;',
+    'justify-content: space-between;',
+    'gap: 8px;',
+    'padding: 6px 12px;',
+    'font-size: 12px;',
+    'line-height: 1.4;',
+    'font-weight: 600;',
+    'border-bottom: 1px solid rgba(0, 0, 0, 0.08);',
+    'box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);',
+    'backdrop-filter: blur(6px);'
+  ].join(' ');
+
+  const textSpan = document.createElement('span');
+  textSpan.className = 'top-status-text';
+  textSpan.style.flex = '1';
+
+  const closeBtn = document.createElement('button');
+  closeBtn.type = 'button';
+  closeBtn.textContent = '×';
+  closeBtn.setAttribute('aria-label', '通知を閉じる');
+  closeBtn.style.cssText = [
+    'border: none;',
+    'background: transparent;',
+    'color: inherit;',
+    'font-size: 14px;',
+    'line-height: 1;',
+    'padding: 0 4px;',
+    'cursor: pointer;',
+    'opacity: 0.75;'
+  ].join(' ');
+  closeBtn.addEventListener('click', () => {
+    el.style.display = 'none';
+  });
+
+  el.appendChild(textSpan);
+  el.appendChild(closeBtn);
+
+  if (document.body.firstChild) {
+    document.body.insertBefore(el, document.body.firstChild);
+  } else {
+    document.body.appendChild(el);
+  }
+  topStatusBannerEl = el;
+  return el;
+}
+
+function applyTopBannerTone_(el, tone) {
+  const palette = {
+    sending: { bg: '#ecfdf5', color: '#0f766e', border: '#99f6e4' },
+    success: { bg: '#f0fdf4', color: '#15803d', border: '#bbf7d0' },
+    warn:    { bg: '#fffbeb', color: '#b45309', border: '#fde68a' },
+    error:   { bg: '#fef2f2', color: '#b91c1c', border: '#fecaca' },
+    info:    { bg: '#eff6ff', color: '#1d4ed8', border: '#bfdbfe' }
+  };
+  const c = palette[tone] || { bg: '#f8fafc', color: '#334155', border: '#e2e8f0' };
+  el.style.backgroundColor = c.bg;
+  el.style.color = c.color;
+  el.style.borderBottomColor = c.border;
+}
+
 function setStatus(message, tone = '') {
-  statusText.textContent = message;
-  statusText.className = tone ? `sub is-${tone}` : 'sub';
+  if (statusText) {
+    statusText.textContent = message;
+    statusText.className = tone ? `sub is-${tone}` : 'sub';
+  }
+
+  const msg = String(message || '').trim();
+  const banner = ensureTopStatusBanner_();
+  const textSpan = banner.querySelector('.top-status-text');
+
+  if (topStatusHideTimer) {
+    clearTimeout(topStatusHideTimer);
+    topStatusHideTimer = null;
+  }
+
+  const shouldShowTop =
+    Boolean(msg) &&
+    (tone === 'sending' ||
+      tone === 'success' ||
+      tone === 'warn' ||
+      tone === 'error' ||
+      /同期|読込|マスター|送信|キュー/.test(msg));
+
+  if (!shouldShowTop) {
+    banner.style.display = 'none';
+    return;
+  }
+
+  if (textSpan) {
+    textSpan.textContent = msg;
+  }
+  applyTopBannerTone_(banner, tone);
+  banner.style.display = 'flex';
+
+  if (tone === 'success') {
+    topStatusHideTimer = setTimeout(() => {
+      if (banner.style.display !== 'none') {
+        banner.style.display = 'none';
+      }
+    }, 6000);
+  }
 }
 
 function getBackupPayload() {
