@@ -3782,7 +3782,6 @@ function createItemCard(index, initialValues = {}) {
         <button type="button" class="btn-ghost move-up-btn" title="1つ上へ移動">↑ 上へ</button>
         <button type="button" class="btn-ghost move-down-btn" title="1つ下へ移動">↓ 下へ</button>
         <button type="button" class="btn-ghost copy-item-btn">複製</button>
-        <button type="button" class="btn-ghost clear-item-btn">行クリア</button>
         <button type="button" class="btn-danger remove-item-btn">削除</button>
       </div>
     </div>
@@ -4046,7 +4045,7 @@ function createItemCard(index, initialValues = {}) {
     setStatus(`明細${card.dataset.index}を複製して明細${newCard.dataset.index}に追加しました`, 'success');
   });
 
-  card.querySelector('.clear-item-btn').addEventListener('click', () => {
+  card.querySelector('.remove-item-btn').addEventListener('click', () => {
     ITEM_FIELDS.forEach((f) => {
       const el = card.querySelector(`[data-field="${f}"]`);
       if (el) {
