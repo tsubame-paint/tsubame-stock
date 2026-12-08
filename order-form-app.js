@@ -3505,13 +3505,36 @@ function getProductsForMaker(makerName) {
   return uniqueValues(Object.values(mapObj).flat());
 }
 
-function getHistoryOptionsForProduct(productName, fieldName) {
+function getHistoryOptionsForProduct(productName, fieldName, userName = '') {
   const p = String(productName || '').trim();
   const hist = (catalogState.historyByProduct || {})[p];
-  if (!hist || !hist.options) return [];
+  if (!hist) return [];
+
   const keyMap = { '艶': 'gloss', '色': 'color', '容量': 'size', '単位': 'unit' };
-  const key = keyMap[fieldName];
-  return key && Array.isArray(hist.options[key]) ? uniqueValues(hist.options[key]) : [];
+  const entryKeyMap = { '艶': 'gloss', '色': 'color', '容量': 'size', '単位': 'unit' };
+  const optKey = keyMap[fieldName];
+  const entryKey = entryKeyMap[fieldName];
+
+  const priorityList = [];
+  const normUser = normalizeText(resolveCanonicalUserName(userName));
+
+  if (normUser && entryKey && Array.isArray(hist.recentEntries)) {
+    hist.recentEntries.forEach((entry) => {
+      if (!entry || typeof entry !== 'object') return;
+      if (normalizeText(entry.userName) !== normUser) return;
+      const val = String(entry[entryKey] || '').trim();
+      if (val && !priorityList.includes(val)) {
+        priorityList.push(val);
+      }
+    });
+  }
+
+  const generalList =
+    optKey && hist.options && Array.isArray(hist.options[optKey])
+      ? hist.options[optKey]
+      : [];
+
+  return uniqueValues([...priorityList, ...generalList]);
 }
 
 function applyMakerFilter(card, clearProductIfMismatch = false) {
@@ -3592,14 +3615,9 @@ function applyProductHistoryFilter(card, autofillSpecs = true) {
 
   if (autofillSpecs && hist) {
     const currentUser = resolveCanonicalUserName(userNameInput.value.trim());
-    const currentSite = siteNameInput.value.trim();
     const recentEntries = Array.isArray(hist.recentEntries) ? hist.recentEntries : [];
 
     const matchedEntry =
-      (currentUser && currentSite && recentEntries.find(
-        (e) => normalizeText(e.userName) === normalizeText(currentUser) &&
-               normalizeText(e.siteName) === normalizeText(currentSite)
-      )) ||
       (currentUser && recentEntries.find(
         (e) => normalizeText(e.userName) === normalizeText(currentUser)
       )) ||
@@ -3724,7 +3742,8 @@ function attachItemRowSuggestDropdowns(card) {
       getSheetTitle: () => `明細${card.dataset.index} ${fieldName}`,
       sheetPlaceholder: `${fieldName}を検索・選択...`,
       getItems: () => {
-        const histOpts = getHistoryOptionsForProduct(prodEl.value.trim(), fieldName);
+        const currentUser = userNameInput ? userNameInput.value.trim() : '';
+        const histOpts = getHistoryOptionsForProduct(prodEl.value.trim(), fieldName, currentUser);
         const fallbackOpts = fieldName === '単位' ? UNIT_OPTIONS : [];
         return uniqueValues([...histOpts, ...fallbackOpts]).map((v) => ({ label: v, value: v }));
       },
