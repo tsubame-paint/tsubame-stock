@@ -4736,82 +4736,118 @@ const submitConfirmOkBtn = document.getElementById('submitConfirmOkBtn');
 
 let pendingConfirmState = null;
 
-function buildConfirmModalHtml_(payload, keepCustomer) {
-  const rowsHtml = [
-    ['発行者', payload['発行者']],
-    ['ユーザー名', payload['ユーザー名']],
-    ['担当者', payload['担当者']],
-    ['電話番号', payload['電話番号']],
-    ['現場名', payload['現場名']],
-    ['現場住所', payload['現場住所']],
-    ['希望納期', [payload['希望納期'], payload['納期時間帯']].filter(Boolean).join(' ')],
-    ['届け先', payload['届け先']],
-    ['配達依頼', payload['配達依頼']],
-    ['発注先', payload['発注先']],
-    ['在庫確認', payload['在庫確認']],
-    ['etc.', payload['etc.']]
-  ]
-    .filter(([, val]) => String(val || '').trim() !== '')
-    .map(
-      ([label, val]) => `
-        <div class="confirm-kv-row">
-          <div class="confirm-kv-label">${escapeHtml(label)}</div>
-          <div>${escapeHtml(val)}</div>
-        </div>
-      `
-    )
-    .join('');
+function buildTemplateSlipHtml_(payload) {
+  const p = payload || {};
+  const now = new Date();
+  const reiwaYear = now.getFullYear() - 2018;
+  const weekdays = ['日', '月', '火', '水', '木', '金', '土'];
+  const hours = now.getHours();
+  const ampm = hours < 12 ? 'AM' : 'PM';
+  const h12 = String(hours % 12 || 12).padStart(2, '0');
+  const min = String(now.getMinutes()).padStart(2, '0');
+  const dateHeader = `令和${reiwaYear}年${now.getMonth() + 1}月${now.getDate()}日(${weekdays[now.getDay()]}) ${ampm}${h12}:${min}`;
 
-  const directHtml = payload['届け先'] === '直送'
-    ? `
-      <div class="confirm-section">
-        <div class="confirm-section-title">直送先情報</div>
-        <div class="confirm-kv-row"><div class="confirm-kv-label">直送先名称</div><div>${escapeHtml(payload['直送先名称'] || '（未入力）')}</div></div>
-        <div class="confirm-kv-row"><div class="confirm-kv-label">直送住所</div><div>${escapeHtml(payload['直送住所'] || '（未入力）')}</div></div>
-        <div class="confirm-kv-row"><div class="confirm-kv-label">直送先電話番号</div><div>${escapeHtml(payload['直送先電話番号'] || '（未入力）')}</div></div>
-      </div>
-    `
-    : '';
+  const userName = String(p['ユーザー名'] || '').trim();
+  const contactPerson = String(p['担当者'] || '').trim();
+  const userDisp = contactPerson ? `${userName} (${contactPerson})` : userName;
 
-  const itemCards = [];
+  const deliveryDateRaw = String(p['希望納期'] || '').trim();
+  const deliveryTime = String(p['納期時間帯'] || '').trim();
+  const noukiDisp = [deliveryTime, deliveryDateRaw].filter(Boolean).join(' ');
+
+  const etcLines = [
+    p['現場名'] ? `現場名(${String(p['現場名']).trim()})` : '',
+    p['現場住所'] ? String(p['現場住所']).trim() : '',
+    p['届け先'] === '直送' && p['直送先名称'] ? `直送先: ${String(p['直送先名称']).trim()}` : '',
+    p['届け先'] === '直送' && p['直送住所'] ? `直送住所: ${String(p['直送住所']).trim()}` : '',
+    p['届け先'] === '直送' && p['直送先電話番号'] ? `直送TEL: ${String(p['直送先電話番号']).trim()}` : '',
+    p['etc.'] ? String(p['etc.']).trim() : '',
+    p['配達依頼'] ? `【${String(p['配達依頼']).trim()}配達依頼】` : ''
+  ].filter(Boolean);
+
+  const rows = [];
   for (let i = 1; i <= MAX_ITEMS; i++) {
-    const maker = String(payload[`メーカー${i}`] || '').trim();
-    const name = String(payload[`品名${i}`] || '').trim();
-    const detail = String(payload[`詳細${i}`] || '').trim();
-    const gloss = String(payload[`艶${i}`] || '').trim();
-    const color = String(payload[`色${i}`] || '').trim();
-    const size = String(payload[`容量${i}`] || '').trim();
-    const qty = String(payload[`数量${i}`] || '').trim();
-    const unit = String(payload[`単位${i}`] || '').trim();
-    const remark = String(payload[`摘要${i}`] || '').trim();
+    const maker = String(p[`メーカー${i}`] || '').trim();
+    const name = String(p[`品名${i}`] || '').trim();
+    const detail = String(p[`詳細${i}`] || '').trim();
+    const gloss = String(p[`艶${i}`] || '').trim();
+    const color = String(p[`色${i}`] || '').trim();
+    const size = String(p[`容量${i}`] || '').trim();
+    const qty = String(p[`数量${i}`] || '').trim();
+    const unit = String(p[`単位${i}`] || '').trim();
+    const remark = String(p[`摘要${i}`] || '').trim();
 
-    if (!maker && !name && !detail && !color && !size) continue;
+    if (!maker && !name && !detail && !gloss && !color && !size && !remark) continue;
 
-    const spec = [maker, detail, gloss, color, size].filter(Boolean).join(' / ');
-    const qtyUnit = `${qty || '1'}${unit || '缶'}`;
-    itemCards.push(`
-      <div class="confirm-item-card">
-        <div><strong>明細${i}：</strong>${escapeHtml(name || '（品名未入力）')} <strong>${escapeHtml(qtyUnit)}</strong></div>
-        ${spec ? `<div class="sub">${escapeHtml(spec)}</div>` : ''}
-        ${remark ? `<div class="sub">摘要: ${escapeHtml(remark)}</div>` : ''}
-      </div>
+    const prodWithGloss = [
+      name,
+      gloss ? `《${gloss}》` : '',
+      detail ? `（${detail}）` : ''
+    ].filter(Boolean).join('\n');
+
+    const qtyWithUnit = [qty, unit].filter(Boolean).join('');
+
+    rows.push(`
+      <tr>
+        <td>${escapeHtml(maker)}</td>
+        <td style="white-space:pre-line;">${escapeHtml(prodWithGloss)}</td>
+        <td>${escapeHtml(color)}</td>
+        <td>${escapeHtml(size)}</td>
+        <td>${escapeHtml(qtyWithUnit)}</td>
+        <td></td>
+        <td></td>
+        <td style="white-space:pre-line;">${escapeHtml(remark)}</td>
+      </tr>
     `);
   }
 
-  const modeBannerText = keepCustomer
-    ? '送信後に「同じ顧客」を引き継いで次の入力へ進みます'
-    : '送信後にフォームを初期化します';
-
   return `
-    <div class="confirm-mode-banner">${escapeHtml(modeBannerText)}</div>
     <div class="confirm-section">
-      <div class="confirm-section-title">基本情報</div>
-      ${rowsHtml || '<div class="sub">基本情報の入力なし</div>'}
-    </div>
-    ${directHtml}
-    <div class="confirm-section">
-      <div class="confirm-section-title">受注明細（${itemCards.length}件）</div>
-      ${itemCards.join('') || '<div class="sub">明細なし</div>'}
+      <div class="confirm-section-title">仮受注書プレビュー（受注書テンプレ準拠）</div>
+      <div style="border:1.5px solid #333;padding:10px;background:#fff;color:#111;font-size:12px;line-height:1.4;overflow-x:auto;">
+        <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;border-bottom:1px solid #333;padding-bottom:6px;margin-bottom:6px;">
+          <div><strong>${escapeHtml(dateHeader)}</strong> 熊谷 発注兼受注書</div>
+          <div>発行者: <strong>${escapeHtml(p['発行者'] || '')}</strong> 在庫確認: <strong>${escapeHtml(p['在庫確認'] || '未選択')}</strong></div>
+        </div>
+
+        <div style="display:flex;flex-wrap:wrap;gap:12px;margin-bottom:6px;font-size:11px;">
+          <div>コード: <strong>${escapeHtml(p['登録番号'] || '')}</strong></div>
+          <div>〆: </div>
+          <div>納期: <strong>${escapeHtml(noukiDisp)}</strong></div>
+          <div>入荷予定日: </div>
+        </div>
+
+        <div style="font-size:14px;font-weight:bold;margin:4px 0 6px;">
+          ${escapeHtml(userDisp)} 様
+        </div>
+
+        <div style="display:flex;flex-wrap:wrap;gap:16px;margin-bottom:8px;font-size:11px;">
+          <div>届け先: <strong>${escapeHtml(p['届け先'] || '')}</strong></div>
+          <div>発注先: <strong>${escapeHtml(p['発注先'] || '')}</strong></div>
+        </div>
+
+        <table style="width:100%;border-collapse:collapse;font-size:11px;margin-bottom:8px;">
+          <thead>
+            <tr style="background:#f3f4f6;">
+              <th style="border:1px solid #555;padding:4px;">メーカー</th>
+              <th style="border:1px solid #555;padding:4px;">商品名《艶》</th>
+              <th style="border:1px solid #555;padding:4px;">色</th>
+              <th style="border:1px solid #555;padding:4px;">容量</th>
+              <th style="border:1px solid #555;padding:4px;">数量</th>
+              <th style="border:1px solid #555;padding:4px;">単価</th>
+              <th style="border:1px solid #555;padding:4px;">仕切り</th>
+              <th style="border:1px solid #555;padding:4px;">摘要</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rows.join('') || '<tr><td colspan="8" style="border:1px solid #555;padding:6px;text-align:center;">明細入力なし</td></tr>'}
+          </tbody>
+        </table>
+
+        <div style="border-top:1px solid #333;padding-top:6px;font-size:11px;white-space:pre-line;">
+          <strong>etc:</strong> ${escapeHtml(etcLines.join(' / '))}
+        </div>
+      </div>
     </div>
   `;
 }
