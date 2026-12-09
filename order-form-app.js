@@ -2893,10 +2893,12 @@ function closeAllSuggestDropdowns() {
 function placeDirectDeliveryBelowDestination_() {
   if (!directDeliveryFieldsEl || !destinationSelect) return;
 
-  // 届け先フィールド（.field）があればその直後、なければ destinationSelect の直後に配置
   const destinationAnchor = destinationSelect.closest('.field') || destinationSelect;
   const parent = destinationAnchor.parentNode;
   if (!parent) return;
+
+  // PCの4列グリッド内で1列に押し込まれないよう、横幅いっぱいに広げる
+  directDeliveryFieldsEl.style.gridColumn = '1 / -1';
 
   if (destinationAnchor.nextElementSibling !== directDeliveryFieldsEl) {
     parent.insertBefore(directDeliveryFieldsEl, destinationAnchor.nextElementSibling);
