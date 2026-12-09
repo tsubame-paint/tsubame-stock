@@ -4726,8 +4726,97 @@ orderForm.addEventListener('keydown', (e) => {
   e.preventDefault();
 });
 
-orderForm.addEventListener('submit', (e) => {
-  e.preventDefault();
+const submitConfirmBackdropEl = document.getElementById('submitConfirmBackdrop');
+const submitConfirmTitleEl = document.getElementById('submitConfirmTitle');
+const submitConfirmBodyEl = document.getElementById('submitConfirmBody');
+const submitConfirmCloseBtn = document.getElementById('submitConfirmCloseBtn');
+const submitConfirmCancelBtn = document.getElementById('submitConfirmCancelBtn');
+const submitConfirmDraftBtn = document.getElementById('submitConfirmDraftBtn');
+const submitConfirmOkBtn = document.getElementById('submitConfirmOkBtn');
+
+let pendingConfirmState = null;
+
+function buildConfirmModalHtml_(payload, keepCustomer) {
+  const rowsHtml = [
+    ['発行者', payload['発行者']],
+    ['ユーザー名', payload['ユーザー名']],
+    ['担当者', payload['担当者']],
+    ['電話番号', payload['電話番号']],
+    ['現場名', payload['現場名']],
+    ['現場住所', payload['現場住所']],
+    ['希望納期', [payload['希望納期'], payload['納期時間帯']].filter(Boolean).join(' ')],
+    ['届け先', payload['届け先']],
+    ['配達依頼', payload['配達依頼']],
+    ['発注先', payload['発注先']],
+    ['在庫確認', payload['在庫確認']],
+    ['etc.', payload['etc.']]
+  ]
+    .filter(([, val]) => String(val || '').trim() !== '')
+    .map(
+      ([label, val]) => `
+        <div class="confirm-kv-row">
+          <div class="confirm-kv-label">${escapeHtml(label)}</div>
+          <div>${escapeHtml(val)}</div>
+        </div>
+      `
+    )
+    .join('');
+
+  const directHtml = payload['届け先'] === '直送'
+    ? `
+      <div class="confirm-section">
+        <div class="confirm-section-title">直送先情報</div>
+        <div class="confirm-kv-row"><div class="confirm-kv-label">直送先名称</div><div>${escapeHtml(payload['直送先名称'] || '（未入力）')}</div></div>
+        <div class="confirm-kv-row"><div class="confirm-kv-label">直送住所</div><div>${escapeHtml(payload['直送住所'] || '（未入力）')}</div></div>
+        <div class="confirm-kv-row"><div class="confirm-kv-label">直送先電話番号</div><div>${escapeHtml(payload['直送先電話番号'] || '（未入力）')}</div></div>
+      </div>
+    `
+    : '';
+
+  const itemCards = [];
+  for (let i = 1; i <= MAX_ITEMS; i++) {
+    const maker = String(payload[`メーカー${i}`] || '').trim();
+    const name = String(payload[`品名${i}`] || '').trim();
+    const detail = String(payload[`詳細${i}`] || '').trim();
+    const gloss = String(payload[`艶${i}`] || '').trim();
+    const color = String(payload[`色${i}`] || '').trim();
+    const size = String(payload[`容量${i}`] || '').trim();
+    const qty = String(payload[`数量${i}`] || '').trim();
+    const unit = String(payload[`単位${i}`] || '').trim();
+    const remark = String(payload[`摘要${i}`] || '').trim();
+
+    if (!maker && !name && !detail && !color && !size) continue;
+
+    const spec = [maker, detail, gloss, color, size].filter(Boolean).join(' / ');
+    const qtyUnit = `${qty || '1'}${unit || '缶'}`;
+    itemCards.push(`
+      <div class="confirm-item-card">
+        <div><strong>明細${i}：</strong>${escapeHtml(name || '（品名未入力）')} <strong>${escapeHtml(qtyUnit)}</strong></div>
+        ${spec ? `<div class="sub">${escapeHtml(spec)}</div>` : ''}
+        ${remark ? `<div class="sub">摘要: ${escapeHtml(remark)}</div>` : ''}
+      </div>
+    `);
+  }
+
+  const modeBannerText = keepCustomer
+    ? '送信後に「同じ顧客」を引き継いで次の入力へ進みます'
+    : '送信後にフォームを初期化します';
+
+  return `
+    <div class="confirm-mode-banner">${escapeHtml(modeBannerText)}</div>
+    <div class="confirm-section">
+      <div class="confirm-section-title">基本情報</div>
+      ${rowsHtml || '<div class="sub">基本情報の入力なし</div>'}
+    </div>
+    ${directHtml}
+    <div class="confirm-section">
+      <div class="confirm-section-title">受注明細（${itemCards.length}件）</div>
+      ${itemCards.join('') || '<div class="sub">明細なし</div>'}
+    </div>
+  `;
+}
+
+function openSubmitConfirmModal_({ keepCustomer = false } = {}) {
   closeAllSuggestDropdowns();
   closeAllHelpBoxes();
 
@@ -4735,15 +4824,60 @@ orderForm.addEventListener('submit', (e) => {
     return;
   }
 
-  const shouldKeepCustomer = keepCustomerOnNextSubmit;
-  keepCustomerOnNextSubmit = false;
-
-  const gasUrl = getGasUrl();
   const targetOrderId = editingOrderId || generateClientOrderId();
   const targetMode = editingOrderId ? 'update' : 'create';
-  const payload = buildPayload(targetOrderId, targetMode);
+  const basePayload = buildPayload(targetOrderId, targetMode);
 
-  const fingerprint = buildSubmissionFingerprint(payload);
+  pendingConfirmState = {
+    keepCustomer: Boolean(keepCustomer),
+    targetOrderId,
+    targetMode,
+    basePayload
+  };
+
+  if (submitConfirmTitleEl) {
+    submitConfirmTitleEl.textContent = keepCustomer
+      ? '送信内容の確認（同じ顧客で次へ）'
+      : '送信内容の確認';
+  }
+  if (submitConfirmBodyEl) {
+    submitConfirmBodyEl.innerHTML = buildConfirmModalHtml_(basePayload, keepCustomer);
+  }
+  if (submitConfirmOkBtn) {
+    submitConfirmOkBtn.textContent = keepCustomer
+      ? '送信して同じ顧客で次へ'
+      : 'フォーム送信する';
+  }
+  if (submitConfirmBackdropEl) {
+    submitConfirmBackdropEl.classList.add('is-open');
+    submitConfirmBackdropEl.setAttribute('aria-hidden', 'false');
+  }
+}
+
+function closeSubmitConfirmModal_() {
+  pendingConfirmState = null;
+  if (submitConfirmBackdropEl) {
+    submitConfirmBackdropEl.classList.remove('is-open');
+    submitConfirmBackdropEl.setAttribute('aria-hidden', 'true');
+  }
+}
+
+function dispatchConfirmedOrderSubmit_({ asDraft = false } = {}) {
+  if (!pendingConfirmState) return;
+
+  const { keepCustomer, targetOrderId, targetMode, basePayload } = pendingConfirmState;
+  closeSubmitConfirmModal_();
+
+  const payload = asDraft
+    ? Object.assign({}, basePayload, {
+        isDraft: true,
+        仮作成: '仮',
+        処理ステータス: '仮作成'
+      })
+    : basePayload;
+
+  const gasUrl = getGasUrl();
+  const fingerprint = buildSubmissionFingerprint(payload) + (asDraft ? '##DRAFT' : '##FINAL');
   const nowMs = Date.now();
   if (fingerprint && fingerprint === lastSubmittedFingerprint && (nowMs - lastSubmittedAtMs) < 15000) {
     const okDup = window.confirm(
@@ -4775,7 +4909,7 @@ orderForm.addEventListener('submit', (e) => {
     });
   }
 
-  resetFormAfterSubmit({ keepCustomer: shouldKeepCustomer });
+  resetFormAfterSubmit({ keepCustomer });
 
   if (!gasUrl) {
     saveBackupPayload(payload, 'no-gas-url');
@@ -4785,15 +4919,17 @@ orderForm.addEventListener('submit', (e) => {
     return;
   }
 
-  saveBackupPayload(payload, 'before-submit');
+  saveBackupPayload(payload, asDraft ? 'before-draft-submit' : 'before-submit');
   upsertPendingQueueItem(payload, 'sending', '');
   setStatus(
-    targetMode === 'update'
-      ? `バックグラウンドで変更送信中（ID: ${targetOrderId}）— 次の入力が可能です`
-      : `バックグラウンドで送信中（ID: ${targetOrderId}）— 次の入力が可能です`,
+    asDraft
+      ? `バックグラウンドで仮作成送信中（ID: ${targetOrderId}）`
+      : targetMode === 'update'
+        ? `バックグラウンドで変更送信中（ID: ${targetOrderId}）— 次の入力が可能です`
+        : `バックグラウンドで送信中（ID: ${targetOrderId}）— 次の入力が可能です`,
     'sending'
   );
-  showToast('バックグラウンド送信を開始しました', 'info');
+  showToast(asDraft ? '仮作成送信を開始しました' : 'バックグラウンド送信を開始しました', 'info');
 
   void (async () => {
     try {
@@ -4802,9 +4938,11 @@ orderForm.addEventListener('submit', (e) => {
       clearBackupPayload();
       saveRecentOrder(payload);
 
-      const completedMsg = targetMode === 'update'
-        ? `バックグラウンド変更完了（ID: ${targetOrderId}）`
-        : `バックグラウンド送信完了（ID: ${targetOrderId}）`;
+      const completedMsg = asDraft
+        ? `バックグラウンド仮作成完了（ID: ${targetOrderId}）`
+        : targetMode === 'update'
+          ? `バックグラウンド変更完了（ID: ${targetOrderId}）`
+          : `バックグラウンド送信完了（ID: ${targetOrderId}）`;
       setStatus(completedMsg, 'success');
       showToast(completedMsg, 'success');
 
@@ -4820,16 +4958,43 @@ orderForm.addEventListener('submit', (e) => {
       showToast(`送信失敗：未送信キューに保存しました（${targetOrderId}）`, 'error');
     }
   })();
+}
+
+orderForm.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const shouldKeepCustomer = keepCustomerOnNextSubmit;
+  keepCustomerOnNextSubmit = false;
+  openSubmitConfirmModal_({ keepCustomer: shouldKeepCustomer });
 });
 
 if (submitKeepCustomerBtn) {
   submitKeepCustomerBtn.addEventListener('click', () => {
     keepCustomerOnNextSubmit = true;
-    if (typeof orderForm.requestSubmit === 'function') {
-      orderForm.requestSubmit();
-    } else {
-      orderForm.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+    openSubmitConfirmModal_({ keepCustomer: true });
+  });
+}
+
+if (submitConfirmCloseBtn) {
+  submitConfirmCloseBtn.addEventListener('click', closeSubmitConfirmModal_);
+}
+if (submitConfirmCancelBtn) {
+  submitConfirmCancelBtn.addEventListener('click', closeSubmitConfirmModal_);
+}
+if (submitConfirmBackdropEl) {
+  submitConfirmBackdropEl.addEventListener('click', (e) => {
+    if (e.target === submitConfirmBackdropEl) {
+      closeSubmitConfirmModal_();
     }
+  });
+}
+if (submitConfirmOkBtn) {
+  submitConfirmOkBtn.addEventListener('click', () => {
+    dispatchConfirmedOrderSubmit_({ asDraft: false });
+  });
+}
+if (submitConfirmDraftBtn) {
+  submitConfirmDraftBtn.addEventListener('click', () => {
+    dispatchConfirmedOrderSubmit_({ asDraft: true });
   });
 }
 
