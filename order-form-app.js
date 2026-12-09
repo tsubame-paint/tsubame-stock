@@ -4437,6 +4437,7 @@ function buildPayload(orderId = '', mode = 'create') {
       return el ? String(el.value || '').trim() : '';
     })(),
     '登録番号': matchedCustomer && matchedCustomer.registrationNo ? String(matchedCustomer.registrationNo).trim() : ''
+  }; // ← ここ（`};`）が抜けています
 
   const validRows = [];
   itemsContainer.querySelectorAll('.item-card').forEach((card) => {
