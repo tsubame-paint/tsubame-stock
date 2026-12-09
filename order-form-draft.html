@@ -418,5 +418,20 @@
   <script src="./order-form-storage.js?v=5.6"></script>
   <script src="./order-form-helpers.js?v=5.6"></script>
   <script src="./order-form-app.js?v=5.6"></script>
+  <!-- 送信前確認モーダル -->
+  <div class="submit-confirm-backdrop" id="submitConfirmBackdrop" aria-hidden="true">
+    <div class="submit-confirm-modal" role="dialog" aria-modal="true" aria-labelledby="submitConfirmTitle">
+      <div class="submit-confirm-head">
+        <div class="submit-confirm-title" id="submitConfirmTitle">送信内容の確認</div>
+        <button type="button" class="btn-ghost" id="submitConfirmCloseBtn" aria-label="閉じる">×</button>
+      </div>
+      <div class="submit-confirm-body" id="submitConfirmBody"></div>
+      <div class="submit-confirm-footer">
+        <button type="button" class="btn-secondary" id="submitConfirmCancelBtn">戻って修正</button>
+        <button type="button" class="btn-draft" id="submitConfirmDraftBtn">仮作成で送信</button>
+        <button type="button" class="btn-primary" id="submitConfirmOkBtn">送信する</button>
+      </div>
+    </div>
+  </div>
 </body>
 </html>
