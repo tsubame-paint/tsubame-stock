@@ -2890,19 +2890,40 @@ function closeAllSuggestDropdowns() {
   mobileBottomSheetPicker.close({ syncBackValue: false, blurSearch: true });
 }
 
+function placeDirectDeliveryBelowDestination_() {
+  if (!directDeliveryFieldsEl || !destinationSelect) return;
+
+  // 届け先フィールド（.field）があればその直後、なければ destinationSelect の直後に配置
+  const destinationAnchor = destinationSelect.closest('.field') || destinationSelect;
+  const parent = destinationAnchor.parentNode;
+  if (!parent) return;
+
+  if (destinationAnchor.nextElementSibling !== directDeliveryFieldsEl) {
+    parent.insertBefore(directDeliveryFieldsEl, destinationAnchor.nextElementSibling);
+  }
+}
+
 function syncDirectDeliveryVisibility({ clearWhenHidden = true } = {}) {
   if (!directDeliveryFieldsEl || !destinationSelect) return;
   const isDirect = destinationSelect.value.trim() === '直送';
-  directDeliveryFieldsEl.style.display = isDirect ? 'block' : 'none';
 
-  if (isDirect && directNameInput && !directNameInput.value.trim() && siteNameInput && siteNameInput.value.trim()) {
-    directNameInput.value = siteNameInput.value.trim();
-  }
+  if (isDirect) {
+    placeDirectDeliveryBelowDestination_();
+    directDeliveryFieldsEl.style.display = 'block';
+    directDeliveryFieldsEl.setAttribute('aria-hidden', 'false');
 
-  if (!isDirect && clearWhenHidden) {
-    if (directNameInput) directNameInput.value = '';
-    if (directAddressInput) directAddressInput.value = '';
-    if (directPhoneInput) directPhoneInput.value = '';
+    if (directNameInput && !directNameInput.value.trim() && siteNameInput && siteNameInput.value.trim()) {
+      directNameInput.value = siteNameInput.value.trim();
+    }
+  } else {
+    directDeliveryFieldsEl.style.display = 'none';
+    directDeliveryFieldsEl.setAttribute('aria-hidden', 'true');
+
+    if (clearWhenHidden) {
+      if (directNameInput) directNameInput.value = '';
+      if (directAddressInput) directAddressInput.value = '';
+      if (directPhoneInput) directPhoneInput.value = '';
+    }
   }
 }
 
@@ -4437,7 +4458,7 @@ function buildPayload(orderId = '', mode = 'create') {
       return el ? String(el.value || '').trim() : '';
     })(),
     '登録番号': matchedCustomer && matchedCustomer.registrationNo ? String(matchedCustomer.registrationNo).trim() : ''
-  }; // ← ここ（`};`）が抜けています
+  };
 
   const validRows = [];
   itemsContainer.querySelectorAll('.item-card').forEach((card) => {
@@ -4693,12 +4714,12 @@ orderForm.addEventListener('submit', (e) => {
   closeAllSuggestDropdowns();
   closeAllHelpBoxes();
 
-  const shouldKeepCustomer = keepCustomerOnNextSubmit;
-  keepCustomerOnNextSubmit = false;
-
   if (!validateBeforeSubmit()) {
     return;
   }
+
+  const shouldKeepCustomer = keepCustomerOnNextSubmit;
+  keepCustomerOnNextSubmit = false;
 
   const gasUrl = getGasUrl();
   const targetOrderId = editingOrderId || generateClientOrderId();
