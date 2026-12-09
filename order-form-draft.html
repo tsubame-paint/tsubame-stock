@@ -328,16 +328,15 @@
           <div class="btn-group" style="align-items:center; gap:12px; flex-wrap:wrap;">
             <div class="card-title">受注明細（1〜6行）</div>
             <div class="field" style="margin:0; display:flex; align-items:center; gap:6px;">
-              <label for="stockCheck" style="margin:0; white-space:nowrap;">
+              <span style="margin:0; white-space:nowrap; font-size:12px; font-weight:600;">
                 在庫確認 <span style="color:#dc2626; font-size:11px;">*必須</span>
-              </label>
-              <select id="stockCheck" name="在庫確認" required aria-required="true">
-                <option value="">-- 選択 --</option>
-                <option value="在庫あり">在庫あり</option>
-                <option value="在庫なし">在庫なし</option>
-              </select>
+              </span>
+              <input type="hidden" id="stockCheck" name="在庫確認" value="" />
+              <div class="stock-check-btn-group" id="stockCheckGroup" role="group" aria-label="在庫確認">
+                <button type="button" class="stock-choice-btn" data-stock-value="在庫あり">在庫あり</button>
+                <button type="button" class="stock-choice-btn" data-stock-value="在庫なし">在庫なし</button>
+              </div>
             </div>
-          </div>
           <button type="button" class="btn-ghost" id="resetAllItemsBtn">全明細リセット</button>
         </div>
         <div id="itemsContainer"></div>
