@@ -836,7 +836,7 @@ function renderSavedDirectPresetSelect() {
   const list = getSavedDirectHistory();
   savedDirectPresetSelect.innerHTML = '<option value="">-- 端末の控えから呼出 --</option>';
 
-  const trimLabel = (txt, maxLen = 28) => {
+  const trimLabel = (txt, maxLen = 16) => {
     const s = String(txt || '').trim();
     if (!s) return '';
     return s.length > maxLen ? `${s.slice(0, maxLen)}…` : s;
@@ -845,11 +845,26 @@ function renderSavedDirectPresetSelect() {
   list.forEach((item, idx) => {
     const opt = document.createElement('option');
     opt.value = String(idx);
-    const head = [trimLabel(item.userName, 14), trimLabel(item.siteName, 16)].filter(Boolean).join(' / ');
-    const spec = [trimLabel(item.name, 18), trimLabel(item.address, 24), trimLabel(item.phone, 15)].filter(Boolean).join(' / ');
-    const fullLabel = `[${item.updatedAt || ''}] ${head ? head + ' : ' : ''}${spec}`;
-    opt.textContent = trimLabel(fullLabel, 56);
-    opt.title = `${item.updatedAt ? `[${item.updatedAt}] ` : ''}${[item.userName, item.siteName, item.name, item.address, item.phone].filter(Boolean).join(' / ')}`;
+
+    // スマホで見やすいよう、直送先名称・住所・日付を短くまとめる
+    const mainName = trimLabel(item.name || item.siteName || item.userName, 16);
+    const shortAddr = trimLabel(
+      String(item.address || '').replace(/^〒?\s*\d{3}-?\d{4}\s*/, ''),
+      14
+    );
+    const datePart = item.updatedAt ? `${item.updatedAt} ` : '';
+    const compactText = [mainName, shortAddr].filter(Boolean).join(' / ');
+
+    opt.textContent = `${datePart}${compactText || '直送先控え'}`;
+    opt.title = `${item.updatedAt ? `[${item.updatedAt}] ` : ''}${[
+      item.userName,
+      item.siteName,
+      item.name,
+      item.address,
+      item.phone
+    ]
+      .filter(Boolean)
+      .join(' / ')}`;
     savedDirectPresetSelect.appendChild(opt);
   });
 }
