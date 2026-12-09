@@ -3332,6 +3332,16 @@ function populateFormFromPayload(p) {
   if (directPhoneInput) directPhoneInput.value = p['直送先電話番号'] || '';
   syncDirectDeliveryVisibility({ clearWhenHidden: false });
   document.getElementById('etcNote').value = p['etc.'] || '';
+  const stockCheckEl =
+    typeof stockCheckSelect !== 'undefined' && stockCheckSelect
+      ? stockCheckSelect
+      : document.getElementById('stockCheck') || document.querySelector('[name="在庫確認"]');
+  if (stockCheckEl) {
+    stockCheckEl.value = p['在庫確認'] || '';
+    if (typeof syncStockCheckButtons === 'function') {
+      syncStockCheckButtons(stockCheckEl.value);
+    }
+  }
 
   const rows = [];
   for (let i = 1; i <= MAX_ITEMS; i++) {
@@ -4419,8 +4429,14 @@ function buildPayload(orderId = '', mode = 'create') {
     '直送住所': isDirect && directAddressInput ? directAddressInput.value.trim() : '',
     '直送先電話番号': isDirect && directPhoneInput ? directPhoneInput.value.trim() : '',
     'etc.': document.getElementById('etcNote').value.trim(),
+    '在庫確認': (() => {
+      const el =
+        typeof stockCheckSelect !== 'undefined' && stockCheckSelect
+          ? stockCheckSelect
+          : document.getElementById('stockCheck') || document.querySelector('[name="在庫確認"]');
+      return el ? String(el.value || '').trim() : '';
+    })(),
     '登録番号': matchedCustomer && matchedCustomer.registrationNo ? String(matchedCustomer.registrationNo).trim() : ''
-  };
 
   const validRows = [];
   itemsContainer.querySelectorAll('.item-card').forEach((card) => {
@@ -4537,6 +4553,16 @@ function clearBasicFields({ keepIssuer = true, keepCustomer = false } = {}) {
   if (deliveryDateEl) deliveryDateEl.value = '';
   if (deliveryTimeEl) deliveryTimeEl.value = '';
   if (!keepCustomer && etcNoteEl) etcNoteEl.value = '';
+  const stockCheckEl =
+    typeof stockCheckSelect !== 'undefined' && stockCheckSelect
+      ? stockCheckSelect
+      : document.getElementById('stockCheck') || document.querySelector('[name="在庫確認"]');
+  if (stockCheckEl && !keepCustomer) {
+    stockCheckEl.value = '';
+    if (typeof syncStockCheckButtons === 'function') {
+      syncStockCheckButtons('');
+    }
+  }
 }
 
 function resetFormAfterSubmit({ keepCustomer = false } = {}) {
@@ -4959,6 +4985,86 @@ document.addEventListener('click', (e) => {
     closeAllHelpBoxes();
   }
 });
+
+function getStockButtonValue(btn) {
+  if (!btn) return '';
+  return String(
+    btn.dataset.stockValue ||
+    btn.dataset.value ||
+    btn.textContent ||
+    ''
+  )
+    .replace(/^✓\s*/, '')
+    .trim();
+}
+
+function syncStockCheckButtons(value) {
+  const targetVal = String(value || '').trim();
+  document.querySelectorAll('.stock-choice-btn').forEach((btn) => {
+    const btnVal = getStockButtonValue(btn);
+    const isMatch = targetVal !== '' && btnVal === targetVal;
+
+    btn.classList.toggle('is-selected', isMatch);
+    btn.classList.toggle('active', isMatch);
+    btn.setAttribute('aria-pressed', isMatch ? 'true' : 'false');
+
+    if (isMatch) {
+      btn.setAttribute('data-selected', 'true');
+      if (btnVal === '在庫なし') {
+        btn.style.backgroundColor = '#b91c1c';
+        btn.style.borderColor = '#7f1d1d';
+        btn.style.color = '#ffffff';
+        btn.style.fontWeight = '700';
+      } else {
+        btn.style.backgroundColor = '#15803d';
+        btn.style.borderColor = '#14532d';
+        btn.style.color = '#ffffff';
+        btn.style.fontWeight = '700';
+      }
+    } else {
+      btn.removeAttribute('data-selected');
+      btn.style.backgroundColor = '';
+      btn.style.borderColor = '';
+      btn.style.color = '';
+      btn.style.fontWeight = '';
+    }
+  });
+}
+
+function initStockCheckButtons() {
+  const targetEl =
+    typeof stockCheckSelect !== 'undefined' && stockCheckSelect
+      ? stockCheckSelect
+      : document.getElementById('stockCheck') || document.querySelector('[name="在庫確認"]');
+
+  document.addEventListener('click', (e) => {
+    const btn = e.target.closest('.stock-choice-btn');
+    if (!btn) return;
+
+    e.preventDefault();
+    const clickedVal = getStockButtonValue(btn);
+    const currentVal = targetEl ? String(targetEl.value || '').trim() : '';
+    const nextVal = currentVal === clickedVal ? '' : clickedVal;
+
+    if (targetEl) {
+      targetEl.value = nextVal;
+      if (typeof flashAutoField === 'function') {
+        flashAutoField(targetEl);
+      }
+      targetEl.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+
+    syncStockCheckButtons(nextVal);
+  });
+
+  if (targetEl) {
+    targetEl.addEventListener('change', () => {
+      syncStockCheckButtons(targetEl.value);
+    });
+  }
+}
+
+initStockCheckButtons();
 
 const initialIssuer = restoreDeviceIssuer();
 initThumbNavFeature();
