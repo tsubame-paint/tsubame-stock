@@ -4852,6 +4852,49 @@ function buildTemplateSlipHtml_(payload) {
   `;
 }
 
+const STORAGE_KEY_BASIC_PROVISIONAL = 'tsubame_basic_provisional_draft_v1';
+
+function saveBasicProvisionalDraft_(payload, { keepCustomer = false } = {}) {
+  if (!payload || typeof payload !== 'object') return null;
+
+  const provisionalPayload = Object.assign({}, payload, {
+    isProvisional: true,
+    仮作成: '基本仮作成',
+    処理ステータス: '基本仮作成'
+  });
+
+  try {
+    localStorage.setItem(STORAGE_KEY_BASIC_PROVISIONAL, JSON.stringify({
+      savedAt: Date.now(),
+      keepCustomer: Boolean(keepCustomer),
+      payload: provisionalPayload
+    }));
+  } catch (e) {}
+
+  if (typeof saveBackupPayload === 'function') {
+    saveBackupPayload(provisionalPayload, 'basic-provisional-before-confirm');
+  }
+
+  return provisionalPayload;
+}
+
+function getBasicProvisionalDraft_() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY_BASIC_PROVISIONAL);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed && parsed.payload ? parsed : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+function clearBasicProvisionalDraft_() {
+  try {
+    localStorage.removeItem(STORAGE_KEY_BASIC_PROVISIONAL);
+  } catch (e) {}
+}
+
 function openSubmitConfirmModal_({ keepCustomer = false } = {}) {
   closeAllSuggestDropdowns();
   closeAllHelpBoxes();
@@ -4862,22 +4905,25 @@ function openSubmitConfirmModal_({ keepCustomer = false } = {}) {
 
   const targetOrderId = editingOrderId || generateClientOrderId();
   const targetMode = editingOrderId ? 'update' : 'create';
-  const basePayload = buildPayload(targetOrderId, targetMode);
+  const rawPayload = buildPayload(targetOrderId, targetMode);
+
+  // 2つの送信ボタンのどちらから来ても、確認モーダルを開く前に基本仮作成を挟む
+  const provisionalPayload = saveBasicProvisionalDraft_(rawPayload, { keepCustomer });
 
   pendingConfirmState = {
     keepCustomer: Boolean(keepCustomer),
     targetOrderId,
     targetMode,
-    basePayload
+    basePayload: provisionalPayload || rawPayload
   };
 
   if (submitConfirmTitleEl) {
     submitConfirmTitleEl.textContent = keepCustomer
-      ? '送信内容の確認（同じ顧客で次へ）'
-      : '送信内容の確認';
+      ? '基本仮作成完了 → 送信内容の確認（同じ顧客で次へ）'
+      : '基本仮作成完了 → 送信内容の確認';
   }
   if (submitConfirmBodyEl) {
-    submitConfirmBodyEl.innerHTML = buildConfirmModalHtml_(basePayload, keepCustomer);
+    submitConfirmBodyEl.innerHTML = buildConfirmModalHtml_(pendingConfirmState.basePayload, keepCustomer);
   }
   if (submitConfirmOkBtn) {
     submitConfirmOkBtn.textContent = keepCustomer
@@ -4888,6 +4934,8 @@ function openSubmitConfirmModal_({ keepCustomer = false } = {}) {
     submitConfirmBackdropEl.classList.add('is-open');
     submitConfirmBackdropEl.setAttribute('aria-hidden', 'false');
   }
+
+  setStatus(`基本仮作成を保存しました（ID: ${targetOrderId}）— 確認モーダルを表示中`, 'info');
 }
 
 function closeSubmitConfirmModal_() {
@@ -4904,13 +4952,20 @@ function dispatchConfirmedOrderSubmit_({ asDraft = false } = {}) {
   const { keepCustomer, targetOrderId, targetMode, basePayload } = pendingConfirmState;
   closeSubmitConfirmModal_();
 
+  const cleanBasePayload = Object.assign({}, basePayload);
+  delete cleanBasePayload.isProvisional;
+  if (!asDraft && cleanBasePayload['処理ステータス'] === '基本仮作成') {
+    delete cleanBasePayload['仮作成'];
+    delete cleanBasePayload['処理ステータス'];
+  }
+
   const payload = asDraft
-    ? Object.assign({}, basePayload, {
+    ? Object.assign({}, cleanBasePayload, {
         isDraft: true,
         仮作成: '仮',
         処理ステータス: '仮作成'
       })
-    : basePayload;
+    : cleanBasePayload;
 
   const gasUrl = getGasUrl();
   const fingerprint = buildSubmissionFingerprint(payload) + (asDraft ? '##DRAFT' : '##FINAL');
