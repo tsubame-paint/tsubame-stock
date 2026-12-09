@@ -4736,135 +4736,38 @@ const submitConfirmOkBtn = document.getElementById('submitConfirmOkBtn');
 
 let pendingConfirmState = null;
 
-function buildTemplateSlipHtml_(payload) {
+const STORAGE_KEY_PROVISIONAL_CHECK = 'tsubame_provisional_confirm_v1';
+
+function buildConfirmModalHtml_(payload, keepCustomer = false, provisionalSaved = false) {
   const p = payload || {};
-  const now = new Date();
-  const reiwaYear = now.getFullYear() - 2018;
-  const weekdays = ['日', '月', '火', '水', '木', '金', '土'];
-  const hours = now.getHours();
-  const ampm = hours < 12 ? 'AM' : 'PM';
-  const h12 = String(hours % 12 || 12).padStart(2, '0');
-  const min = String(now.getMinutes()).padStart(2, '0');
-  const dateHeader = `令和${reiwaYear}年${now.getMonth() + 1}月${now.getDate()}日(${weekdays[now.getDay()]}) ${ampm}${h12}:${min}`;
-
-  const userName = String(p['ユーザー名'] || '').trim();
-  const contactPerson = String(p['担当者'] || '').trim();
-  const userDisp = contactPerson ? `${userName} (${contactPerson})` : userName;
-
-  const deliveryDateRaw = String(p['希望納期'] || '').trim();
-  const deliveryTime = String(p['納期時間帯'] || '').trim();
-  const noukiDisp = [deliveryTime, deliveryDateRaw].filter(Boolean).join(' ');
-
-  const etcLines = [
-    p['現場名'] ? `現場名(${String(p['現場名']).trim()})` : '',
-    p['現場住所'] ? String(p['現場住所']).trim() : '',
-    p['届け先'] === '直送' && p['直送先名称'] ? `直送先: ${String(p['直送先名称']).trim()}` : '',
-    p['届け先'] === '直送' && p['直送住所'] ? `直送住所: ${String(p['直送住所']).trim()}` : '',
-    p['届け先'] === '直送' && p['直送先電話番号'] ? `直送TEL: ${String(p['直送先電話番号']).trim()}` : '',
-    p['etc.'] ? String(p['etc.']).trim() : '',
-    p['配達依頼'] ? `【${String(p['配達依頼']).trim()}配達依頼】` : ''
-  ].filter(Boolean);
-
-  const rows = [];
-  for (let i = 1; i <= MAX_ITEMS; i++) {
-    const maker = String(p[`メーカー${i}`] || '').trim();
-    const name = String(p[`品名${i}`] || '').trim();
-    const detail = String(p[`詳細${i}`] || '').trim();
-    const gloss = String(p[`艶${i}`] || '').trim();
-    const color = String(p[`色${i}`] || '').trim();
-    const size = String(p[`容量${i}`] || '').trim();
-    const qty = String(p[`数量${i}`] || '').trim();
-    const unit = String(p[`単位${i}`] || '').trim();
-    const remark = String(p[`摘要${i}`] || '').trim();
-
-    if (!maker && !name && !detail && !gloss && !color && !size && !remark) continue;
-
-    const prodWithGloss = [
-      name,
-      gloss ? `《${gloss}》` : '',
-      detail ? `（${detail}）` : ''
-    ].filter(Boolean).join('\n');
-
-    const qtyWithUnit = [qty, unit].filter(Boolean).join('');
-
-    rows.push(`
-      <tr>
-        <td>${escapeHtml(maker)}</td>
-        <td style="white-space:pre-line;">${escapeHtml(prodWithGloss)}</td>
-        <td>${escapeHtml(color)}</td>
-        <td>${escapeHtml(size)}</td>
-        <td>${escapeHtml(qtyWithUnit)}</td>
-        <td></td>
-        <td></td>
-        <td style="white-space:pre-line;">${escapeHtml(remark)}</td>
-      </tr>
-    `);
-  }
+  const modeNote = keepCustomer
+    ? '送信後に「ユーザー名・連絡先・現場・届け先」を維持して次の明細へ進みます。'
+    : '送信後にフォームを初期化します。';
+  const draftBadge = provisionalSaved
+    ? `<span style="display:inline-block;padding:2px 8px;border-radius:4px;background:#fef3c7;color:#92400e;font-weight:700;font-size:11px;margin-right:6px;">仮作成保存済み</span>`
+    : '';
 
   return `
     <div class="confirm-section">
-      <div class="confirm-section-title">仮受注書プレビュー（受注書テンプレ準拠）</div>
-      <div style="border:1.5px solid #333;padding:10px;background:#fff;color:#111;font-size:12px;line-height:1.4;overflow-x:auto;">
-        <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;border-bottom:1px solid #333;padding-bottom:6px;margin-bottom:6px;">
-          <div><strong>${escapeHtml(dateHeader)}</strong> 熊谷 発注兼受注書</div>
-          <div>発行者: <strong>${escapeHtml(p['発行者'] || '')}</strong> 在庫確認: <strong>${escapeHtml(p['在庫確認'] || '未選択')}</strong></div>
-        </div>
-
-        <div style="display:flex;flex-wrap:wrap;gap:12px;margin-bottom:6px;font-size:11px;">
-          <div>コード: <strong>${escapeHtml(p['登録番号'] || '')}</strong></div>
-          <div>〆: </div>
-          <div>納期: <strong>${escapeHtml(noukiDisp)}</strong></div>
-          <div>入荷予定日: </div>
-        </div>
-
-        <div style="font-size:14px;font-weight:bold;margin:4px 0 6px;">
-          ${escapeHtml(userDisp)} 様
-        </div>
-
-        <div style="display:flex;flex-wrap:wrap;gap:16px;margin-bottom:8px;font-size:11px;">
-          <div>届け先: <strong>${escapeHtml(p['届け先'] || '')}</strong></div>
-          <div>発注先: <strong>${escapeHtml(p['発注先'] || '')}</strong></div>
-        </div>
-
-        <table style="width:100%;border-collapse:collapse;font-size:11px;margin-bottom:8px;">
-          <thead>
-            <tr style="background:#f3f4f6;">
-              <th style="border:1px solid #555;padding:4px;">メーカー</th>
-              <th style="border:1px solid #555;padding:4px;">商品名《艶》</th>
-              <th style="border:1px solid #555;padding:4px;">色</th>
-              <th style="border:1px solid #555;padding:4px;">容量</th>
-              <th style="border:1px solid #555;padding:4px;">数量</th>
-              <th style="border:1px solid #555;padding:4px;">単価</th>
-              <th style="border:1px solid #555;padding:4px;">仕切り</th>
-              <th style="border:1px solid #555;padding:4px;">摘要</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${rows.join('') || '<tr><td colspan="8" style="border:1px solid #555;padding:6px;text-align:center;">明細入力なし</td></tr>'}
-          </tbody>
-        </table>
-
-        <div style="border-top:1px solid #333;padding-top:6px;font-size:11px;white-space:pre-line;">
-          <strong>etc:</strong> ${escapeHtml(etcLines.join(' / '))}
-        </div>
+      <div class="sub" style="margin-bottom:8px;">
+        ${draftBadge}ID: <strong>${escapeHtml(p.orderId || '')}</strong> — ${escapeHtml(modeNote)}
       </div>
+      ${buildTemplateSlipHtml_(p)}
     </div>
   `;
 }
 
-const STORAGE_KEY_BASIC_PROVISIONAL = 'tsubame_basic_provisional_draft_v1';
-
-function saveBasicProvisionalDraft_(payload, { keepCustomer = false } = {}) {
+function saveProvisionalBeforeConfirm_(payload, { keepCustomer = false } = {}) {
   if (!payload || typeof payload !== 'object') return null;
 
   const provisionalPayload = Object.assign({}, payload, {
-    isProvisional: true,
-    仮作成: '基本仮作成',
-    処理ステータス: '基本仮作成'
+    isProvisionalDraft: true,
+    仮作成: '仮',
+    処理ステータス: '仮作成確認中'
   });
 
   try {
-    localStorage.setItem(STORAGE_KEY_BASIC_PROVISIONAL, JSON.stringify({
+    localStorage.setItem(STORAGE_KEY_PROVISIONAL_CHECK, JSON.stringify({
       savedAt: Date.now(),
       keepCustomer: Boolean(keepCustomer),
       payload: provisionalPayload
@@ -4872,26 +4775,15 @@ function saveBasicProvisionalDraft_(payload, { keepCustomer = false } = {}) {
   } catch (e) {}
 
   if (typeof saveBackupPayload === 'function') {
-    saveBackupPayload(provisionalPayload, 'basic-provisional-before-confirm');
+    saveBackupPayload(provisionalPayload, 'provisional-before-confirm');
   }
 
   return provisionalPayload;
 }
 
-function getBasicProvisionalDraft_() {
+function clearProvisionalBeforeConfirm_() {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY_BASIC_PROVISIONAL);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    return parsed && parsed.payload ? parsed : null;
-  } catch (e) {
-    return null;
-  }
-}
-
-function clearBasicProvisionalDraft_() {
-  try {
-    localStorage.removeItem(STORAGE_KEY_BASIC_PROVISIONAL);
+    localStorage.removeItem(STORAGE_KEY_PROVISIONAL_CHECK);
   } catch (e) {}
 }
 
@@ -4907,8 +4799,8 @@ function openSubmitConfirmModal_({ keepCustomer = false } = {}) {
   const targetMode = editingOrderId ? 'update' : 'create';
   const rawPayload = buildPayload(targetOrderId, targetMode);
 
-  // 2つの送信ボタンのどちらから来ても、確認モーダルを開く前に基本仮作成を挟む
-  const provisionalPayload = saveBasicProvisionalDraft_(rawPayload, { keepCustomer });
+  // 通常送信・同じ顧客で次へのどちらでも、確認モーダルを開く前に仮作成データを退避保存
+  const provisionalPayload = saveProvisionalBeforeConfirm_(rawPayload, { keepCustomer });
 
   pendingConfirmState = {
     keepCustomer: Boolean(keepCustomer),
@@ -4919,23 +4811,27 @@ function openSubmitConfirmModal_({ keepCustomer = false } = {}) {
 
   if (submitConfirmTitleEl) {
     submitConfirmTitleEl.textContent = keepCustomer
-      ? '基本仮作成完了 → 送信内容の確認（同じ顧客で次へ）'
-      : '基本仮作成完了 → 送信内容の確認';
+      ? '【仮作成確認】送信内容の確認（同じ顧客で次へ）'
+      : '【仮作成確認】送信内容の確認';
   }
   if (submitConfirmBodyEl) {
-    submitConfirmBodyEl.innerHTML = buildConfirmModalHtml_(pendingConfirmState.basePayload, keepCustomer);
+    submitConfirmBodyEl.innerHTML = buildConfirmModalHtml_(
+      pendingConfirmState.basePayload,
+      keepCustomer,
+      true
+    );
   }
   if (submitConfirmOkBtn) {
     submitConfirmOkBtn.textContent = keepCustomer
-      ? '送信して同じ顧客で次へ'
-      : 'フォーム送信する';
+      ? '仮作成を確認して送信（同じ顧客で次へ）'
+      : '仮作成を確認してフォーム送信';
   }
   if (submitConfirmBackdropEl) {
     submitConfirmBackdropEl.classList.add('is-open');
     submitConfirmBackdropEl.setAttribute('aria-hidden', 'false');
   }
 
-  setStatus(`基本仮作成を保存しました（ID: ${targetOrderId}）— 確認モーダルを表示中`, 'info');
+  setStatus(`仮作成を確認用に保存しました（ID: ${targetOrderId}）— モーダルで内容を確認してください`, 'info');
 }
 
 function closeSubmitConfirmModal_() {
@@ -4953,8 +4849,8 @@ function dispatchConfirmedOrderSubmit_({ asDraft = false } = {}) {
   closeSubmitConfirmModal_();
 
   const cleanBasePayload = Object.assign({}, basePayload);
-  delete cleanBasePayload.isProvisional;
-  if (!asDraft && cleanBasePayload['処理ステータス'] === '基本仮作成') {
+  delete cleanBasePayload.isProvisionalDraft;
+  if (!asDraft) {
     delete cleanBasePayload['仮作成'];
     delete cleanBasePayload['処理ステータス'];
   }
@@ -5027,6 +4923,7 @@ function dispatchConfirmedOrderSubmit_({ asDraft = false } = {}) {
       await sendPayloadToGas(gasUrl, payload);
       removePendingQueueItem(targetOrderId);
       clearBackupPayload();
+      clearProvisionalBeforeConfirm_();
       saveRecentOrder(payload);
 
       const completedMsg = asDraft
