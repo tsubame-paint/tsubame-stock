@@ -4505,6 +4505,27 @@ function validateBeforeSubmit() {
     userNameInput.value = canonicalUser;
   }
 
+  const stockCheckEl =
+    typeof stockCheckSelect !== 'undefined' && stockCheckSelect
+      ? stockCheckSelect
+      : document.getElementById('stockCheck') || document.querySelector('[name="在庫確認"]');
+  const stockCheckVal = stockCheckEl ? String(stockCheckEl.value || '').trim() : '';
+
+  if (!stockCheckVal) {
+    setStatus('在庫確認（「在庫あり」または「在庫なし」）を選択してください', 'error');
+    showToast('在庫確認を選択してください', 'error');
+    const groupEl = document.getElementById('stockCheckGroup');
+    if (groupEl) {
+      groupEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      groupEl.style.outline = '2px solid #dc2626';
+      groupEl.style.borderRadius = '6px';
+      setTimeout(() => {
+        groupEl.style.outline = '';
+      }, 2000);
+    }
+    return false;
+  }
+
   let hasItem = false;
   itemsContainer.querySelectorAll('.item-card').forEach((card) => {
     const rowValues = readItemCardValues(card);
