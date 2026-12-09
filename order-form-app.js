@@ -64,8 +64,6 @@ const clearBasicBtn = document.getElementById('clearBasicBtn');
 const statusText = document.getElementById('statusText');
 const orderForm = document.getElementById('orderForm');
 
-const deviceId = getOrCreateDeviceId();
-
 function escapeHtml(str) {
   return String(str || '')
     .replace(/&/g, '&amp;')
@@ -85,73 +83,8 @@ function flashAutoField(el) {
   }, 900);
 }
 
-function syncBottomMemoSpacing() {
-  if (!lineMemoCardEl) return;
-  requestAnimationFrame(() => {
-    const memoRect = lineMemoCardEl.getBoundingClientRect();
-    const navVisible = thumbNavBarEl && getComputedStyle(thumbNavBarEl).display !== 'none';
-    const navRect = navVisible ? thumbNavBarEl.getBoundingClientRect() : { height: 0 };
-    const memoHeight = Math.max(40, Math.ceil(memoRect.height));
-    const navHeight = navVisible ? Math.max(36, Math.ceil(navRect.height)) : 0;
-
-    document.documentElement.style.setProperty('--thumb-nav-bottom', `${memoHeight + 6}px`);
-    const space = Math.max(64, memoHeight + navHeight + 22);
-    document.documentElement.style.setProperty('--bottom-memo-space', `${space}px`);
-  });
-}
-
-function setEditHistoryCollapsed(collapsed) {
-  const isCollapsed = Boolean(collapsed);
-  if (editHistoryBodyEl) {
-    editHistoryBodyEl.classList.toggle('is-collapsed', isCollapsed);
-  }
-  if (editHistoryHeadEl) {
-    editHistoryHeadEl.classList.toggle('is-collapsed', isCollapsed);
-  }
-  if (toggleEditHistoryBtn) {
-    toggleEditHistoryBtn.textContent = isCollapsed ? '開く' : '閉じる';
-  }
-  syncBottomMemoSpacing();
-}
-
-if (toggleEditHistoryBtn) {
-  toggleEditHistoryBtn.addEventListener('click', () => {
-    const currentlyCollapsed = editHistoryBodyEl && editHistoryBodyEl.classList.contains('is-collapsed');
-    setEditHistoryCollapsed(!currentlyCollapsed);
-  });
-}
-
-function initThumbNavFeature() {
-  if (!thumbNavBarEl) return;
-  thumbNavBarEl.querySelectorAll('.thumb-nav-btn[data-jump-target]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const targetKey = btn.dataset.jumpTarget;
-      let targetEl = null;
-
-      if (targetKey === 'activeItem') {
-        const card = getTargetItemCardForAutofill();
-        if (card) {
-          setItemCardCollapsed(card, false);
-          setActiveItemCard(card, { scrollIntoView: false });
-          targetEl = card;
-        }
-      } else {
-        targetEl = document.getElementById(targetKey);
-      }
-
-      if (!targetEl) return;
-
-      const y = targetEl.getBoundingClientRect().top + window.scrollY - 14;
-      window.scrollTo({
-        top: Math.max(0, y),
-        behavior: 'smooth'
-      });
-
-      thumbNavBarEl.querySelectorAll('.thumb-nav-btn').forEach((b) => b.classList.remove('is-active'));
-      btn.classList.add('is-active');
-      setTimeout(() => btn.classList.remove('is-active'), 800);
-    });
-  });
+function uniqueValues(arr) {
+  return Array.from(new Set((arr || []).map((v) => String(v || '').trim()).filter(Boolean)));
 }
 
 function getOrCreateDeviceId() {
@@ -168,6 +101,8 @@ function getOrCreateDeviceId() {
   return id;
 }
 
+const deviceId = getOrCreateDeviceId();
+
 function getGasUrl() {
   let savedUrl = '';
   try {
@@ -178,541 +113,184 @@ function getGasUrl() {
   return savedUrl || DEFAULT_GAS_URL.trim();
 }
 
-function updateLineMemoStatus() {
-  if (!lineMemoStatusEl || !lineMemoAreaEl) return;
-  const len = String(lineMemoAreaEl.value || '').length;
-  if (len === 0) {
-    lineMemoStatusEl.textContent = '下部固定・端末内に自動保存されます';
+function showToast(message, type = 'info', durationMs = 3200) {
+  if (!toastContainer || !message) return;
+  const el = document.createElement('div');
+  el.className = `toast ${type}`;
+  el.textContent = message;
+  toastContainer.appendChild(el);
+
+  requestAnimationFrame(() => {
+    el.classList.add('is-visible');
+  });
+
+  setTimeout(() => {
+    el.classList.remove('is-visible');
+    setTimeout(() => el.remove(), 220);
+  }, durationMs);
+}
+
+let topStatusBannerEl = null;
+let topStatusHideTimer = null;
+
+function ensureTopStatusBanner_() {
+  if (topStatusBannerEl && document.body.contains(topStatusBannerEl)) {
+    return topStatusBannerEl;
+  }
+  const el = document.createElement('div');
+  el.id = 'topSyncStatusBanner';
+  el.setAttribute('role', 'status');
+  el.setAttribute('aria-live', 'polite');
+  el.style.cssText = [
+    'position: sticky;',
+    'top: 0;',
+    'z-index: 950;',
+    'display: none;',
+    'align-items: center;',
+    'justify-content: space-between;',
+    'gap: 8px;',
+    'padding: 6px 12px;',
+    'font-size: 12px;',
+    'line-height: 1.4;',
+    'font-weight: 600;',
+    'border-bottom: 1px solid rgba(0, 0, 0, 0.08);',
+    'box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);',
+    'backdrop-filter: blur(6px);'
+  ].join(' ');
+
+  const textSpan = document.createElement('span');
+  textSpan.className = 'top-status-text';
+  textSpan.style.flex = '1';
+
+  const closeBtn = document.createElement('button');
+  closeBtn.type = 'button';
+  closeBtn.textContent = '×';
+  closeBtn.setAttribute('aria-label', '通知を閉じる');
+  closeBtn.style.cssText = [
+    'border: none;',
+    'background: transparent;',
+    'color: inherit;',
+    'font-size: 14px;',
+    'line-height: 1;',
+    'padding: 0 4px;',
+    'cursor: pointer;',
+    'opacity: 0.75;'
+  ].join(' ');
+  closeBtn.addEventListener('click', () => {
+    el.style.display = 'none';
+  });
+
+  el.appendChild(textSpan);
+  el.appendChild(closeBtn);
+
+  if (document.body.firstChild) {
+    document.body.insertBefore(el, document.body.firstChild);
   } else {
-    lineMemoStatusEl.textContent = `保存済み（${len}文字）— 送信データには含まれません`;
+    document.body.appendChild(el);
   }
+  topStatusBannerEl = el;
+  return el;
 }
 
-function saveLineMemoState() {
-  if (!lineMemoAreaEl) return;
-  try {
-    localStorage.setItem(STORAGE_KEY_LINE_MEMO, lineMemoAreaEl.value || '');
-  } catch (e) {}
-  updateLineMemoStatus();
-  syncBottomMemoSpacing();
-}
-
-function setLineMemoCollapsed(collapsed) {
-  const isCollapsed = Boolean(collapsed);
-  if (lineMemoBodyEl) {
-    lineMemoBodyEl.style.display = isCollapsed ? 'none' : 'block';
-  }
-  if (lineMemoHeadEl) {
-    lineMemoHeadEl.classList.toggle('is-collapsed', isCollapsed);
-  }
-  if (toggleLineMemoBtn) {
-    toggleLineMemoBtn.textContent = isCollapsed ? '開く' : '折りたたむ';
-  }
-  try {
-    localStorage.setItem(STORAGE_KEY_LINE_MEMO_COLLAPSED, isCollapsed ? '1' : '0');
-  } catch (e) {}
-  syncBottomMemoSpacing();
-}
-
-function extractCandidatesFromLineMemo(rawText) {
-  const text = String(rawText || '').trim();
-  if (!text) return [];
-  const norm = text.normalize('NFKC');
-  const candidates = [];
-  const today = new Date();
-  const tomorrow = new Date(today);
-  tomorrow.setDate(today.getDate() + 1);
-
-  const addCandidate = (type, label, applyFn) => {
-    if (!label || candidates.some((c) => c.type === type && c.label === label)) return;
-    candidates.push({ type, label, applyFn });
+function applyTopBannerTone_(el, tone) {
+  const palette = {
+    sending: { bg: '#ecfdf5', color: '#0f766e', border: '#99f6e4' },
+    success: { bg: '#f0fdf4', color: '#15803d', border: '#bbf7d0' },
+    warn:    { bg: '#fffbeb', color: '#b45309', border: '#fde68a' },
+    error:   { bg: '#fef2f2', color: '#b91c1c', border: '#fecaca' },
+    info:    { bg: '#eff6ff', color: '#1d4ed8', border: '#bfdbfe' }
   };
-
-  getAllUserCandidates().forEach((uName) => {
-    if (uName && matchesKeywords(norm, splitSearchKeywords(uName))) {
-      addCandidate('user', `ユーザー: ${uName}`, () => {
-        userNameInput.value = uName;
-        flashAutoField(userNameInput);
-        applyCustomerHistoryAutofill();
-      });
-    }
-  });
-
-  const knownSites = uniqueValues((catalogState.customerOrders || []).map((r) => r.siteName));
-  knownSites.forEach((sName) => {
-    if (sName && sName.length >= 2 && matchesKeywords(norm, splitSearchKeywords(sName))) {
-      addCandidate('site', `現場名: ${sName}`, () => {
-        siteNameInput.value = sName;
-        flashAutoField(siteNameInput);
-        applyAddressBySiteAutofill();
-      });
-    }
-  });
-
-  if (/明日/.test(norm)) {
-    const ymd = formatDateYmd(tomorrow);
-    addCandidate('date', `希望納期: ${ymd.replace(/-/g, '/')}`, () => {
-      const el = document.getElementById('deliveryDate');
-      el.value = ymd;
-      flashAutoField(el);
-    });
-  } else if (/本日|今日/.test(norm)) {
-    const ymd = formatDateYmd(today);
-    addCandidate('date', `希望納期: ${ymd.replace(/-/g, '/')}`, () => {
-      const el = document.getElementById('deliveryDate');
-      el.value = ymd;
-      flashAutoField(el);
-    });
-  }
-
-  const mdMatch = norm.match(/(?:納期|着)?\s*(\d{1,2})[\/月](\d{1,2})日?/);
-  if (mdMatch) {
-    const month = Number(mdMatch[1]);
-    const day = Number(mdMatch[2]);
-    if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
-      let year = today.getFullYear();
-      const candidateDate = new Date(year, month - 1, day);
-      if (candidateDate < new Date(today.getFullYear(), today.getMonth(), today.getDate() - 7)) {
-        year += 1;
-      }
-      const ymd = formatDateYmd(new Date(year, month - 1, day));
-      addCandidate('date', `希望納期: ${ymd.replace(/-/g, '/')}`, () => {
-        const el = document.getElementById('deliveryDate');
-        el.value = ymd;
-        flashAutoField(el);
-      });
-    }
-  }
-
-  if (/\bAM\b|午前|朝イチ|朝一/i.test(norm)) {
-    addCandidate('time', '時間帯: AM', () => {
-      const el = document.getElementById('deliveryTime');
-      el.value = 'AM';
-      flashAutoField(el);
-    });
-  }
-  if (/\bPM\b|午後/i.test(norm)) {
-    addCandidate('time', '時間帯: PM', () => {
-      const el = document.getElementById('deliveryTime');
-      el.value = 'PM';
-      flashAutoField(el);
-    });
-  }
-  if (/至急|急ぎ/.test(norm)) {
-    addCandidate('time', '時間帯: 至急', () => {
-      const el = document.getElementById('deliveryTime');
-      el.value = '至急';
-      flashAutoField(el);
-    });
-  }
-
-  if (/現場直送/.test(norm)) {
-    addCandidate('dest', '届け先: 現場直送', () => {
-      destinationSelect.value = '現場直送';
-      syncDirectDeliveryVisibility({ clearWhenHidden: true });
-      flashAutoField(destinationSelect);
-    });
-  } else if (/貴社直送/.test(norm)) {
-    addCandidate('dest', '届け先: 貴社直送', () => {
-      destinationSelect.value = '貴社直送';
-      syncDirectDeliveryVisibility({ clearWhenHidden: true });
-      flashAutoField(destinationSelect);
-    });
-  } else if (/直送/.test(norm)) {
-    addCandidate('dest', '届け先: 直送', () => {
-      destinationSelect.value = '直送';
-      syncDirectDeliveryVisibility({ clearWhenHidden: false });
-      flashAutoField(destinationSelect);
-    });
-  } else if (/店渡し|引取|引き取り/.test(norm)) {
-    addCandidate('dest', '届け先: 店渡し', () => {
-      destinationSelect.value = '店渡し';
-      syncDirectDeliveryVisibility({ clearWhenHidden: true });
-      flashAutoField(destinationSelect);
-    });
-  } else if (/現場/.test(norm)) {
-    addCandidate('dest', '届け先: 現場', () => {
-      destinationSelect.value = '現場';
-      syncDirectDeliveryVisibility({ clearWhenHidden: true });
-      flashAutoField(destinationSelect);
-    });
-  }
-
-  const lines = norm.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
-  lines.forEach((line) => {
-    const directNameMatch = line.match(/^(?:直送先?(?:名称|名|宛名)|納品先?(?:名称|名))\s*[:：\-]\s*(.+)$/);
-    if (directNameMatch && directNameMatch[1]) {
-      const val = directNameMatch[1].trim();
-      addCandidate('directName', `直送先名称: ${val}`, () => {
-        if (destinationSelect.value.trim() !== '直送') {
-          destinationSelect.value = '直送';
-          syncDirectDeliveryVisibility({ clearWhenHidden: false });
-        }
-        if (directNameInput) {
-          directNameInput.value = val;
-          flashAutoField(directNameInput);
-        }
-      });
-    }
-    const siteMatch = line.match(/^(?:現場(?:名)?|物件(?:名)?|工事(?:名)?)\s*[:：\-]\s*(.+)$/);
-    if (siteMatch && siteMatch[1]) {
-      const val = siteMatch[1].trim();
-      addCandidate('site', `現場名: ${val}`, () => {
-        siteNameInput.value = val;
-        flashAutoField(siteNameInput);
-        applyAddressBySiteAutofill();
-      });
-    }
-    const addrMatch = line.match(/^(?:住所|現場住所|直送先?|納品先?住所)\s*[:：\-]\s*(.+)$/);
-    if (addrMatch && addrMatch[1]) {
-      const val = addrMatch[1].trim();
-      addCandidate('addr', `住所: ${val}`, () => {
-        if (destinationSelect.value.trim() === '直送' && directAddressInput) {
-          directAddressInput.value = val;
-          flashAutoField(directAddressInput);
-        } else {
-          siteAddressInput.value = val;
-          flashAutoField(siteAddressInput);
-        }
-      });
-    }
-    const telMatch = line.match(/(?:電話|TEL|Tel|携帯)\s*[:：\-]?\s*(0\d{1,3}-?\d{2,4}-?\d{3,4})/);
-    if (telMatch && telMatch[1]) {
-      const val = telMatch[1].trim();
-      addCandidate('tel', `電話: ${val}`, () => {
-        if (destinationSelect.value.trim() === '直送' && directPhoneInput) {
-          directPhoneInput.value = val;
-          flashAutoField(directPhoneInput);
-        } else {
-          phoneInput.value = val;
-          flashAutoField(phoneInput);
-        }
-      });
-    }
-  });
-
-  const allProducts = uniqueValues(Object.values(catalogState.productsByMaker || {}).flat());
-  allProducts.forEach((pName) => {
-    if (pName && pName.length >= 2 && matchesKeywords(norm, splitSearchKeywords(pName))) {
-      addCandidate('product', `品名: ${pName}`, () => {
-        const card = getTargetItemCardForAutofill();
-        if (!card) return;
-        const nEl = card.querySelector('[data-field="品名"]');
-        if (nEl) {
-          nEl.value = pName;
-          flashAutoField(nEl);
-          applyProductHistoryFilter(card, true);
-          if (historyAutoAdvanceCheck && historyAutoAdvanceCheck.checked) {
-            advanceTargetCardAfterHistoryApply(card);
-          }
-        }
-      });
-    }
-  });
-
-  const qtyMatches = Array.from(norm.matchAll(/(\d+)\s*(缶|本|袋|ケース|枚|部|パック|個|セット|巻|丁)/g));
-  qtyMatches.slice(0, 6).forEach((m) => {
-    const qty = m[1];
-    const unit = m[2];
-    addCandidate('qtyUnit', `明細へ反映: ${qty}${unit}`, () => {
-      const card = getTargetItemCardForAutofill();
-      if (!card) return;
-      const qEl = card.querySelector('[data-field="数量"]');
-      const uEl = card.querySelector('[data-field="単位"]');
-      if (qEl) {
-        qEl.value = String(Math.max(1, Number(qty) || 1));
-        flashAutoField(qEl);
-      }
-      if (uEl) {
-        uEl.value = unit;
-        flashAutoField(uEl);
-      }
-      setStatus(`明細${card.dataset.index}に数量「${qEl ? qEl.value : qty}」・単位「${unit}」を反映しました`, 'success');
-    });
-  });
-
-  return candidates.slice(0, 16);
+  const c = palette[tone] || { bg: '#f8fafc', color: '#334155', border: '#e2e8f0' };
+  el.style.backgroundColor = c.bg;
+  el.style.color = c.color;
+  el.style.borderBottomColor = c.border;
 }
 
-function formatZipCode_(raw7Digits) {
-  const digits = String(raw7Digits || '').replace(/\D/g, '');
-  if (digits.length !== 7) return '';
-  return `${digits.slice(0, 3)}-${digits.slice(3)}`;
-}
-
-function extractStandaloneZip7_(text) {
-  const norm = String(text || '').normalize('NFKC').trim();
-  const m = norm.match(/^〒?\s*(\d{3})-?(\d{4})\s*$/);
-  if (!m) return '';
-  return `${m[1]}${m[2]}`;
-}
-
-function hasLeadingZip_(addrText) {
-  return /^〒?\s*\d{3}-?\d{4}/.test(String(addrText || '').normalize('NFKC').trim());
-}
-
-function cleanAddressForSearch_(raw) {
-  return String(raw || '')
-    .normalize('NFKC')
-    .replace(/〒\s*\d{3}-?\d{4}/g, ' ')
-    .replace(/(\d+\s*丁目|\d+\s*番地?|\d+\s*号|\d+[-‐−ーー]\d+).*$/g, ' ')
-    .replace(/\s+\d+[0-9\-‐−ーー]*$/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
-function buildAddressSearchQueries_(addrText) {
-  const base = cleanAddressForSearch_(addrText);
-  if (!base) return [];
-
-  const queries = [];
-  const hasPref = /(?:北海道|.{2,3}都|.{2,3}府|.{2,3}県)/.test(base);
-
-  if (hasPref) {
-    queries.push(base);
-  } else {
-    const prefs = ['埼玉県', '群馬県', '栃木県', '千葉県', '東京都', '茨城県', '神奈川県', '長野県', '山梨県'];
-    prefs.forEach((pref) => {
-      queries.push(`${pref}${base}`);
-    });
-    queries.push(base);
+function setStatus(message, tone = '') {
+  if (statusText) {
+    statusText.textContent = message;
+    statusText.className = tone ? `sub is-${tone}` : 'sub';
   }
 
-  return Array.from(new Set(queries));
-}
+  const msg = String(message || '').trim();
+  const banner = ensureTopStatusBanner_();
+  const textSpan = banner.querySelector('.top-status-text');
 
-async function fetchZipCloud_(paramsObj) {
-  const qs = new URLSearchParams(paramsObj).toString();
-  const res = await fetch(`${ZIPCLOUD_API_URL}?${qs}`, { method: 'GET' });
-  if (!res.ok) {
-    throw new Error(`HTTP ${res.status}`);
+  if (topStatusHideTimer) {
+    clearTimeout(topStatusHideTimer);
+    topStatusHideTimer = null;
   }
-  const json = await res.json();
-  if (json.status !== 200) {
-    throw new Error(json.message || '検索エラー');
-  }
-  return Array.isArray(json.results) ? json.results : [];
-}
 
-async function lookupAddressByZip_(zip7) {
-  const results = await fetchZipCloud_({ zipcode: zip7 });
-  if (results.length === 0) return null;
-  const r = results[0];
-  const pref = r.address1 || '';
-  const city = r.address2 || '';
-  const town = r.address3 || '';
-  const formattedZip = formatZipCode_(r.zipcode || zip7);
-  return {
-    zipcode: formattedZip,
-    address: `〒${formattedZip} ${pref}${city}${town}`.trim(),
-    count: results.length
-  };
-}
+  const shouldShowTop =
+    Boolean(msg) &&
+    (tone === 'sending' ||
+      tone === 'success' ||
+      tone === 'warn' ||
+      tone === 'error' ||
+      /同期|読込|マスター|送信|キュー/.test(msg));
 
-async function lookupZipByAddress_(rawAddr) {
-  const candidates = buildAddressSearchQueries_(rawAddr);
-  for (const q of candidates) {
-    const results = await fetchZipCloud_({ address: q, limit: 1 });
-    if (results.length > 0) {
-      const r = results[0];
-      const formattedZip = formatZipCode_(r.zipcode);
-      if (formattedZip) {
-        return {
-          zipcode: formattedZip,
-          matchedQuery: q,
-          count: results.length
-        };
-      }
-    }
-  }
-  return null;
-}
-
-async function handleZipAddressAction_(inputEl, btnEl, { silentOnNoMatch = false } = {}) {
-  if (!inputEl) return;
-  const currentVal = String(inputEl.value || '').trim();
-  if (!currentVal) {
-    if (!silentOnNoMatch) {
-      setStatus('郵便番号（7桁）または住所を入力してから実行してください', 'warn');
-      showToast('郵便番号または住所を入力してください', 'warn');
-    }
+  if (!shouldShowTop) {
+    banner.style.display = 'none';
     return;
   }
 
-  if (btnEl) btnEl.disabled = true;
-  try {
-    const zip7 = extractStandaloneZip7_(currentVal);
+  if (textSpan) {
+    textSpan.textContent = msg;
+  }
+  applyTopBannerTone_(banner, tone);
+  banner.style.display = 'flex';
 
-    if (zip7) {
-      setStatus(`郵便番号 ${formatZipCode_(zip7)} から住所を検索中...`, 'sending');
-      const found = await lookupAddressByZip_(zip7);
-      if (!found) {
-        setStatus(`郵便番号 ${formatZipCode_(zip7)} に該当する住所が見つかりませんでした`, 'warn');
-        if (!silentOnNoMatch) showToast('該当する住所が見つかりませんでした', 'warn');
-        return;
+  if (tone === 'success') {
+    topStatusHideTimer = setTimeout(() => {
+      if (banner.style.display !== 'none') {
+        banner.style.display = 'none';
       }
-      inputEl.value = found.address;
-      flashAutoField(inputEl);
-      inputEl.dispatchEvent(new Event('change', { bubbles: true }));
-      const msg = found.count > 1
-        ? `住所を反映しました（${found.address} ※複数町域のため番地等を確認してください）`
-        : `住所を反映しました（${found.address}）`;
-      setStatus(msg, 'success');
-      if (!silentOnNoMatch) showToast('郵便番号から住所を反映しました', 'success');
-      return;
-    }
-
-    if (hasLeadingZip_(currentVal)) {
-      const normalizedLeading = currentVal
-        .normalize('NFKC')
-        .replace(/^〒?\s*(\d{3})-?(\d{4})\s*/, (_, a, b) => `〒${a}-${b} `);
-      if (normalizedLeading !== currentVal) {
-        inputEl.value = normalizedLeading;
-        flashAutoField(inputEl);
-        inputEl.dispatchEvent(new Event('change', { bubbles: true }));
-      }
-      if (!silentOnNoMatch) {
-        setStatus('すでに郵便番号が付与されています');
-      }
-      return;
-    }
-
-    setStatus('住所から郵便番号を検索中...', 'sending');
-    const zipResult = await lookupZipByAddress_(currentVal);
-    if (!zipResult) {
-      setStatus(`「${currentVal}」に一致する郵便番号が見つかりませんでした`, 'warn');
-      if (!silentOnNoMatch) showToast('郵便番号が見つかりませんでした', 'warn');
-      return;
-    }
-
-    inputEl.value = `〒${zipResult.zipcode} ${currentVal}`;
-    flashAutoField(inputEl);
-    inputEl.dispatchEvent(new Event('change', { bubbles: true }));
-    setStatus(`郵便番号 〒${zipResult.zipcode} を付与しました（検索語：${zipResult.matchedQuery}）`, 'success');
-    if (!silentOnNoMatch) showToast(`〒${zipResult.zipcode} を付与しました`, 'success');
-  } catch (err) {
-    setStatus(`郵便番号検索エラー: ${err.message}`, 'error');
-    if (!silentOnNoMatch) showToast(`郵便番号検索に失敗しました: ${err.message}`, 'error');
-  } finally {
-    if (btnEl) btnEl.disabled = false;
+    }, 6000);
   }
 }
 
-function initZipAddressFeature() {
-  document.querySelectorAll('.zip-lookup-btn[data-zip-target]').forEach((btn) => {
-    btn.addEventListener('click', (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      const targetId = btn.dataset.zipTarget;
-      const targetInput = document.getElementById(targetId);
-      handleZipAddressAction_(targetInput, btn, { silentOnNoMatch: false });
-    });
-  });
-
-  ['siteAddress', 'directAddress'].forEach((id) => {
-    const el = document.getElementById(id);
-    if (!el) return;
-    el.addEventListener('blur', () => {
-      const val = String(el.value || '').trim();
-      if (extractStandaloneZip7_(val)) {
-        handleZipAddressAction_(el, null, { silentOnNoMatch: true });
-      }
-    });
-  });
-}
-
-function renderLineMemoExtractions() {
-  if (!memoExtractBoxEl || !memoExtractChipsEl || !lineMemoAreaEl) return;
-  const list = extractCandidatesFromLineMemo(lineMemoAreaEl.value);
-  memoExtractChipsEl.innerHTML = '';
-
-  if (list.length === 0) {
-    memoExtractBoxEl.classList.remove('is-open');
-    syncBottomMemoSpacing();
-    setStatus('メモから抽出できる候補が見つかりませんでした', 'warn');
-    return;
-  }
-
-  list.forEach((item) => {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'chip';
-    btn.textContent = item.label;
-    btn.addEventListener('click', () => {
-      item.applyFn();
-      syncBottomMemoSpacing();
-    });
-    memoExtractChipsEl.appendChild(btn);
-  });
-
-  memoExtractBoxEl.classList.add('is-open');
-  syncBottomMemoSpacing();
-  setStatus(`メモから${list.length}件の候補を抽出しました`, 'success');
-}
-
-function initLineMemoFeature() {
-  if (!lineMemoAreaEl) return;
+function getBackupPayload() {
   try {
-    const savedText = localStorage.getItem(STORAGE_KEY_LINE_MEMO);
-    if (savedText !== null) {
-      lineMemoAreaEl.value = savedText;
-    }
-    const savedKeep = localStorage.getItem(STORAGE_KEY_LINE_MEMO_KEEP);
-    if (savedKeep !== null && keepLineMemoOnSubmitCheck) {
-      keepLineMemoOnSubmitCheck.checked = savedKeep === '1';
-    }
-    const savedCollapsed = localStorage.getItem(STORAGE_KEY_LINE_MEMO_COLLAPSED);
-    if (savedCollapsed === '1') {
-      setLineMemoCollapsed(true);
-    }
+    const raw = localStorage.getItem(STORAGE_KEY_BACKUP_PAYLOAD);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed && parsed.payload ? parsed : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+function refreshRestoreDraftButton() {
+  if (!restoreDraftBtn) return;
+  const backup = getBackupPayload();
+  if (backup && backup.payload) {
+    const label = [backup.payload['ユーザー名'], backup.payload['現場名'], backup.payload['品名1']]
+      .filter(Boolean)
+      .join(' / ');
+    restoreDraftBtn.style.display = 'inline-block';
+    restoreDraftBtn.textContent = `退避データを復元${label ? `（${label}）` : ''}`;
+  } else {
+    restoreDraftBtn.style.display = 'none';
+  }
+}
+
+function saveBackupPayload(payload, reason = 'backup') {
+  if (!payload) return;
+  try {
+    localStorage.setItem(STORAGE_KEY_BACKUP_PAYLOAD, JSON.stringify({
+      savedAt: Date.now(),
+      reason,
+      payload
+    }));
   } catch (e) {}
+  refreshRestoreDraftButton();
+}
 
-  updateLineMemoStatus();
-  syncBottomMemoSpacing();
-
-  lineMemoAreaEl.addEventListener('input', () => {
-    saveLineMemoState();
-  });
-
-  if (extractLineMemoBtn) {
-    extractLineMemoBtn.addEventListener('click', () => {
-      renderLineMemoExtractions();
-    });
-  }
-
-  if (keepLineMemoOnSubmitCheck) {
-    keepLineMemoOnSubmitCheck.addEventListener('change', () => {
-      try {
-        localStorage.setItem(STORAGE_KEY_LINE_MEMO_KEEP, keepLineMemoOnSubmitCheck.checked ? '1' : '0');
-      } catch (e) {}
-    });
-  }
-
-  if (toggleLineMemoBtn) {
-    toggleLineMemoBtn.addEventListener('click', () => {
-      const currentlyHidden = lineMemoBodyEl && lineMemoBodyEl.style.display === 'none';
-      setLineMemoCollapsed(!currentlyHidden);
-    });
-  }
-
-  if (clearLineMemoBtn) {
-    clearLineMemoBtn.addEventListener('click', () => {
-      lineMemoAreaEl.value = '';
-      saveLineMemoState();
-      if (memoExtractBoxEl) {
-        memoExtractBoxEl.classList.remove('is-open');
-      }
-      syncBottomMemoSpacing();
-      lineMemoAreaEl.focus({ preventScroll: true });
-      setStatus('LINE貼り付けメモをクリアしました');
-    });
-  }
-
-  if (typeof ResizeObserver !== 'undefined' && lineMemoCardEl) {
-    const ro = new ResizeObserver(() => syncBottomMemoSpacing());
-    ro.observe(lineMemoCardEl);
-  }
-  window.addEventListener('resize', syncBottomMemoSpacing);
+function clearBackupPayload() {
+  try {
+    localStorage.removeItem(STORAGE_KEY_BACKUP_PAYLOAD);
+  } catch (e) {}
+  refreshRestoreDraftButton();
 }
 
 function getPendingQueue() {
@@ -1021,6 +599,334 @@ async function retryAllPendingQueue() {
   }
 }
 
+function getRecentOrders() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY_RECENT_ORDERS);
+    const list = raw ? JSON.parse(raw) : [];
+    return Array.isArray(list) ? list : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+function mergeOrdersById(remoteList = [], localList = [], issuerFilter = '') {
+  const targetIssuer = normalizeText(issuerFilter);
+  const map = new Map();
+
+  (Array.isArray(localList) ? localList : []).forEach((item) => {
+    if (!item || !item.orderId) return;
+    const itemIssuer = normalizeText((item.payload && item.payload['発行者']) || item.issuer || '');
+    if (targetIssuer && itemIssuer && itemIssuer !== targetIssuer) return;
+    map.set(item.orderId, item);
+  });
+
+  (Array.isArray(remoteList) ? remoteList : []).forEach((item) => {
+    if (!item || !item.orderId) return;
+    const itemIssuer = normalizeText((item.payload && item.payload['発行者']) || item.issuer || '');
+    if (targetIssuer && itemIssuer && itemIssuer !== targetIssuer) return;
+    map.set(item.orderId, item);
+  });
+
+  const toMs = (item) => {
+    if (!item) return 0;
+    if (typeof item.sortMs === 'number' && item.sortMs > 0) return item.sortMs;
+    const raw = (item.payload && (item.payload['タイムスタンプ'] || item.payload['送信日時'])) || item.savedAt || '';
+    const ms = Date.parse(String(raw).trim().replace(/\//g, '-').replace(' ', 'T'));
+    return Number.isNaN(ms) ? 0 : ms;
+  };
+
+  return Array.from(map.values())
+    .sort((a, b) => toMs(b) - toMs(a))
+    .slice(0, 30);
+}
+
+function getCombinedRecentOrders() {
+  const currentIssuer = issuerInput.value.trim();
+  const localList = getRecentOrders();
+  return mergeOrdersById(remoteIssuerOrders, localList, currentIssuer);
+}
+
+function buildRecentOrderSearchText(entry) {
+  if (!entry || typeof entry !== 'object') return '';
+  const p = entry.payload && typeof entry.payload === 'object' ? entry.payload : {};
+  const userVal = entry.userName || p['ユーザー名'] || '';
+  const userKana = getUserSearchHaystack(userVal);
+  const parts = [
+    entry.savedAt,
+    entry.issuer,
+    userVal,
+    userKana,
+    entry.siteName,
+    entry.firstProduct,
+    p['発行者'],
+    p['ユーザー名'],
+    p['担当者'],
+    p['電話番号'],
+    p['現場名'],
+    p['現場住所'],
+    p['届け先'],
+    p['配達依頼'],
+    p['発注先'],
+    p['直送先名称'],
+    p['直送住所'],
+    p['直送先電話番号'],
+    p['etc.']
+  ];
+
+  for (let i = 1; i <= MAX_ITEMS; i++) {
+    ITEM_FIELDS.forEach((field) => {
+      if (p[`${field}${i}`]) {
+        parts.push(p[`${field}${i}`]);
+      }
+    });
+  }
+
+  return normalizeText(parts.join(' '));
+}
+
+function saveRecentOrder(payload) {
+  if (!payload || !payload.orderId) return;
+  const now = new Date();
+  const list = getRecentOrders().filter((item) => item.orderId !== payload.orderId);
+  list.unshift({
+    orderId: payload.orderId,
+    issuer: payload['発行者'] || '',
+    sortMs: now.getTime(),
+    savedAt: now.toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' }),
+    userName: payload['ユーザー名'] || '',
+    siteName: payload['現場名'] || '',
+    firstProduct: payload['品名1'] || '',
+    payload
+  });
+  try {
+    localStorage.setItem(STORAGE_KEY_RECENT_ORDERS, JSON.stringify(list.slice(0, 30)));
+  } catch (e) {}
+  renderRecentOrderSelect();
+}
+
+function renderRecentOrderSelect() {
+  const currentIssuer = issuerInput.value.trim();
+  const list = getCombinedRecentOrders();
+  const currentVal = recentOrderSelect.value;
+  const keywords = splitSearchKeywords(recentOrderFilterInput ? recentOrderFilterInput.value : '');
+
+  const filteredList = keywords.length === 0
+    ? list
+    : list.filter((entry) => matchesKeywords(buildRecentOrderSearchText(entry), keywords));
+
+  recentOrderSelect.innerHTML = '';
+
+  const placeholderOpt = document.createElement('option');
+  placeholderOpt.value = '';
+  if (keywords.length > 0) {
+    placeholderOpt.textContent = filteredList.length > 0
+      ? `-- 絞り込み結果 ${filteredList.length}件から選択 --`
+      : '-- 一致する送信履歴がありません --';
+  } else if (currentIssuer) {
+    placeholderOpt.textContent = `-- ${currentIssuer} の送信履歴から選択（${list.length}件） --`;
+  } else {
+    placeholderOpt.textContent = `-- 選択するとフォームに読込（${list.length}件） --`;
+  }
+  recentOrderSelect.appendChild(placeholderOpt);
+
+  filteredList.forEach((entry) => {
+    const opt = document.createElement('option');
+    opt.value = entry.orderId;
+    const summary = [entry.userName, entry.siteName, entry.firstProduct].filter(Boolean).join(' / ');
+    opt.textContent = `[${entry.savedAt || ''}] ${summary || entry.orderId}`;
+    recentOrderSelect.appendChild(opt);
+  });
+
+  if (currentVal && Array.from(recentOrderSelect.options).some((o) => o.value === currentVal)) {
+    recentOrderSelect.value = currentVal;
+  } else {
+    recentOrderSelect.value = '';
+  }
+}
+
+async function fetchOrdersByIssuerFromGas(issuerName) {
+  const seq = ++issuerFetchSeq;
+  const url = getGasUrl();
+  const target = String(issuerName || '').trim();
+  if (!url || !target) {
+    if (seq !== issuerFetchSeq) return;
+    remoteIssuerOrders = [];
+    renderRecentOrderSelect();
+    return;
+  }
+
+  try {
+    const sep = url.includes('?') ? '&' : '?';
+    const reqUrl = `${url}${sep}action=recentByIssuer&issuer=${encodeURIComponent(target)}`;
+    const res = await fetch(reqUrl, { method: 'GET' });
+    if (!res.ok) return;
+    const data = await res.json();
+    if (seq !== issuerFetchSeq) return;
+    if (data && data.ok && Array.isArray(data.orders)) {
+      remoteIssuerOrders = data.orders;
+      renderRecentOrderSelect();
+      mobileBottomSheetPicker.refresh();
+    }
+  } catch (e) {}
+}
+
+function saveCatalogCache(data) {
+  try {
+    localStorage.setItem(STORAGE_KEY_CATALOG_CACHE, JSON.stringify({
+      savedAt: Date.now(),
+      data
+    }));
+  } catch (e) {}
+}
+
+function restoreCatalogCache() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY_CATALOG_CACHE);
+    if (!raw) return false;
+    const parsed = JSON.parse(raw);
+    const data = parsed && parsed.data ? parsed.data : null;
+    if (!data || !data.ok) return false;
+    applyCatalogData(data);
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+function getSavedDirectHistory() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY_DIRECT_HISTORY);
+    const list = raw ? JSON.parse(raw) : [];
+    return Array.isArray(list) ? list : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+function saveDirectHistoryEntry(entry = {}) {
+  const name = String(entry.name || (directNameInput && directNameInput.value) || '').trim();
+  const address = String(entry.address || (directAddressInput && directAddressInput.value) || '').trim();
+  const phone = String(entry.phone || (directPhoneInput && directPhoneInput.value) || '').trim();
+  if (!name && !address && !phone) return;
+
+  const userName = String(entry.userName || (userNameInput && userNameInput.value) || '').trim();
+  const siteName = String(entry.siteName || (siteNameInput && siteNameInput.value) || '').trim();
+  const key = `${normalizeText(userName)}::${normalizeText(siteName)}::${normalizeText(name)}::${normalizeText(address)}::${normalizeText(phone)}`;
+
+  const list = getSavedDirectHistory().filter((item) => item.key !== key);
+  list.unshift({
+    key,
+    userName,
+    siteName,
+    name,
+    address,
+    phone,
+    updatedAt: new Date().toLocaleDateString('ja-JP', { month: 'numeric', day: 'numeric' })
+  });
+
+  try {
+    localStorage.setItem(STORAGE_KEY_DIRECT_HISTORY, JSON.stringify(list.slice(0, 30)));
+  } catch (e) {}
+
+  renderSavedDirectPresetSelect();
+}
+
+function renderSavedDirectPresetSelect() {
+  if (!savedDirectPresetSelect) return;
+  const list = getSavedDirectHistory();
+  savedDirectPresetSelect.innerHTML = '<option value="">-- 端末の控えから呼出 --</option>';
+
+  const trimLabel = (txt, maxLen = 28) => {
+    const s = String(txt || '').trim();
+    if (!s) return '';
+    return s.length > maxLen ? `${s.slice(0, maxLen)}…` : s;
+  };
+
+  list.forEach((item, idx) => {
+    const opt = document.createElement('option');
+    opt.value = String(idx);
+    const head = [trimLabel(item.userName, 14), trimLabel(item.siteName, 16)].filter(Boolean).join(' / ');
+    const spec = [trimLabel(item.name, 18), trimLabel(item.address, 24), trimLabel(item.phone, 15)].filter(Boolean).join(' / ');
+    const fullLabel = `[${item.updatedAt || ''}] ${head ? head + ' : ' : ''}${spec}`;
+    opt.textContent = trimLabel(fullLabel, 56);
+    opt.title = `${item.updatedAt ? `[${item.updatedAt}] ` : ''}${[item.userName, item.siteName, item.name, item.address, item.phone].filter(Boolean).join(' / ')}`;
+    savedDirectPresetSelect.appendChild(opt);
+  });
+}
+
+function getDirectColumnCandidates(columnName) {
+  const out = [];
+  const seenNorm = new Set();
+  const add = (val) => {
+    const clean = String(val || '').trim();
+    if (!clean) return;
+    const normKey = normalizeText(clean);
+    if (seenNorm.has(normKey)) return;
+    seenNorm.add(normKey);
+    out.push(clean);
+  };
+
+  const historyFieldMap = {
+    '直送先名称': 'name',
+    '直送住所': 'address',
+    '直送先電話番号': 'phone'
+  };
+  const histKey = historyFieldMap[columnName];
+  if (histKey) {
+    getSavedDirectHistory().forEach((item) => add(item && item[histKey]));
+  }
+
+  getCombinedRecentOrders().forEach((entry) => {
+    const p = entry && entry.payload;
+    if (p && p[columnName] !== undefined) {
+      add(p[columnName]);
+    }
+  });
+
+  const catalogKeyMap = {
+    '直送先名称': 'directName',
+    '直送住所': 'directAddress',
+    '直送先電話番号': 'directPhone'
+  };
+  const catKey = catalogKeyMap[columnName];
+  if (catKey) {
+    (catalogState.customerOrders || []).forEach((row) => {
+      if (row && row[catKey] !== undefined) {
+        add(row[catKey]);
+      }
+      if (row && row[columnName] !== undefined) {
+        add(row[columnName]);
+      }
+    });
+  }
+
+  return out;
+}
+
+function saveDeviceIssuer(name) {
+  const clean = String(name || '').trim();
+  try {
+    if (clean) {
+      localStorage.setItem(STORAGE_KEY_DEVICE_ISSUER, clean);
+    } else {
+      localStorage.removeItem(STORAGE_KEY_DEVICE_ISSUER);
+    }
+  } catch (e) {}
+}
+
+function restoreDeviceIssuer() {
+  let saved = '';
+  try {
+    saved = (localStorage.getItem(STORAGE_KEY_DEVICE_ISSUER) || '').trim();
+  } catch (e) {
+    saved = '';
+  }
+  if (saved) {
+    issuerInput.value = saved;
+  }
+  return saved;
+}
+
 function isMobileViewport() {
   return window.innerWidth <= 768;
 }
@@ -1151,8 +1057,899 @@ function renderHighlightedText(containerEl, rawText, keywords) {
   }
 }
 
-function uniqueValues(arr) {
-  return Array.from(new Set((arr || []).map((v) => String(v || '').trim()).filter(Boolean)));
+function formatDateYmd(dateObj) {
+  const y = dateObj.getFullYear();
+  const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+  const d = String(dateObj.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function formatShortMonthDay(timestampStr) {
+  const raw = String(timestampStr || '').trim();
+  if (!raw) return '';
+
+  const match = raw.match(/(?:\d{4}[\/\-])?(\d{1,2})[\/\-](\d{1,2})/);
+  if (!match) return '';
+
+  const month = String(Number(match[1]));
+  const day = String(Number(match[2]));
+  return `${month}/${day}`;
+}
+
+function generateClientOrderId() {
+  const now = new Date();
+  const pad = (n) => String(n).padStart(2, '0');
+  const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+  const rand = Math.floor(100 + Math.random() * 900);
+  return `ORD-${stamp}-${rand}`;
+}
+
+function syncBottomMemoSpacing() {
+  if (!lineMemoCardEl) return;
+  requestAnimationFrame(() => {
+    const memoRect = lineMemoCardEl.getBoundingClientRect();
+    const navVisible = thumbNavBarEl && getComputedStyle(thumbNavBarEl).display !== 'none';
+    const navRect = navVisible ? thumbNavBarEl.getBoundingClientRect() : { height: 0 };
+    const memoHeight = Math.max(40, Math.ceil(memoRect.height));
+    const navHeight = navVisible ? Math.max(36, Math.ceil(navRect.height)) : 0;
+
+    document.documentElement.style.setProperty('--thumb-nav-bottom', `${memoHeight + 6}px`);
+    const space = Math.max(64, memoHeight + navHeight + 22);
+    document.documentElement.style.setProperty('--bottom-memo-space', `${space}px`);
+  });
+}
+
+function setEditHistoryCollapsed(collapsed) {
+  const isCollapsed = Boolean(collapsed);
+  if (editHistoryBodyEl) {
+    editHistoryBodyEl.classList.toggle('is-collapsed', isCollapsed);
+  }
+  if (editHistoryHeadEl) {
+    editHistoryHeadEl.classList.toggle('is-collapsed', isCollapsed);
+  }
+  if (toggleEditHistoryBtn) {
+    toggleEditHistoryBtn.textContent = isCollapsed ? '開く' : '閉じる';
+  }
+  syncBottomMemoSpacing();
+}
+
+function initThumbNavFeature() {
+  if (!thumbNavBarEl) return;
+  thumbNavBarEl.querySelectorAll('.thumb-nav-btn[data-jump-target]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const targetKey = btn.dataset.jumpTarget;
+      let targetEl = null;
+
+      if (targetKey === 'activeItem') {
+        const card = getTargetItemCardForAutofill();
+        if (card) {
+          setItemCardCollapsed(card, false);
+          setActiveItemCard(card, { scrollIntoView: false });
+          targetEl = card;
+        }
+      } else {
+        targetEl = document.getElementById(targetKey);
+      }
+
+      if (!targetEl) return;
+
+      const y = targetEl.getBoundingClientRect().top + window.scrollY - 14;
+      window.scrollTo({
+        top: Math.max(0, y),
+        behavior: 'smooth'
+      });
+
+      thumbNavBarEl.querySelectorAll('.thumb-nav-btn').forEach((b) => b.classList.remove('is-active'));
+      btn.classList.add('is-active');
+      setTimeout(() => btn.classList.remove('is-active'), 800);
+    });
+  });
+}
+
+function updateLineMemoStatus() {
+  if (!lineMemoStatusEl || !lineMemoAreaEl) return;
+  const len = String(lineMemoAreaEl.value || '').length;
+  if (len === 0) {
+    lineMemoStatusEl.textContent = '下部固定・端末内に自動保存されます';
+  } else {
+    lineMemoStatusEl.textContent = `保存済み（${len}文字）— 送信データには含まれません`;
+  }
+}
+
+function saveLineMemoState() {
+  if (!lineMemoAreaEl) return;
+  try {
+    localStorage.setItem(STORAGE_KEY_LINE_MEMO, lineMemoAreaEl.value || '');
+  } catch (e) {}
+  updateLineMemoStatus();
+  syncBottomMemoSpacing();
+}
+
+function setLineMemoCollapsed(collapsed) {
+  const isCollapsed = Boolean(collapsed);
+  if (lineMemoBodyEl) {
+    lineMemoBodyEl.style.display = isCollapsed ? 'none' : 'block';
+  }
+  if (lineMemoHeadEl) {
+    lineMemoHeadEl.classList.toggle('is-collapsed', isCollapsed);
+  }
+  if (toggleLineMemoBtn) {
+    toggleLineMemoBtn.textContent = isCollapsed ? '開く' : '折りたたむ';
+  }
+  try {
+    localStorage.setItem(STORAGE_KEY_LINE_MEMO_COLLAPSED, isCollapsed ? '1' : '0');
+  } catch (e) {}
+  syncBottomMemoSpacing();
+}
+
+function extractCandidatesFromLineMemo(rawText) {
+  const text = String(rawText || '').trim();
+  if (!text) return [];
+  const norm = text.normalize('NFKC');
+  const candidates = [];
+  const today = new Date();
+  const tomorrow = new Date(today);
+  tomorrow.setDate(today.getDate() + 1);
+
+  const addCandidate = (type, label, applyFn) => {
+    if (!label || candidates.some((c) => c.type === type && c.label === label)) return;
+    candidates.push({ type, label, applyFn });
+  };
+
+  getAllUserCandidates().forEach((uName) => {
+    if (uName && matchesKeywords(norm, splitSearchKeywords(uName))) {
+      addCandidate('user', `ユーザー: ${uName}`, () => {
+        userNameInput.value = uName;
+        flashAutoField(userNameInput);
+        applyCustomerHistoryAutofill();
+      });
+    }
+  });
+
+  const knownSites = uniqueValues((catalogState.customerOrders || []).map((r) => r.siteName));
+  knownSites.forEach((sName) => {
+    if (sName && sName.length >= 2 && matchesKeywords(norm, splitSearchKeywords(sName))) {
+      addCandidate('site', `現場名: ${sName}`, () => {
+        siteNameInput.value = sName;
+        flashAutoField(siteNameInput);
+        applyAddressBySiteAutofill();
+      });
+    }
+  });
+
+  if (/明日/.test(norm)) {
+    const ymd = formatDateYmd(tomorrow);
+    addCandidate('date', `希望納期: ${ymd.replace(/-/g, '/')}`, () => {
+      const el = document.getElementById('deliveryDate');
+      el.value = ymd;
+      flashAutoField(el);
+    });
+  } else if (/本日|今日/.test(norm)) {
+    const ymd = formatDateYmd(today);
+    addCandidate('date', `希望納期: ${ymd.replace(/-/g, '/')}`, () => {
+      const el = document.getElementById('deliveryDate');
+      el.value = ymd;
+      flashAutoField(el);
+    });
+  }
+
+  const mdMatch = norm.match(/(?:納期|着)?\s*(\d{1,2})[\/月](\d{1,2})日?/);
+  if (mdMatch) {
+    const month = Number(mdMatch[1]);
+    const day = Number(mdMatch[2]);
+    if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+      let year = today.getFullYear();
+      const candidateDate = new Date(year, month - 1, day);
+      if (candidateDate < new Date(today.getFullYear(), today.getMonth(), today.getDate() - 7)) {
+        year += 1;
+      }
+      const ymd = formatDateYmd(new Date(year, month - 1, day));
+      addCandidate('date', `希望納期: ${ymd.replace(/-/g, '/')}`, () => {
+        const el = document.getElementById('deliveryDate');
+        el.value = ymd;
+        flashAutoField(el);
+      });
+    }
+  }
+
+  if (/\bAM\b|午前|朝イチ|朝一/i.test(norm)) {
+    addCandidate('time', '時間帯: AM', () => {
+      const el = document.getElementById('deliveryTime');
+      el.value = 'AM';
+      flashAutoField(el);
+    });
+  }
+  if (/\bPM\b|午後/i.test(norm)) {
+    addCandidate('time', '時間帯: PM', () => {
+      const el = document.getElementById('deliveryTime');
+      el.value = 'PM';
+      flashAutoField(el);
+    });
+  }
+  if (/至急|急ぎ/.test(norm)) {
+    addCandidate('time', '時間帯: 至急', () => {
+      const el = document.getElementById('deliveryTime');
+      el.value = '至急';
+      flashAutoField(el);
+    });
+  }
+
+  if (/現場直送/.test(norm)) {
+    addCandidate('dest', '届け先: 現場直送', () => {
+      destinationSelect.value = '現場直送';
+      syncDirectDeliveryVisibility({ clearWhenHidden: true });
+      flashAutoField(destinationSelect);
+    });
+  } else if (/貴社直送/.test(norm)) {
+    addCandidate('dest', '届け先: 貴社直送', () => {
+      destinationSelect.value = '貴社直送';
+      syncDirectDeliveryVisibility({ clearWhenHidden: true });
+      flashAutoField(destinationSelect);
+    });
+  } else if (/直送/.test(norm)) {
+    addCandidate('dest', '届け先: 直送', () => {
+      destinationSelect.value = '直送';
+      syncDirectDeliveryVisibility({ clearWhenHidden: false });
+      flashAutoField(destinationSelect);
+    });
+  } else if (/店渡し|引取|引き取り/.test(norm)) {
+    addCandidate('dest', '届け先: 店渡し', () => {
+      destinationSelect.value = '店渡し';
+      syncDirectDeliveryVisibility({ clearWhenHidden: true });
+      flashAutoField(destinationSelect);
+    });
+  } else if (/現場/.test(norm)) {
+    addCandidate('dest', '届け先: 現場', () => {
+      destinationSelect.value = '現場';
+      syncDirectDeliveryVisibility({ clearWhenHidden: true });
+      flashAutoField(destinationSelect);
+    });
+  }
+
+  const lines = norm.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  lines.forEach((line) => {
+    const directNameMatch = line.match(/^(?:直送先?(?:名称|名|宛名)|納品先?(?:名称|名))\s*[:：\-]\s*(.+)$/);
+    if (directNameMatch && directNameMatch[1]) {
+      const val = directNameMatch[1].trim();
+      addCandidate('directName', `直送先名称: ${val}`, () => {
+        if (destinationSelect.value.trim() !== '直送') {
+          destinationSelect.value = '直送';
+          syncDirectDeliveryVisibility({ clearWhenHidden: false });
+        }
+        if (directNameInput) {
+          directNameInput.value = val;
+          flashAutoField(directNameInput);
+        }
+      });
+    }
+    const siteMatch = line.match(/^(?:現場(?:名)?|物件(?:名)?|工事(?:名)?)\s*[:：\-]\s*(.+)$/);
+    if (siteMatch && siteMatch[1]) {
+      const val = siteMatch[1].trim();
+      addCandidate('site', `現場名: ${val}`, () => {
+        siteNameInput.value = val;
+        flashAutoField(siteNameInput);
+        applyAddressBySiteAutofill();
+      });
+    }
+    const addrMatch = line.match(/^(?:住所|現場住所|直送先?|納品先?住所)\s*[:：\-]\s*(.+)$/);
+    if (addrMatch && addrMatch[1]) {
+      const val = addrMatch[1].trim();
+      addCandidate('addr', `住所: ${val}`, () => {
+        if (destinationSelect.value.trim() === '直送' && directAddressInput) {
+          directAddressInput.value = val;
+          flashAutoField(directAddressInput);
+        } else {
+          siteAddressInput.value = val;
+          flashAutoField(siteAddressInput);
+        }
+      });
+    }
+    const telMatch = line.match(/(?:電話|TEL|Tel|携帯)\s*[:：\-]?\s*(0\d{1,3}-?\d{2,4}-?\d{3,4})/);
+    if (telMatch && telMatch[1]) {
+      const val = telMatch[1].trim();
+      addCandidate('tel', `電話: ${val}`, () => {
+        if (destinationSelect.value.trim() === '直送' && directPhoneInput) {
+          directPhoneInput.value = val;
+          flashAutoField(directPhoneInput);
+        } else {
+          phoneInput.value = val;
+          flashAutoField(phoneInput);
+        }
+      });
+    }
+  });
+
+  const allProducts = uniqueValues(Object.values(catalogState.productsByMaker || {}).flat());
+  allProducts.forEach((pName) => {
+    if (pName && pName.length >= 2 && matchesKeywords(norm, splitSearchKeywords(pName))) {
+      addCandidate('product', `品名: ${pName}`, () => {
+        const card = getTargetItemCardForAutofill();
+        if (!card) return;
+        const nEl = card.querySelector('[data-field="品名"]');
+        if (nEl) {
+          nEl.value = pName;
+          flashAutoField(nEl);
+          applyProductHistoryFilter(card, true);
+          if (historyAutoAdvanceCheck && historyAutoAdvanceCheck.checked) {
+            advanceTargetCardAfterHistoryApply(card);
+          }
+        }
+      });
+    }
+  });
+
+  const qtyMatches = Array.from(norm.matchAll(/(\d+)\s*(缶|本|袋|ケース|枚|部|パック|個|セット|巻|丁)/g));
+  qtyMatches.slice(0, 6).forEach((m) => {
+    const qty = m[1];
+    const unit = m[2];
+    addCandidate('qtyUnit', `明細へ反映: ${qty}${unit}`, () => {
+      const card = getTargetItemCardForAutofill();
+      if (!card) return;
+      const qEl = card.querySelector('[data-field="数量"]');
+      const uEl = card.querySelector('[data-field="単位"]');
+      if (qEl) {
+        qEl.value = String(Math.max(1, Number(qty) || 1));
+        flashAutoField(qEl);
+      }
+      if (uEl) {
+        uEl.value = unit;
+        flashAutoField(uEl);
+      }
+      setStatus(`明細${card.dataset.index}に数量「${qEl ? qEl.value : qty}」・単位「${unit}」を反映しました`, 'success');
+    });
+  });
+
+  return candidates.slice(0, 16);
+}
+
+function renderLineMemoExtractions() {
+  if (!memoExtractBoxEl || !memoExtractChipsEl || !lineMemoAreaEl) return;
+  const list = extractCandidatesFromLineMemo(lineMemoAreaEl.value);
+  memoExtractChipsEl.innerHTML = '';
+
+  if (list.length === 0) {
+    memoExtractBoxEl.classList.remove('is-open');
+    syncBottomMemoSpacing();
+    setStatus('メモから抽出できる候補が見つかりませんでした', 'warn');
+    return;
+  }
+
+  list.forEach((item) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'chip';
+    btn.textContent = item.label;
+    btn.addEventListener('click', () => {
+      item.applyFn();
+      syncBottomMemoSpacing();
+    });
+    memoExtractChipsEl.appendChild(btn);
+  });
+
+  memoExtractBoxEl.classList.add('is-open');
+  syncBottomMemoSpacing();
+  setStatus(`メモから${list.length}件の候補を抽出しました`, 'success');
+}
+
+function initLineMemoFeature() {
+  if (!lineMemoAreaEl) return;
+  try {
+    const savedText = localStorage.getItem(STORAGE_KEY_LINE_MEMO);
+    if (savedText !== null) {
+      lineMemoAreaEl.value = savedText;
+    }
+    const savedKeep = localStorage.getItem(STORAGE_KEY_LINE_MEMO_KEEP);
+    if (savedKeep !== null && keepLineMemoOnSubmitCheck) {
+      keepLineMemoOnSubmitCheck.checked = savedKeep === '1';
+    }
+    const savedCollapsed = localStorage.getItem(STORAGE_KEY_LINE_MEMO_COLLAPSED);
+    if (savedCollapsed === '1') {
+      setLineMemoCollapsed(true);
+    }
+  } catch (e) {}
+
+  updateLineMemoStatus();
+  syncBottomMemoSpacing();
+
+  lineMemoAreaEl.addEventListener('input', () => {
+    saveLineMemoState();
+  });
+
+  if (extractLineMemoBtn) {
+    extractLineMemoBtn.addEventListener('click', () => {
+      renderLineMemoExtractions();
+    });
+  }
+
+  if (keepLineMemoOnSubmitCheck) {
+    keepLineMemoOnSubmitCheck.addEventListener('change', () => {
+      try {
+        localStorage.setItem(STORAGE_KEY_LINE_MEMO_KEEP, keepLineMemoOnSubmitCheck.checked ? '1' : '0');
+      } catch (e) {}
+    });
+  }
+
+  if (toggleLineMemoBtn) {
+    toggleLineMemoBtn.addEventListener('click', () => {
+      const currentlyHidden = lineMemoBodyEl && lineMemoBodyEl.style.display === 'none';
+      setLineMemoCollapsed(!currentlyHidden);
+    });
+  }
+
+  if (clearLineMemoBtn) {
+    clearLineMemoBtn.addEventListener('click', () => {
+      lineMemoAreaEl.value = '';
+      saveLineMemoState();
+      if (memoExtractBoxEl) {
+        memoExtractBoxEl.classList.remove('is-open');
+      }
+      syncBottomMemoSpacing();
+      lineMemoAreaEl.focus({ preventScroll: true });
+      setStatus('LINE貼り付けメモをクリアしました');
+    });
+  }
+
+  if (typeof ResizeObserver !== 'undefined' && lineMemoCardEl) {
+    const ro = new ResizeObserver(() => syncBottomMemoSpacing());
+    ro.observe(lineMemoCardEl);
+  }
+  window.addEventListener('resize', syncBottomMemoSpacing);
+}
+
+function formatZipCode_(raw7Digits) {
+  const digits = String(raw7Digits || '').replace(/\D/g, '');
+  if (digits.length !== 7) return '';
+  return `${digits.slice(0, 3)}-${digits.slice(3)}`;
+}
+
+function extractStandaloneZip7_(text) {
+  const norm = String(text || '').normalize('NFKC').trim();
+  const m = norm.match(/^〒?\s*(\d{3})-?(\d{4})\s*$/);
+  if (!m) return '';
+  return `${m[1]}${m[2]}`;
+}
+
+function hasLeadingZip_(addrText) {
+  return /^〒?\s*\d{3}-?\d{4}/.test(String(addrText || '').normalize('NFKC').trim());
+}
+
+function cleanAddressForSearch_(raw) {
+  return String(raw || '')
+    .normalize('NFKC')
+    .replace(/〒\s*\d{3}-?\d{4}/g, ' ')
+    .replace(/(\d+\s*丁目|\d+\s*番地?|\d+\s*号|\d+[-‐−ーー]\d+).*$/g, ' ')
+    .replace(/\s+\d+[0-9\-‐−ーー]*$/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function buildAddressSearchQueries_(addrText) {
+  const base = cleanAddressForSearch_(addrText);
+  if (!base) return [];
+
+  const queries = [];
+  const hasPref = /(?:北海道|.{2,3}都|.{2,3}府|.{2,3}県)/.test(base);
+
+  if (hasPref) {
+    queries.push(base);
+  } else {
+    const prefs = ['埼玉県', '群馬県', '栃木県', '千葉県', '東京都', '茨城県', '神奈川県', '長野県', '山梨県'];
+    prefs.forEach((pref) => {
+      queries.push(`${pref}${base}`);
+    });
+    queries.push(base);
+  }
+
+  return Array.from(new Set(queries));
+}
+
+async function fetchZipCloud_(paramsObj) {
+  const qs = new URLSearchParams(paramsObj).toString();
+  const res = await fetch(`${ZIPCLOUD_API_URL}?${qs}`, { method: 'GET' });
+  if (!res.ok) {
+    throw new Error(`HTTP ${res.status}`);
+  }
+  const json = await res.json();
+  if (json.status !== 200) {
+    throw new Error(json.message || '検索エラー');
+  }
+  return Array.isArray(json.results) ? json.results : [];
+}
+
+async function lookupAddressByZip_(zip7) {
+  const results = await fetchZipCloud_({ zipcode: zip7 });
+  if (results.length === 0) return null;
+  const r = results[0];
+  const pref = r.address1 || '';
+  const city = r.address2 || '';
+  const town = r.address3 || '';
+  const formattedZip = formatZipCode_(r.zipcode || zip7);
+  return {
+    zipcode: formattedZip,
+    address: `〒${formattedZip} ${pref}${city}${town}`.trim(),
+    count: results.length
+  };
+}
+
+async function lookupZipByAddress_(rawAddr) {
+  const candidates = buildAddressSearchQueries_(rawAddr);
+  for (const q of candidates) {
+    const results = await fetchZipCloud_({ address: q, limit: 1 });
+    if (results.length > 0) {
+      const r = results[0];
+      const formattedZip = formatZipCode_(r.zipcode);
+      if (formattedZip) {
+        return {
+          zipcode: formattedZip,
+          matchedQuery: q,
+          count: results.length
+        };
+      }
+    }
+  }
+  return null;
+}
+
+async function handleZipAddressAction_(inputEl, btnEl, { silentOnNoMatch = false } = {}) {
+  if (!inputEl) return;
+  const currentVal = String(inputEl.value || '').trim();
+  if (!currentVal) {
+    if (!silentOnNoMatch) {
+      setStatus('郵便番号（7桁）または住所を入力してから実行してください', 'warn');
+      showToast('郵便番号または住所を入力してください', 'warn');
+    }
+    return;
+  }
+
+  if (btnEl) btnEl.disabled = true;
+  try {
+    const zip7 = extractStandaloneZip7_(currentVal);
+
+    if (zip7) {
+      setStatus(`郵便番号 ${formatZipCode_(zip7)} から住所を検索中...`, 'sending');
+      const found = await lookupAddressByZip_(zip7);
+      if (!found) {
+        setStatus(`郵便番号 ${formatZipCode_(zip7)} に該当する住所が見つかりませんでした`, 'warn');
+        if (!silentOnNoMatch) showToast('該当する住所が見つかりませんでした', 'warn');
+        return;
+      }
+      inputEl.value = found.address;
+      flashAutoField(inputEl);
+      inputEl.dispatchEvent(new Event('change', { bubbles: true }));
+      const msg = found.count > 1
+        ? `住所を反映しました（${found.address} ※複数町域のため番地等を確認してください）`
+        : `住所を反映しました（${found.address}）`;
+      setStatus(msg, 'success');
+      if (!silentOnNoMatch) showToast('郵便番号から住所を反映しました', 'success');
+      return;
+    }
+
+    if (hasLeadingZip_(currentVal)) {
+      const normalizedLeading = currentVal
+        .normalize('NFKC')
+        .replace(/^〒?\s*(\d{3})-?(\d{4})\s*/, (_, a, b) => `〒${a}-${b} `);
+      if (normalizedLeading !== currentVal) {
+        inputEl.value = normalizedLeading;
+        flashAutoField(inputEl);
+        inputEl.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+      if (!silentOnNoMatch) {
+        setStatus('すでに郵便番号が付与されています');
+      }
+      return;
+    }
+
+    setStatus('住所から郵便番号を検索中...', 'sending');
+    const zipResult = await lookupZipByAddress_(currentVal);
+    if (!zipResult) {
+      setStatus(`「${currentVal}」に一致する郵便番号が見つかりませんでした`, 'warn');
+      if (!silentOnNoMatch) showToast('郵便番号が見つかりませんでした', 'warn');
+      return;
+    }
+
+    inputEl.value = `〒${zipResult.zipcode} ${currentVal}`;
+    flashAutoField(inputEl);
+    inputEl.dispatchEvent(new Event('change', { bubbles: true }));
+    setStatus(`郵便番号 〒${zipResult.zipcode} を付与しました（検索語：${zipResult.matchedQuery}）`, 'success');
+    if (!silentOnNoMatch) showToast(`〒${zipResult.zipcode} を付与しました`, 'success');
+  } catch (err) {
+    setStatus(`郵便番号検索エラー: ${err.message}`, 'error');
+    if (!silentOnNoMatch) showToast(`郵便番号検索に失敗しました: ${err.message}`, 'error');
+  } finally {
+    if (btnEl) btnEl.disabled = false;
+  }
+}
+
+function initZipAddressFeature() {
+  document.querySelectorAll('.zip-lookup-btn[data-zip-target]').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const targetId = btn.dataset.zipTarget;
+      const targetInput = document.getElementById(targetId);
+      handleZipAddressAction_(targetInput, btn, { silentOnNoMatch: false });
+    });
+  });
+
+  ['siteAddress', 'directAddress'].forEach((id) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener('blur', () => {
+      const val = String(el.value || '').trim();
+      if (extractStandaloneZip7_(val)) {
+        handleZipAddressAction_(el, null, { silentOnNoMatch: true });
+      }
+    });
+  });
+}
+
+function getHelpMessage(key, itemIndex = '') {
+  const base = FIELD_HELP_TEXTS[key] || '';
+  if (!base) return '';
+  if (itemIndex) {
+    return `【明細${itemIndex}の${key}】${base}`;
+  }
+  return base;
+}
+
+function closeAllHelpBoxes(exceptBox = null, exceptBtn = null) {
+  document.querySelectorAll('.field-help-box.is-open').forEach((openBox) => {
+    if (openBox !== exceptBox) {
+      openBox.classList.remove('is-open');
+    }
+  });
+  document.querySelectorAll('.help-btn.is-open').forEach((openBtn) => {
+    if (openBtn !== exceptBtn) {
+      openBtn.classList.remove('is-open');
+    }
+  });
+}
+
+function toggleHelpBox(btn, key, itemIndex = '') {
+  const container = btn.closest('.field') || btn.parentElement;
+  if (!container) return;
+  const box = container.querySelector('.field-help-box');
+  if (!box) return;
+
+  const isOpen = box.classList.contains('is-open');
+  closeAllHelpBoxes(isOpen ? null : box, isOpen ? null : btn);
+
+  if (isOpen) {
+    box.classList.remove('is-open');
+    btn.classList.remove('is-open');
+  } else {
+    box.textContent = getHelpMessage(key, itemIndex);
+    box.classList.add('is-open');
+    btn.classList.add('is-open');
+  }
+}
+
+function refreshItemHelpTexts(card) {
+  if (!card) return;
+  const idx = card.dataset.index || '';
+  card.querySelectorAll('.help-btn[data-help-key]').forEach((btn) => {
+    const key = btn.dataset.helpKey;
+    const box = card.querySelector(`.field-help-box[data-help-for="${key}"]`);
+    if (box && box.classList.contains('is-open')) {
+      box.textContent = getHelpMessage(key, idx);
+    }
+  });
+}
+
+function applyCatalogData(data) {
+  const rawDeliveryRequests = Array.isArray(data.deliveryRequests)
+    ? data.deliveryRequests
+    : (Array.isArray(data.formAdminDeliveryRequests) ? data.formAdminDeliveryRequests : []);
+  const cleanedDeliveryRequests = uniqueValues(rawDeliveryRequests);
+
+  const rawOrderSources = Array.isArray(data.orderSources)
+    ? data.orderSources
+    : (Array.isArray(data.combinedViewOrderSources) ? data.combinedViewOrderSources : []);
+  const cleanedOrderSources = uniqueValues(rawOrderSources);
+
+  const mergedFuriganaByUser = Object.assign({}, data.furiganaByUser || {});
+  (Array.isArray(data.customerOrders) ? data.customerOrders : []).forEach((row) => {
+    if (!row) return;
+    const u = String(row.userName || '').trim();
+    const f = String(row.furigana || '').trim();
+    if (!u || !f) return;
+    if (!Array.isArray(mergedFuriganaByUser[u])) {
+      mergedFuriganaByUser[u] = [];
+    }
+    if (!mergedFuriganaByUser[u].includes(f)) {
+      mergedFuriganaByUser[u].push(f);
+    }
+  });
+
+  catalogState = {
+    makers: uniqueValues(data.makers),
+    issuers: uniqueValues(data.issuers),
+    deliveryRequests: cleanedDeliveryRequests,
+    orderSources: cleanedOrderSources,
+    productsByMaker: data.productsByMaker || {},
+    historyByProduct: data.historyByProduct || {},
+    rankedUsers: Array.isArray(data.rankedUsers) ? uniqueValues(data.rankedUsers) : [],
+    customerOrders: Array.isArray(data.customerOrders) ? data.customerOrders : [],
+    contactsByUser: data.contactsByUser || {},
+    furiganaByUser: mergedFuriganaByUser
+  };
+}
+
+function setReloadButtonState(state, text = '') {
+  if (!reloadCatalogBtn) return;
+  const labelEl = reloadCatalogBtn.querySelector('.btn-reload-label');
+
+  if (reloadBtnResetTimer) {
+    clearTimeout(reloadBtnResetTimer);
+    reloadBtnResetTimer = null;
+  }
+
+  reloadCatalogBtn.classList.remove('is-loading', 'is-success', 'is-error');
+  reloadCatalogBtn.disabled = false;
+
+  if (state === 'loading') {
+    reloadCatalogBtn.classList.add('is-loading');
+    reloadCatalogBtn.disabled = true;
+    if (labelEl) labelEl.textContent = text || '再読込中...';
+    return;
+  }
+
+  if (state === 'success') {
+    reloadCatalogBtn.classList.add('is-success');
+    if (labelEl) labelEl.textContent = text || '読込完了';
+    reloadBtnResetTimer = setTimeout(() => {
+      setReloadButtonState('idle');
+    }, 3000);
+    return;
+  }
+
+  if (state === 'error') {
+    reloadCatalogBtn.classList.add('is-error');
+    if (labelEl) labelEl.textContent = text || '読込失敗';
+    reloadBtnResetTimer = setTimeout(() => {
+      setReloadButtonState('idle');
+    }, 3500);
+    return;
+  }
+
+  if (labelEl) labelEl.textContent = 'マスター再読込';
+}
+
+function summarizeCatalogCounts() {
+  const makerCount = Array.isArray(catalogState.makers) ? catalogState.makers.length : 0;
+  const productCount = uniqueValues(Object.values(catalogState.productsByMaker || {}).flat()).length;
+  const customerCount = Array.isArray(catalogState.customerOrders) ? catalogState.customerOrders.length : 0;
+  return `メーカー${makerCount} / 品名${productCount} / 顧客行${customerCount}`;
+}
+
+async function loadCatalogFromGas({ force = false } = {}) {
+  const seq = ++catalogFetchSeq;
+  const url = getGasUrl();
+  if (!url) {
+    setStatus('送信先URLが設定されていません（オフライン初期値で動作中）', 'warn');
+    setReloadButtonState('error', 'URL未設定');
+    renderRecentOrderSelect();
+    renderCustomerHistoryLookup();
+    return;
+  }
+
+  if (!force && restoreCatalogCache()) {
+    refreshGlobalSuggestions();
+    refreshAllItemProductLists();
+    renderCustomerHistoryLookup();
+  }
+
+  setReloadButtonState('loading', force ? '再読込中...' : '同期中...');
+  setStatus(force ? 'マスターデータを再読込中...' : 'マスターデータを同期中...', 'sending');
+  try {
+    const sep = url.includes('?') ? '&' : '?';
+    const reqUrl = `${url}${sep}action=catalog&deviceId=${encodeURIComponent(deviceId)}&_t=${Date.now()}`;
+    const res = await fetch(reqUrl, { method: 'GET' });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    if (!data || !data.ok) throw new Error(data.error || 'マスター取得失敗');
+    if (seq !== catalogFetchSeq) return;
+
+    applyCatalogData(data);
+    saveCatalogCache(data);
+    refreshGlobalSuggestions();
+    refreshAllItemProductLists();
+    renderCustomerHistoryLookup();
+
+    const currentIssuer = issuerInput.value.trim();
+    if (currentIssuer) {
+      fetchOrdersByIssuerFromGas(currentIssuer);
+    }
+
+    const countsText = summarizeCatalogCounts();
+    const updatedLabel = data.updatedAt ? `更新: ${data.updatedAt}` : '最新取得';
+    setStatus(`マスター同期完了（${updatedLabel}・${countsText}）`, 'success');
+    setReloadButtonState('success', '読込完了');
+    if (force) {
+      showToast(`マスターを再読込しました（${countsText}）`, 'success');
+    }
+  } catch (err) {
+    if (seq !== catalogFetchSeq) return;
+    const errDetail = (err && err.message) ? err.message : '取得失敗';
+
+    if (!force && restoreCatalogCache()) {
+      refreshGlobalSuggestions();
+      refreshAllItemProductLists();
+      renderCustomerHistoryLookup();
+      setStatus(`キャッシュ済みマスターで動作中（同期失敗: ${errDetail}）`, 'warn');
+      setReloadButtonState('error', 'キャッシュ使用');
+    } else {
+      setStatus(`マスター読込エラー（${errDetail}）— オフライン初期値で動作中`, 'error');
+      setReloadButtonState('error', '読込失敗');
+      if (force) {
+        showToast(`マスター再読込に失敗しました: ${errDetail}`, 'error');
+      }
+    }
+  }
+}
+
+function getAllUserCandidates() {
+  const out = [];
+  const add = (u) => {
+    const clean = String(u || '').trim();
+    if (clean && !out.includes(clean)) out.push(clean);
+  };
+
+  (catalogState.rankedUsers || []).forEach(add);
+  (catalogState.customerOrders || []).forEach((r) => add(r.userName));
+  Object.keys(catalogState.contactsByUser || {}).forEach(add);
+  Object.keys(catalogState.furiganaByUser || {}).forEach(add);
+
+  return out;
+}
+
+function getUserFuriganaList(userName) {
+  const cleanUser = String(userName || '').trim();
+  if (!cleanUser) return [];
+  const normUser = normalizeText(cleanUser);
+  const out = [];
+
+  const mapObj = catalogState.furiganaByUser || {};
+  const matchedKey = Object.keys(mapObj).find((k) => normalizeText(k) === normUser);
+  if (matchedKey && Array.isArray(mapObj[matchedKey])) {
+    mapObj[matchedKey].forEach((f) => {
+      const val = String(f || '').trim();
+      if (val && !out.includes(val)) out.push(val);
+    });
+  }
+
+  (catalogState.customerOrders || []).forEach((row) => {
+    if (!row) return;
+    if (normalizeText(row.userName) === normUser && row.furigana) {
+      const val = String(row.furigana || '').trim();
+      if (val && !out.includes(val)) out.push(val);
+    }
+  });
+
+  return out;
+}
+
+function getUserSearchHaystack(userName) {
+  const cleanUser = String(userName || '').trim();
+  const furiganas = getUserFuriganaList(cleanUser);
+  return [cleanUser, ...furiganas].filter(Boolean).join(' ');
+}
+
+function resolveCanonicalUserName(inputName) {
+  const clean = String(inputName || '').trim();
+  if (!clean) return '';
+  const norm = normalizeText(clean);
+  const candidates = getAllUserCandidates();
+
+  const exactUser = candidates.find((u) => normalizeText(u) === norm);
+  if (exactUser) return exactUser;
+
+  const exactKanaUser = candidates.find((u) =>
+    getUserFuriganaList(u).some((kana) => normalizeText(kana) === norm)
+  );
+  if (exactKanaUser) return exactKanaUser;
+
+  return clean;
 }
 
 function getIssuerUserUsageMap() {
@@ -1238,6 +2035,189 @@ function getFrequentUsersForIssuer(issuerName, limit = 6) {
 
   const fallbackUsers = getAllUserCandidates();
   return uniqueValues([...sortedPersonal, ...fallbackUsers]).slice(0, limit);
+}
+
+function getContactsForUser(userName) {
+  const cleanUser = String(userName || '').trim();
+  const mapObj = catalogState.contactsByUser || {};
+  const matchedKey = Object.keys(mapObj).find((k) => normalizeText(k) === normalizeText(cleanUser));
+  const directList = matchedKey && Array.isArray(mapObj[matchedKey]) ? mapObj[matchedKey] : [];
+
+  const fromOrders = (catalogState.customerOrders || [])
+    .filter((r) => !cleanUser || normalizeText(r.userName) === normalizeText(cleanUser))
+    .map((r) => r.contactPerson);
+
+  return uniqueValues([...directList, ...fromOrders]);
+}
+
+function getSitesForUser(userName) {
+  const cleanUser = String(userName || '').trim();
+  const rows = catalogState.customerOrders || [];
+  if (!cleanUser) {
+    return uniqueValues(rows.map((r) => r.siteName));
+  }
+  return uniqueValues(
+    rows
+      .filter((r) => normalizeText(r.userName) === normalizeText(cleanUser))
+      .map((r) => r.siteName)
+  );
+}
+
+function getAddressesForContext(userName, siteName) {
+  const cleanUser = String(userName || '').trim();
+  const cleanSite = String(siteName || '').trim();
+  const rows = catalogState.customerOrders || [];
+
+  const exact = rows
+    .filter((r) => (!cleanUser || normalizeText(r.userName) === normalizeText(cleanUser)) &&
+                 (!cleanSite || normalizeText(r.siteName) === normalizeText(cleanSite)))
+    .map((r) => r.siteAddress);
+
+  if (exact.length > 0) return uniqueValues(exact);
+
+  if (cleanSite) {
+    const bySite = rows
+      .filter((r) => normalizeText(r.siteName) === normalizeText(cleanSite))
+      .map((r) => r.siteAddress);
+    if (bySite.length > 0) return uniqueValues(bySite);
+  }
+
+  if (cleanUser) {
+    return uniqueValues(
+      rows
+        .filter((r) => normalizeText(r.userName) === normalizeText(cleanUser))
+        .map((r) => r.siteAddress)
+    );
+  }
+
+  return uniqueValues(rows.map((r) => r.siteAddress));
+}
+
+function findBestCustomerRow(userName, contactPerson = '', siteName = '') {
+  const u = normalizeText(userName);
+  const c = normalizeText(contactPerson);
+  const s = normalizeText(siteName);
+  const rows = catalogState.customerOrders || [];
+
+  const byUserOrKana = (r) => {
+    if (!u) return true;
+    if (normalizeText(r.userName) === u) return true;
+    const furiganas = getUserFuriganaList(r.userName);
+    return furiganas.some((f) => normalizeText(f) === u);
+  };
+
+  return (
+    rows.find((r) => byUserOrKana(r) && (!c || normalizeText(r.contactPerson) === c) && (!s || normalizeText(r.siteName) === s)) ||
+    rows.find((r) => byUserOrKana(r) && (!s || normalizeText(r.siteName) === s)) ||
+    rows.find((r) => byUserOrKana(r) && (!c || normalizeText(r.contactPerson) === c)) ||
+    rows.find((r) => byUserOrKana(r)) ||
+    null
+  );
+}
+
+function getMakersForProduct(productName) {
+  const p = String(productName || '').trim();
+  if (!p) return catalogState.makers || [];
+  const hist = (catalogState.historyByProduct || {})[p];
+  if (hist && Array.isArray(hist.makers) && hist.makers.length > 0) {
+    return uniqueValues(hist.makers);
+  }
+  const matched = [];
+  Object.entries(catalogState.productsByMaker || {}).forEach(([maker, prods]) => {
+    if (Array.isArray(prods) && prods.includes(p)) {
+      matched.push(maker);
+    }
+  });
+  return matched.length > 0 ? matched : (catalogState.makers || []);
+}
+
+function getProductsForMaker(makerName) {
+  const m = String(makerName || '').trim();
+  const mapObj = catalogState.productsByMaker || {};
+  if (m && Array.isArray(mapObj[m]) && mapObj[m].length > 0) {
+    return uniqueValues(mapObj[m]);
+  }
+  return uniqueValues(Object.values(mapObj).flat());
+}
+
+function getLatestEntryTimeMsForUser_(prodName, normUser) {
+  if (!normUser) return 0;
+  const hist = (catalogState.historyByProduct || {})[prodName];
+  const entries = hist && Array.isArray(hist.recentEntries) ? hist.recentEntries : [];
+  let maxMs = 0;
+
+  entries.forEach((entry, idx) => {
+    if (!entry || normalizeText(entry.userName) !== normUser) return;
+    const rawTs = String(entry.timestamp || '').trim();
+    const parsed = rawTs
+      ? Date.parse(rawTs.replace(/\//g, '-').replace(' ', 'T'))
+      : NaN;
+    const scoreMs = !Number.isNaN(parsed) && parsed > 0
+      ? parsed
+      : Math.max(1, 100000 - idx);
+    if (scoreMs > maxMs) {
+      maxMs = scoreMs;
+    }
+  });
+
+  return maxMs;
+}
+
+function getProductsForUserAndMaker(userName, makerName) {
+  const baseProducts = getProductsForMaker(makerName);
+  const normUser = normalizeText(resolveCanonicalUserName(userName));
+  if (!normUser) return baseProducts;
+
+  const userUsedWithTime = [];
+  const otherProducts = [];
+
+  uniqueValues(baseProducts).forEach((cleanProd) => {
+    const latestMs = getLatestEntryTimeMsForUser_(cleanProd, normUser);
+    if (latestMs > 0) {
+      userUsedWithTime.push({ prod: cleanProd, latestMs });
+    } else {
+      otherProducts.push(cleanProd);
+    }
+  });
+
+  userUsedWithTime.sort((a, b) => b.latestMs - a.latestMs);
+
+  return [
+    ...userUsedWithTime.map((item) => item.prod),
+    ...otherProducts
+  ];
+}
+
+function getHistoryOptionsForProduct(productName, fieldName, userName = '') {
+  const p = String(productName || '').trim();
+  const hist = (catalogState.historyByProduct || {})[p];
+  if (!hist) return [];
+
+  const keyMap = { '艶': 'gloss', '色': 'color', '容量': 'size', '単位': 'unit' };
+  const entryKeyMap = { '艶': 'gloss', '色': 'color', '容量': 'size', '単位': 'unit' };
+  const optKey = keyMap[fieldName];
+  const entryKey = entryKeyMap[fieldName];
+
+  const priorityList = [];
+  const normUser = normalizeText(resolveCanonicalUserName(userName));
+
+  if (normUser && entryKey && Array.isArray(hist.recentEntries)) {
+    hist.recentEntries.forEach((entry) => {
+      if (!entry || typeof entry !== 'object') return;
+      if (normalizeText(entry.userName) !== normUser) return;
+      const val = String(entry[entryKey] || '').trim();
+      if (val && !priorityList.includes(val)) {
+        priorityList.push(val);
+      }
+    });
+  }
+
+  const generalList =
+    optKey && hist.options && Array.isArray(hist.options[optKey])
+      ? hist.options[optKey]
+      : [];
+
+  return uniqueValues([...priorityList, ...generalList]);
 }
 
 function createMobileBottomSheetPicker() {
@@ -1910,468 +2890,6 @@ function closeAllSuggestDropdowns() {
   mobileBottomSheetPicker.close({ syncBackValue: false, blurSearch: true });
 }
 
-function getUserFuriganaList(userName) {
-  const cleanUser = String(userName || '').trim();
-  if (!cleanUser) return [];
-  const normUser = normalizeText(cleanUser);
-  const out = [];
-
-  const mapObj = catalogState.furiganaByUser || {};
-  const matchedKey = Object.keys(mapObj).find((k) => normalizeText(k) === normUser);
-  if (matchedKey && Array.isArray(mapObj[matchedKey])) {
-    mapObj[matchedKey].forEach((f) => {
-      const val = String(f || '').trim();
-      if (val && !out.includes(val)) out.push(val);
-    });
-  }
-
-  (catalogState.customerOrders || []).forEach((row) => {
-    if (!row) return;
-    if (normalizeText(row.userName) === normUser && row.furigana) {
-      const val = String(row.furigana || '').trim();
-      if (val && !out.includes(val)) out.push(val);
-    }
-  });
-
-  return out;
-}
-
-function getUserSearchHaystack(userName) {
-  const cleanUser = String(userName || '').trim();
-  const furiganas = getUserFuriganaList(cleanUser);
-  return [cleanUser, ...furiganas].filter(Boolean).join(' ');
-}
-
-function resolveCanonicalUserName(inputName) {
-  const clean = String(inputName || '').trim();
-  if (!clean) return '';
-  const norm = normalizeText(clean);
-  const candidates = getAllUserCandidates();
-
-  const exactUser = candidates.find((u) => normalizeText(u) === norm);
-  if (exactUser) return exactUser;
-
-  const exactKanaUser = candidates.find((u) =>
-    getUserFuriganaList(u).some((kana) => normalizeText(kana) === norm)
-  );
-  if (exactKanaUser) return exactKanaUser;
-
-  return clean;
-}
-
-function showToast(message, type = 'info', durationMs = 3200) {
-  if (!toastContainer || !message) return;
-  const el = document.createElement('div');
-  el.className = `toast ${type}`;
-  el.textContent = message;
-  toastContainer.appendChild(el);
-
-  requestAnimationFrame(() => {
-    el.classList.add('is-visible');
-  });
-
-  setTimeout(() => {
-    el.classList.remove('is-visible');
-    setTimeout(() => el.remove(), 220);
-  }, durationMs);
-}
-
-let topStatusBannerEl = null;
-let topStatusHideTimer = null;
-
-function ensureTopStatusBanner_() {
-  if (topStatusBannerEl && document.body.contains(topStatusBannerEl)) {
-    return topStatusBannerEl;
-  }
-  const el = document.createElement('div');
-  el.id = 'topSyncStatusBanner';
-  el.setAttribute('role', 'status');
-  el.setAttribute('aria-live', 'polite');
-  el.style.cssText = [
-    'position: sticky;',
-    'top: 0;',
-    'z-index: 950;',
-    'display: none;',
-    'align-items: center;',
-    'justify-content: space-between;',
-    'gap: 8px;',
-    'padding: 6px 12px;',
-    'font-size: 12px;',
-    'line-height: 1.4;',
-    'font-weight: 600;',
-    'border-bottom: 1px solid rgba(0, 0, 0, 0.08);',
-    'box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);',
-    'backdrop-filter: blur(6px);'
-  ].join(' ');
-
-  const textSpan = document.createElement('span');
-  textSpan.className = 'top-status-text';
-  textSpan.style.flex = '1';
-
-  const closeBtn = document.createElement('button');
-  closeBtn.type = 'button';
-  closeBtn.textContent = '×';
-  closeBtn.setAttribute('aria-label', '通知を閉じる');
-  closeBtn.style.cssText = [
-    'border: none;',
-    'background: transparent;',
-    'color: inherit;',
-    'font-size: 14px;',
-    'line-height: 1;',
-    'padding: 0 4px;',
-    'cursor: pointer;',
-    'opacity: 0.75;'
-  ].join(' ');
-  closeBtn.addEventListener('click', () => {
-    el.style.display = 'none';
-  });
-
-  el.appendChild(textSpan);
-  el.appendChild(closeBtn);
-
-  if (document.body.firstChild) {
-    document.body.insertBefore(el, document.body.firstChild);
-  } else {
-    document.body.appendChild(el);
-  }
-  topStatusBannerEl = el;
-  return el;
-}
-
-function applyTopBannerTone_(el, tone) {
-  const palette = {
-    sending: { bg: '#ecfdf5', color: '#0f766e', border: '#99f6e4' },
-    success: { bg: '#f0fdf4', color: '#15803d', border: '#bbf7d0' },
-    warn:    { bg: '#fffbeb', color: '#b45309', border: '#fde68a' },
-    error:   { bg: '#fef2f2', color: '#b91c1c', border: '#fecaca' },
-    info:    { bg: '#eff6ff', color: '#1d4ed8', border: '#bfdbfe' }
-  };
-  const c = palette[tone] || { bg: '#f8fafc', color: '#334155', border: '#e2e8f0' };
-  el.style.backgroundColor = c.bg;
-  el.style.color = c.color;
-  el.style.borderBottomColor = c.border;
-}
-
-function setStatus(message, tone = '') {
-  if (statusText) {
-    statusText.textContent = message;
-    statusText.className = tone ? `sub is-${tone}` : 'sub';
-  }
-
-  const msg = String(message || '').trim();
-  const banner = ensureTopStatusBanner_();
-  const textSpan = banner.querySelector('.top-status-text');
-
-  if (topStatusHideTimer) {
-    clearTimeout(topStatusHideTimer);
-    topStatusHideTimer = null;
-  }
-
-  const shouldShowTop =
-    Boolean(msg) &&
-    (tone === 'sending' ||
-      tone === 'success' ||
-      tone === 'warn' ||
-      tone === 'error' ||
-      /同期|読込|マスター|送信|キュー/.test(msg));
-
-  if (!shouldShowTop) {
-    banner.style.display = 'none';
-    return;
-  }
-
-  if (textSpan) {
-    textSpan.textContent = msg;
-  }
-  applyTopBannerTone_(banner, tone);
-  banner.style.display = 'flex';
-
-  if (tone === 'success') {
-    topStatusHideTimer = setTimeout(() => {
-      if (banner.style.display !== 'none') {
-        banner.style.display = 'none';
-      }
-    }, 6000);
-  }
-}
-
-function getBackupPayload() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY_BACKUP_PAYLOAD);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw);
-    return parsed && parsed.payload ? parsed : null;
-  } catch (e) {
-    return null;
-  }
-}
-
-function refreshRestoreDraftButton() {
-  if (!restoreDraftBtn) return;
-  const backup = getBackupPayload();
-  if (backup && backup.payload) {
-    const label = [backup.payload['ユーザー名'], backup.payload['現場名'], backup.payload['品名1']]
-      .filter(Boolean)
-      .join(' / ');
-    restoreDraftBtn.style.display = 'inline-block';
-    restoreDraftBtn.textContent = `退避データを復元${label ? `（${label}）` : ''}`;
-  } else {
-    restoreDraftBtn.style.display = 'none';
-  }
-}
-
-function saveBackupPayload(payload, reason = 'backup') {
-  if (!payload) return;
-  try {
-    localStorage.setItem(STORAGE_KEY_BACKUP_PAYLOAD, JSON.stringify({
-      savedAt: Date.now(),
-      reason,
-      payload
-    }));
-  } catch (e) {}
-  refreshRestoreDraftButton();
-}
-
-function clearBackupPayload() {
-  try {
-    localStorage.removeItem(STORAGE_KEY_BACKUP_PAYLOAD);
-  } catch (e) {}
-  refreshRestoreDraftButton();
-}
-
-function getHelpMessage(key, itemIndex = '') {
-  const base = FIELD_HELP_TEXTS[key] || '';
-  if (!base) return '';
-  if (itemIndex) {
-    return `【明細${itemIndex}の${key}】${base}`;
-  }
-  return base;
-}
-
-function closeAllHelpBoxes(exceptBox = null, exceptBtn = null) {
-  document.querySelectorAll('.field-help-box.is-open').forEach((openBox) => {
-    if (openBox !== exceptBox) {
-      openBox.classList.remove('is-open');
-    }
-  });
-  document.querySelectorAll('.help-btn.is-open').forEach((openBtn) => {
-    if (openBtn !== exceptBtn) {
-      openBtn.classList.remove('is-open');
-    }
-  });
-}
-
-function toggleHelpBox(btn, key, itemIndex = '') {
-  const container = btn.closest('.field') || btn.parentElement;
-  if (!container) return;
-  const box = container.querySelector('.field-help-box');
-  if (!box) return;
-
-  const isOpen = box.classList.contains('is-open');
-  closeAllHelpBoxes(isOpen ? null : box, isOpen ? null : btn);
-
-  if (isOpen) {
-    box.classList.remove('is-open');
-    btn.classList.remove('is-open');
-  } else {
-    box.textContent = getHelpMessage(key, itemIndex);
-    box.classList.add('is-open');
-    btn.classList.add('is-open');
-  }
-}
-
-function refreshItemHelpTexts(card) {
-  if (!card) return;
-  const idx = card.dataset.index || '';
-  card.querySelectorAll('.help-btn[data-help-key]').forEach((btn) => {
-    const key = btn.dataset.helpKey;
-    const box = card.querySelector(`.field-help-box[data-help-for="${key}"]`);
-    if (box && box.classList.contains('is-open')) {
-      box.textContent = getHelpMessage(key, idx);
-    }
-  });
-}
-
-document.querySelectorAll('.help-btn[data-help-key]').forEach((btn) => {
-  btn.addEventListener('click', (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    toggleHelpBox(btn, btn.dataset.helpKey);
-  });
-});
-
-function applyCatalogData(data) {
-  const rawDeliveryRequests = Array.isArray(data.deliveryRequests)
-    ? data.deliveryRequests
-    : (Array.isArray(data.formAdminDeliveryRequests) ? data.formAdminDeliveryRequests : []);
-  const cleanedDeliveryRequests = uniqueValues(rawDeliveryRequests);
-
-  const rawOrderSources = Array.isArray(data.orderSources)
-    ? data.orderSources
-    : (Array.isArray(data.combinedViewOrderSources) ? data.combinedViewOrderSources : []);
-  const cleanedOrderSources = uniqueValues(rawOrderSources);
-
-  const mergedFuriganaByUser = Object.assign({}, data.furiganaByUser || {});
-  (Array.isArray(data.customerOrders) ? data.customerOrders : []).forEach((row) => {
-    if (!row) return;
-    const u = String(row.userName || '').trim();
-    const f = String(row.furigana || '').trim();
-    if (!u || !f) return;
-    if (!Array.isArray(mergedFuriganaByUser[u])) {
-      mergedFuriganaByUser[u] = [];
-    }
-    if (!mergedFuriganaByUser[u].includes(f)) {
-      mergedFuriganaByUser[u].push(f);
-    }
-  });
-
-  catalogState = {
-    makers: uniqueValues(data.makers),
-    issuers: uniqueValues(data.issuers),
-    deliveryRequests: cleanedDeliveryRequests,
-    orderSources: cleanedOrderSources,
-    productsByMaker: data.productsByMaker || {},
-    historyByProduct: data.historyByProduct || {},
-    rankedUsers: Array.isArray(data.rankedUsers) ? uniqueValues(data.rankedUsers) : [],
-    customerOrders: Array.isArray(data.customerOrders) ? data.customerOrders : [],
-    contactsByUser: data.contactsByUser || {},
-    furiganaByUser: mergedFuriganaByUser
-  };
-}
-
-function saveCatalogCache(data) {
-  try {
-    localStorage.setItem(STORAGE_KEY_CATALOG_CACHE, JSON.stringify({
-      savedAt: Date.now(),
-      data
-    }));
-  } catch (e) {}
-}
-
-function restoreCatalogCache() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY_CATALOG_CACHE);
-    if (!raw) return false;
-    const parsed = JSON.parse(raw);
-    const data = parsed && parsed.data ? parsed.data : null;
-    if (!data || !data.ok) return false;
-    applyCatalogData(data);
-    return true;
-  } catch (e) {
-    return false;
-  }
-}
-
-function getSavedDirectHistory() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY_DIRECT_HISTORY);
-    const list = raw ? JSON.parse(raw) : [];
-    return Array.isArray(list) ? list : [];
-  } catch (e) {
-    return [];
-  }
-}
-
-function saveDirectHistoryEntry(entry = {}) {
-  const name = String(entry.name || (directNameInput && directNameInput.value) || '').trim();
-  const address = String(entry.address || (directAddressInput && directAddressInput.value) || '').trim();
-  const phone = String(entry.phone || (directPhoneInput && directPhoneInput.value) || '').trim();
-  if (!name && !address && !phone) return;
-
-  const userName = String(entry.userName || (userNameInput && userNameInput.value) || '').trim();
-  const siteName = String(entry.siteName || (siteNameInput && siteNameInput.value) || '').trim();
-  const key = `${normalizeText(userName)}::${normalizeText(siteName)}::${normalizeText(name)}::${normalizeText(address)}::${normalizeText(phone)}`;
-
-  const list = getSavedDirectHistory().filter((item) => item.key !== key);
-  list.unshift({
-    key,
-    userName,
-    siteName,
-    name,
-    address,
-    phone,
-    updatedAt: new Date().toLocaleDateString('ja-JP', { month: 'numeric', day: 'numeric' })
-  });
-
-  try {
-    localStorage.setItem(STORAGE_KEY_DIRECT_HISTORY, JSON.stringify(list.slice(0, 30)));
-  } catch (e) {}
-
-  renderSavedDirectPresetSelect();
-}
-
-function renderSavedDirectPresetSelect() {
-  if (!savedDirectPresetSelect) return;
-  const list = getSavedDirectHistory();
-  savedDirectPresetSelect.innerHTML = '<option value="">-- 端末の控えから呼出 --</option>';
-
-  const trimLabel = (txt, maxLen = 28) => {
-    const s = String(txt || '').trim();
-    if (!s) return '';
-    return s.length > maxLen ? `${s.slice(0, maxLen)}…` : s;
-  };
-
-  list.forEach((item, idx) => {
-    const opt = document.createElement('option');
-    opt.value = String(idx);
-    const head = [trimLabel(item.userName, 14), trimLabel(item.siteName, 16)].filter(Boolean).join(' / ');
-    const spec = [trimLabel(item.name, 18), trimLabel(item.address, 24), trimLabel(item.phone, 15)].filter(Boolean).join(' / ');
-    const fullLabel = `[${item.updatedAt || ''}] ${head ? head + ' : ' : ''}${spec}`;
-    opt.textContent = trimLabel(fullLabel, 56);
-    opt.title = `${item.updatedAt ? `[${item.updatedAt}] ` : ''}${[item.userName, item.siteName, item.name, item.address, item.phone].filter(Boolean).join(' / ')}`;
-    savedDirectPresetSelect.appendChild(opt);
-  });
-}
-
-function getDirectColumnCandidates(columnName) {
-  const out = [];
-  const seenNorm = new Set();
-  const add = (val) => {
-    const clean = String(val || '').trim();
-    if (!clean) return;
-    const normKey = normalizeText(clean);
-    if (seenNorm.has(normKey)) return;
-    seenNorm.add(normKey);
-    out.push(clean);
-  };
-
-  const historyFieldMap = {
-    '直送先名称': 'name',
-    '直送住所': 'address',
-    '直送先電話番号': 'phone'
-  };
-  const histKey = historyFieldMap[columnName];
-  if (histKey) {
-    getSavedDirectHistory().forEach((item) => add(item && item[histKey]));
-  }
-
-  getCombinedRecentOrders().forEach((entry) => {
-    const p = entry && entry.payload;
-    if (p && p[columnName] !== undefined) {
-      add(p[columnName]);
-    }
-  });
-
-  const catalogKeyMap = {
-    '直送先名称': 'directName',
-    '直送住所': 'directAddress',
-    '直送先電話番号': 'directPhone'
-  };
-  const catKey = catalogKeyMap[columnName];
-  if (catKey) {
-    (catalogState.customerOrders || []).forEach((row) => {
-      if (row && row[catKey] !== undefined) {
-        add(row[catKey]);
-      }
-      if (row && row[columnName] !== undefined) {
-        add(row[columnName]);
-      }
-    });
-  }
-
-  return out;
-}
-
 function syncDirectDeliveryVisibility({ clearWhenHidden = true } = {}) {
   if (!directDeliveryFieldsEl || !destinationSelect) return;
   const isDirect = destinationSelect.value.trim() === '直送';
@@ -2589,18 +3107,6 @@ function collectMatchingOrderHistory(userName, siteName, keyword = '') {
   return items.slice(0, 50);
 }
 
-function formatShortMonthDay(timestampStr) {
-  const raw = String(timestampStr || '').trim();
-  if (!raw) return '';
-
-  const match = raw.match(/(?:\d{4}[\/\-])?(\d{1,2})[\/\-](\d{1,2})/);
-  if (!match) return '';
-
-  const month = String(Number(match[1]));
-  const day = String(Number(match[2]));
-  return `${month}/${day}`;
-}
-
 function applyHistoryRecordToCard(card, rec, { autoAdvance = true } = {}) {
   if (!card || !rec) return;
 
@@ -2786,185 +3292,6 @@ function renderCustomerHistoryLookup() {
   });
 }
 
-function generateClientOrderId() {
-  const now = new Date();
-  const pad = (n) => String(n).padStart(2, '0');
-  const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
-  const rand = Math.floor(100 + Math.random() * 900);
-  return `ORD-${stamp}-${rand}`;
-}
-
-function getRecentOrders() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY_RECENT_ORDERS);
-    const list = raw ? JSON.parse(raw) : [];
-    return Array.isArray(list) ? list : [];
-  } catch (e) {
-    return [];
-  }
-}
-
-function mergeOrdersById(remoteList = [], localList = [], issuerFilter = '') {
-  const targetIssuer = normalizeText(issuerFilter);
-  const map = new Map();
-
-  (Array.isArray(localList) ? localList : []).forEach((item) => {
-    if (!item || !item.orderId) return;
-    const itemIssuer = normalizeText((item.payload && item.payload['発行者']) || item.issuer || '');
-    if (targetIssuer && itemIssuer && itemIssuer !== targetIssuer) return;
-    map.set(item.orderId, item);
-  });
-
-  (Array.isArray(remoteList) ? remoteList : []).forEach((item) => {
-    if (!item || !item.orderId) return;
-    const itemIssuer = normalizeText((item.payload && item.payload['発行者']) || item.issuer || '');
-    if (targetIssuer && itemIssuer && itemIssuer !== targetIssuer) return;
-    map.set(item.orderId, item);
-  });
-
-  const toMs = (item) => {
-    if (!item) return 0;
-    if (typeof item.sortMs === 'number' && item.sortMs > 0) return item.sortMs;
-    const raw = (item.payload && (item.payload['タイムスタンプ'] || item.payload['送信日時'])) || item.savedAt || '';
-    const ms = Date.parse(String(raw).trim().replace(/\//g, '-').replace(' ', 'T'));
-    return Number.isNaN(ms) ? 0 : ms;
-  };
-
-  return Array.from(map.values())
-    .sort((a, b) => toMs(b) - toMs(a))
-    .slice(0, 30);
-}
-
-function getCombinedRecentOrders() {
-  const currentIssuer = issuerInput.value.trim();
-  const localList = getRecentOrders();
-  return mergeOrdersById(remoteIssuerOrders, localList, currentIssuer);
-}
-
-function buildRecentOrderSearchText(entry) {
-  if (!entry || typeof entry !== 'object') return '';
-  const p = entry.payload && typeof entry.payload === 'object' ? entry.payload : {};
-  const userVal = entry.userName || p['ユーザー名'] || '';
-  const userKana = getUserSearchHaystack(userVal);
-  const parts = [
-    entry.savedAt,
-    entry.issuer,
-    userVal,
-    userKana,
-    entry.siteName,
-    entry.firstProduct,
-    p['発行者'],
-    p['ユーザー名'],
-    p['担当者'],
-    p['電話番号'],
-    p['現場名'],
-    p['現場住所'],
-    p['届け先'],
-    p['配達依頼'],
-    p['発注先'],
-    p['直送先名称'],
-    p['直送住所'],
-    p['直送先電話番号'],
-    p['etc.']
-  ];
-
-  for (let i = 1; i <= MAX_ITEMS; i++) {
-    ITEM_FIELDS.forEach((field) => {
-      if (p[`${field}${i}`]) {
-        parts.push(p[`${field}${i}`]);
-      }
-    });
-  }
-
-  return normalizeText(parts.join(' '));
-}
-
-function saveRecentOrder(payload) {
-  if (!payload || !payload.orderId) return;
-  const now = new Date();
-  const list = getRecentOrders().filter((item) => item.orderId !== payload.orderId);
-  list.unshift({
-    orderId: payload.orderId,
-    issuer: payload['発行者'] || '',
-    sortMs: now.getTime(),
-    savedAt: now.toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' }),
-    userName: payload['ユーザー名'] || '',
-    siteName: payload['現場名'] || '',
-    firstProduct: payload['品名1'] || '',
-    payload
-  });
-  try {
-    localStorage.setItem(STORAGE_KEY_RECENT_ORDERS, JSON.stringify(list.slice(0, 30)));
-  } catch (e) {}
-  renderRecentOrderSelect();
-}
-
-function renderRecentOrderSelect() {
-  const currentIssuer = issuerInput.value.trim();
-  const list = getCombinedRecentOrders();
-  const currentVal = recentOrderSelect.value;
-  const keywords = splitSearchKeywords(recentOrderFilterInput ? recentOrderFilterInput.value : '');
-
-  const filteredList = keywords.length === 0
-    ? list
-    : list.filter((entry) => matchesKeywords(buildRecentOrderSearchText(entry), keywords));
-
-  recentOrderSelect.innerHTML = '';
-
-  const placeholderOpt = document.createElement('option');
-  placeholderOpt.value = '';
-  if (keywords.length > 0) {
-    placeholderOpt.textContent = filteredList.length > 0
-      ? `-- 絞り込み結果 ${filteredList.length}件から選択 --`
-      : '-- 一致する送信履歴がありません --';
-  } else if (currentIssuer) {
-    placeholderOpt.textContent = `-- ${currentIssuer} の送信履歴から選択（${list.length}件） --`;
-  } else {
-    placeholderOpt.textContent = `-- 選択するとフォームに読込（${list.length}件） --`;
-  }
-  recentOrderSelect.appendChild(placeholderOpt);
-
-  filteredList.forEach((entry) => {
-    const opt = document.createElement('option');
-    opt.value = entry.orderId;
-    const summary = [entry.userName, entry.siteName, entry.firstProduct].filter(Boolean).join(' / ');
-    opt.textContent = `[${entry.savedAt || ''}] ${summary || entry.orderId}`;
-    recentOrderSelect.appendChild(opt);
-  });
-
-  if (currentVal && Array.from(recentOrderSelect.options).some((o) => o.value === currentVal)) {
-    recentOrderSelect.value = currentVal;
-  } else {
-    recentOrderSelect.value = '';
-  }
-}
-
-async function fetchOrdersByIssuerFromGas(issuerName) {
-  const seq = ++issuerFetchSeq;
-  const url = getGasUrl();
-  const target = String(issuerName || '').trim();
-  if (!url || !target) {
-    if (seq !== issuerFetchSeq) return;
-    remoteIssuerOrders = [];
-    renderRecentOrderSelect();
-    return;
-  }
-
-  try {
-    const sep = url.includes('?') ? '&' : '?';
-    const reqUrl = `${url}${sep}action=recentByIssuer&issuer=${encodeURIComponent(target)}`;
-    const res = await fetch(reqUrl, { method: 'GET' });
-    if (!res.ok) return;
-    const data = await res.json();
-    if (seq !== issuerFetchSeq) return;
-    if (data && data.ok && Array.isArray(data.orders)) {
-      remoteIssuerOrders = data.orders;
-      renderRecentOrderSelect();
-      mobileBottomSheetPicker.refresh();
-    }
-  } catch (e) {}
-}
-
 function setEditMode(orderId = '') {
   editingOrderId = orderId || '';
   if (editingOrderId) {
@@ -3071,15 +3398,6 @@ function setItemCardCollapsed(card, collapsed) {
   refreshItemCardSummary(card);
 }
 
-function syncItemCardsCollapseByActive() {
-  const cards = Array.from(itemsContainer.querySelectorAll('.item-card'));
-  cards.forEach((card) => {
-    const isCurrent = card === activeItemCard;
-    card.classList.toggle('is-collapsed', !isCurrent);
-    refreshItemCardSummary(card);
-  });
-}
-
 function renumberItems() {
   const cards = Array.from(itemsContainer.querySelectorAll('.item-card'));
   cards.forEach((c, i) => {
@@ -3116,212 +3434,6 @@ function refreshAllItemProductLists() {
     attachItemRowSuggestDropdowns(card);
     applyMakerFilter(card, false);
   });
-}
-
-function setReloadButtonState(state, text = '') {
-  if (!reloadCatalogBtn) return;
-  const labelEl = reloadCatalogBtn.querySelector('.btn-reload-label');
-
-  if (reloadBtnResetTimer) {
-    clearTimeout(reloadBtnResetTimer);
-    reloadBtnResetTimer = null;
-  }
-
-  reloadCatalogBtn.classList.remove('is-loading', 'is-success', 'is-error');
-  reloadCatalogBtn.disabled = false;
-
-  if (state === 'loading') {
-    reloadCatalogBtn.classList.add('is-loading');
-    reloadCatalogBtn.disabled = true;
-    if (labelEl) labelEl.textContent = text || '再読込中...';
-    return;
-  }
-
-  if (state === 'success') {
-    reloadCatalogBtn.classList.add('is-success');
-    if (labelEl) labelEl.textContent = text || '読込完了';
-    reloadBtnResetTimer = setTimeout(() => {
-      setReloadButtonState('idle');
-    }, 3000);
-    return;
-  }
-
-  if (state === 'error') {
-    reloadCatalogBtn.classList.add('is-error');
-    if (labelEl) labelEl.textContent = text || '読込失敗';
-    reloadBtnResetTimer = setTimeout(() => {
-      setReloadButtonState('idle');
-    }, 3500);
-    return;
-  }
-
-  if (labelEl) labelEl.textContent = 'マスター再読込';
-}
-
-function summarizeCatalogCounts() {
-  const makerCount = Array.isArray(catalogState.makers) ? catalogState.makers.length : 0;
-  const productCount = uniqueValues(Object.values(catalogState.productsByMaker || {}).flat()).length;
-  const customerCount = Array.isArray(catalogState.customerOrders) ? catalogState.customerOrders.length : 0;
-  return `メーカー${makerCount} / 品名${productCount} / 顧客行${customerCount}`;
-}
-
-async function loadCatalogFromGas({ force = false } = {}) {
-  const seq = ++catalogFetchSeq;
-  const url = getGasUrl();
-  if (!url) {
-    setStatus('送信先URLが設定されていません（オフライン初期値で動作中）', 'warn');
-    setReloadButtonState('error', 'URL未設定');
-    renderRecentOrderSelect();
-    renderCustomerHistoryLookup();
-    return;
-  }
-
-  if (!force && restoreCatalogCache()) {
-    refreshGlobalSuggestions();
-    refreshAllItemProductLists();
-    renderCustomerHistoryLookup();
-  }
-
-  setReloadButtonState('loading', force ? '再読込中...' : '同期中...');
-  setStatus(force ? 'マスターデータを再読込中...' : 'マスターデータを同期中...', 'sending');
-  try {
-    const sep = url.includes('?') ? '&' : '?';
-    const reqUrl = `${url}${sep}action=catalog&deviceId=${encodeURIComponent(deviceId)}&_t=${Date.now()}`;
-    const res = await fetch(reqUrl, { method: 'GET' });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const data = await res.json();
-    if (!data || !data.ok) throw new Error(data.error || 'マスター取得失敗');
-    if (seq !== catalogFetchSeq) return;
-
-    applyCatalogData(data);
-    saveCatalogCache(data);
-    refreshGlobalSuggestions();
-    refreshAllItemProductLists();
-    renderCustomerHistoryLookup();
-
-    const currentIssuer = issuerInput.value.trim();
-    if (currentIssuer) {
-      fetchOrdersByIssuerFromGas(currentIssuer);
-    }
-
-    const countsText = summarizeCatalogCounts();
-    const updatedLabel = data.updatedAt ? `更新: ${data.updatedAt}` : '最新取得';
-    setStatus(`マスター同期完了（${updatedLabel}・${countsText}）`, 'success');
-    setReloadButtonState('success', '読込完了');
-    if (force) {
-      showToast(`マスターを再読込しました（${countsText}）`, 'success');
-    }
-  } catch (err) {
-    if (seq !== catalogFetchSeq) return;
-    const errDetail = (err && err.message) ? err.message : '取得失敗';
-
-    if (!force && restoreCatalogCache()) {
-      refreshGlobalSuggestions();
-      refreshAllItemProductLists();
-      renderCustomerHistoryLookup();
-      setStatus(`キャッシュ済みマスターで動作中（同期失敗: ${errDetail}）`, 'warn');
-      setReloadButtonState('error', 'キャッシュ使用');
-    } else {
-      setStatus(`マスター読込エラー（${errDetail}）— オフライン初期値で動作中`, 'error');
-      setReloadButtonState('error', '読込失敗');
-      if (force) {
-        showToast(`マスター再読込に失敗しました: ${errDetail}`, 'error');
-      }
-    }
-  }
-}
-
-function getAllUserCandidates() {
-  const out = [];
-  const add = (u) => {
-    const clean = String(u || '').trim();
-    if (clean && !out.includes(clean)) out.push(clean);
-  };
-
-  (catalogState.rankedUsers || []).forEach(add);
-  (catalogState.customerOrders || []).forEach((r) => add(r.userName));
-  Object.keys(catalogState.contactsByUser || {}).forEach(add);
-  Object.keys(catalogState.furiganaByUser || {}).forEach(add);
-
-  return out;
-}
-
-function getContactsForUser(userName) {
-  const cleanUser = String(userName || '').trim();
-  const mapObj = catalogState.contactsByUser || {};
-  const matchedKey = Object.keys(mapObj).find((k) => normalizeText(k) === normalizeText(cleanUser));
-  const directList = matchedKey && Array.isArray(mapObj[matchedKey]) ? mapObj[matchedKey] : [];
-
-  const fromOrders = (catalogState.customerOrders || [])
-    .filter((r) => !cleanUser || normalizeText(r.userName) === normalizeText(cleanUser))
-    .map((r) => r.contactPerson);
-
-  return uniqueValues([...directList, ...fromOrders]);
-}
-
-function getSitesForUser(userName) {
-  const cleanUser = String(userName || '').trim();
-  const rows = catalogState.customerOrders || [];
-  if (!cleanUser) {
-    return uniqueValues(rows.map((r) => r.siteName));
-  }
-  return uniqueValues(
-    rows
-      .filter((r) => normalizeText(r.userName) === normalizeText(cleanUser))
-      .map((r) => r.siteName)
-  );
-}
-
-function getAddressesForContext(userName, siteName) {
-  const cleanUser = String(userName || '').trim();
-  const cleanSite = String(siteName || '').trim();
-  const rows = catalogState.customerOrders || [];
-
-  const exact = rows
-    .filter((r) => (!cleanUser || normalizeText(r.userName) === normalizeText(cleanUser)) &&
-                 (!cleanSite || normalizeText(r.siteName) === normalizeText(cleanSite)))
-    .map((r) => r.siteAddress);
-
-  if (exact.length > 0) return uniqueValues(exact);
-
-  if (cleanSite) {
-    const bySite = rows
-      .filter((r) => normalizeText(r.siteName) === normalizeText(cleanSite))
-      .map((r) => r.siteAddress);
-    if (bySite.length > 0) return uniqueValues(bySite);
-  }
-
-  if (cleanUser) {
-    return uniqueValues(
-      rows
-        .filter((r) => normalizeText(r.userName) === normalizeText(cleanUser))
-        .map((r) => r.siteAddress)
-    );
-  }
-
-  return uniqueValues(rows.map((r) => r.siteAddress));
-}
-
-function findBestCustomerRow(userName, contactPerson = '', siteName = '') {
-  const u = normalizeText(userName);
-  const c = normalizeText(contactPerson);
-  const s = normalizeText(siteName);
-  const rows = catalogState.customerOrders || [];
-
-  const byUserOrKana = (r) => {
-    if (!u) return true;
-    if (normalizeText(r.userName) === u) return true;
-    const furiganas = getUserFuriganaList(r.userName);
-    return furiganas.some((f) => normalizeText(f) === u);
-  };
-
-  return (
-    rows.find((r) => byUserOrKana(r) && (!c || normalizeText(r.contactPerson) === c) && (!s || normalizeText(r.siteName) === s)) ||
-    rows.find((r) => byUserOrKana(r) && (!s || normalizeText(r.siteName) === s)) ||
-    rows.find((r) => byUserOrKana(r) && (!c || normalizeText(r.contactPerson) === c)) ||
-    rows.find((r) => byUserOrKana(r)) ||
-    null
-  );
 }
 
 function applyCustomerHistoryAutofill() {
@@ -3593,111 +3705,6 @@ function refreshGlobalSuggestions() {
       getItems: () => getDirectColumnCandidates('直送先電話番号').map((p) => ({ label: p, value: p }))
     });
   }
-}
-
-function getMakersForProduct(productName) {
-  const p = String(productName || '').trim();
-  if (!p) return catalogState.makers || [];
-  const hist = (catalogState.historyByProduct || {})[p];
-  if (hist && Array.isArray(hist.makers) && hist.makers.length > 0) {
-    return uniqueValues(hist.makers);
-  }
-  const matched = [];
-  Object.entries(catalogState.productsByMaker || {}).forEach(([maker, prods]) => {
-    if (Array.isArray(prods) && prods.includes(p)) {
-      matched.push(maker);
-    }
-  });
-  return matched.length > 0 ? matched : (catalogState.makers || []);
-}
-
-function getProductsForMaker(makerName) {
-  const m = String(makerName || '').trim();
-  const mapObj = catalogState.productsByMaker || {};
-  if (m && Array.isArray(mapObj[m]) && mapObj[m].length > 0) {
-    return uniqueValues(mapObj[m]);
-  }
-  return uniqueValues(Object.values(mapObj).flat());
-}
-
-function getLatestEntryTimeMsForUser_(prodName, normUser) {
-  if (!normUser) return 0;
-  const hist = (catalogState.historyByProduct || {})[prodName];
-  const entries = hist && Array.isArray(hist.recentEntries) ? hist.recentEntries : [];
-  let maxMs = 0;
-
-  entries.forEach((entry, idx) => {
-    if (!entry || normalizeText(entry.userName) !== normUser) return;
-    const rawTs = String(entry.timestamp || '').trim();
-    const parsed = rawTs
-      ? Date.parse(rawTs.replace(/\//g, '-').replace(' ', 'T'))
-      : NaN;
-    const scoreMs = !Number.isNaN(parsed) && parsed > 0
-      ? parsed
-      : Math.max(1, 100000 - idx);
-    if (scoreMs > maxMs) {
-      maxMs = scoreMs;
-    }
-  });
-
-  return maxMs;
-}
-
-function getProductsForUserAndMaker(userName, makerName) {
-  const baseProducts = getProductsForMaker(makerName);
-  const normUser = normalizeText(resolveCanonicalUserName(userName));
-  if (!normUser) return baseProducts;
-
-  const userUsedWithTime = [];
-  const otherProducts = [];
-
-  uniqueValues(baseProducts).forEach((cleanProd) => {
-    const latestMs = getLatestEntryTimeMsForUser_(cleanProd, normUser);
-    if (latestMs > 0) {
-      userUsedWithTime.push({ prod: cleanProd, latestMs });
-    } else {
-      otherProducts.push(cleanProd);
-    }
-  });
-
-  userUsedWithTime.sort((a, b) => b.latestMs - a.latestMs);
-
-  return [
-    ...userUsedWithTime.map((item) => item.prod),
-    ...otherProducts
-  ];
-}
-
-function getHistoryOptionsForProduct(productName, fieldName, userName = '') {
-  const p = String(productName || '').trim();
-  const hist = (catalogState.historyByProduct || {})[p];
-  if (!hist) return [];
-
-  const keyMap = { '艶': 'gloss', '色': 'color', '容量': 'size', '単位': 'unit' };
-  const entryKeyMap = { '艶': 'gloss', '色': 'color', '容量': 'size', '単位': 'unit' };
-  const optKey = keyMap[fieldName];
-  const entryKey = entryKeyMap[fieldName];
-
-  const priorityList = [];
-  const normUser = normalizeText(resolveCanonicalUserName(userName));
-
-  if (normUser && entryKey && Array.isArray(hist.recentEntries)) {
-    hist.recentEntries.forEach((entry) => {
-      if (!entry || typeof entry !== 'object') return;
-      if (normalizeText(entry.userName) !== normUser) return;
-      const val = String(entry[entryKey] || '').trim();
-      if (val && !priorityList.includes(val)) {
-        priorityList.push(val);
-      }
-    });
-  }
-
-  const generalList =
-    optKey && hist.options && Array.isArray(hist.options[optKey])
-      ? hist.options[optKey]
-      : [];
-
-  return uniqueValues([...priorityList, ...generalList]);
 }
 
 function applyMakerFilter(card, clearProductIfMismatch = false) {
@@ -4239,22 +4246,6 @@ function createItemCard(index, initialValues = {}) {
   });
 
   card.querySelector('.remove-item-btn').addEventListener('click', () => {
-    ITEM_FIELDS.forEach((f) => {
-      const el = card.querySelector(`[data-field="${f}"]`);
-      if (el) {
-        if (f === '数量') el.value = '1';
-        else if (f === '単位') el.value = '缶';
-        else el.value = '';
-      }
-    });
-    delete card.dataset.detailPreset;
-    applyMakerFilter(card, false);
-    refreshItemCardSummary(card);
-    setActiveItemCard(card, { scrollIntoView: false });
-    setStatus(`明細${card.dataset.index}をクリアしました`);
-  });
-
-  card.querySelector('.remove-item-btn').addEventListener('click', () => {
     const cards = Array.from(itemsContainer.querySelectorAll('.item-card'));
     const wasActive = card === activeItemCard;
     if (cards.length <= 1) {
@@ -4564,13 +4555,6 @@ function resetFormAfterSubmit({ keepCustomer = false } = {}) {
   }
 }
 
-function formatDateYmd(dateObj) {
-  const y = dateObj.getFullYear();
-  const m = String(dateObj.getMonth() + 1).padStart(2, '0');
-  const d = String(dateObj.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
-}
-
 function applyPreset(presetKey) {
   const today = new Date();
   const tomorrow = new Date(today);
@@ -4612,6 +4596,37 @@ function applyPreset(presetKey) {
     timeEl.value = 'AM';
   }
 }
+
+function initHistoryAutoAdvanceSetting() {
+  if (!historyAutoAdvanceCheck) return;
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY_HISTORY_AUTO_ADVANCE);
+    if (saved !== null) {
+      historyAutoAdvanceCheck.checked = saved === '1';
+    }
+  } catch (e) {}
+
+  historyAutoAdvanceCheck.addEventListener('change', () => {
+    try {
+      localStorage.setItem(STORAGE_KEY_HISTORY_AUTO_ADVANCE, historyAutoAdvanceCheck.checked ? '1' : '0');
+    } catch (e) {}
+  });
+}
+
+if (toggleEditHistoryBtn) {
+  toggleEditHistoryBtn.addEventListener('click', () => {
+    const currentlyCollapsed = editHistoryBodyEl && editHistoryBodyEl.classList.contains('is-collapsed');
+    setEditHistoryCollapsed(!currentlyCollapsed);
+  });
+}
+
+document.querySelectorAll('.help-btn[data-help-key]').forEach((btn) => {
+  btn.addEventListener('click', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    toggleHelpBox(btn, btn.dataset.helpKey);
+  });
+});
 
 orderForm.addEventListener('keydown', (e) => {
   if (e.key !== 'Enter' || e.isComposing) return;
@@ -4847,46 +4862,6 @@ if (savedDirectPresetSelect) {
       flashAutoField(directPhoneInput);
     }
     setStatus('端末の直送先控えを呼び出しました', 'success');
-  });
-}
-
-function saveDeviceIssuer(name) {
-  const clean = String(name || '').trim();
-  try {
-    if (clean) {
-      localStorage.setItem(STORAGE_KEY_DEVICE_ISSUER, clean);
-    } else {
-      localStorage.removeItem(STORAGE_KEY_DEVICE_ISSUER);
-    }
-  } catch (e) {}
-}
-
-function restoreDeviceIssuer() {
-  let saved = '';
-  try {
-    saved = (localStorage.getItem(STORAGE_KEY_DEVICE_ISSUER) || '').trim();
-  } catch (e) {
-    saved = '';
-  }
-  if (saved) {
-    issuerInput.value = saved;
-  }
-  return saved;
-}
-
-function initHistoryAutoAdvanceSetting() {
-  if (!historyAutoAdvanceCheck) return;
-  try {
-    const saved = localStorage.getItem(STORAGE_KEY_HISTORY_AUTO_ADVANCE);
-    if (saved !== null) {
-      historyAutoAdvanceCheck.checked = saved === '1';
-    }
-  } catch (e) {}
-
-  historyAutoAdvanceCheck.addEventListener('change', () => {
-    try {
-      localStorage.setItem(STORAGE_KEY_HISTORY_AUTO_ADVANCE, historyAutoAdvanceCheck.checked ? '1' : '0');
-    } catch (e) {}
   });
 }
 
