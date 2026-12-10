@@ -178,16 +178,3 @@ let catalogState = {
   contactsByUser: { ...FALLBACK_DATA.contactsByUser },
   furiganaByUser: { ...FALLBACK_DATA.furiganaByUser }
 };
-
-let catalogState = {
-  makers: [...FALLBACK_DATA.makers],
-  issuers: [...FALLBACK_DATA.issuers],
-  deliveryRequests: [...FALLBACK_DATA.deliveryRequests],
-  orderSources: [...FALLBACK_DATA.orderSources],
-  productsByMaker: { ...FALLBACK_DATA.productsByMaker },
-  historyByProduct: { ...FALLBACK_DATA.historyByProduct },
-  rankedUsers: [...FALLBACK_DATA.rankedUsers],
-  customerOrders: [...FALLBACK_DATA.customerOrders],
-  contactsByUser: { ...FALLBACK_DATA.contactsByUser },
-  furiganaByUser: { ...FALLBACK_DATA.furiganaByUser }
-};
