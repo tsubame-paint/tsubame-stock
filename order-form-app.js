@@ -1,3 +1,12 @@
+const STORAGE_KEY_DRAFT_ORDERS = 'tsubame_draft_orders_v1';
+
+const draftOrdersCardEl = document.getElementById('draftOrdersCard');
+const draftOrdersTitleEl = document.getElementById('draftOrdersTitle');
+const draftOrdersListEl = document.getElementById('draftOrdersList');
+const clearDraftOrdersBtn = document.getElementById('clearDraftOrdersBtn');
+
+let activeDraftId = '';
+
 const toastContainer = document.getElementById('toastContainer');
 const reloadCatalogBtn = document.getElementById('reloadCatalogBtn');
 const submitKeepCustomerBtn = document.getElementById('submitKeepCustomerBtn');
@@ -311,6 +320,140 @@ function clearBackupPayload() {
     localStorage.removeItem(STORAGE_KEY_BACKUP_PAYLOAD);
   } catch (e) {}
   refreshRestoreDraftButton();
+}
+
+function getDraftOrders() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY_DRAFT_ORDERS);
+    const list = raw ? JSON.parse(raw) : [];
+    return Array.isArray(list) ? list : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+function saveDraftOrders(list) {
+  try {
+    localStorage.setItem(STORAGE_KEY_DRAFT_ORDERS, JSON.stringify((list || []).slice(0, 30)));
+  } catch (e) {}
+  renderDraftOrders();
+}
+
+function upsertDraftOrder(payload, explicitDraftId = '') {
+  if (!payload || typeof payload !== 'object') return '';
+  const draftId = String(explicitDraftId || payload.draftId || activeDraftId || '').trim() ||
+    `DRF-${Date.now()}-${Math.floor(100 + Math.random() * 900)}`;
+
+  const nextPayload = { ...payload, draftId };
+  const now = new Date();
+  const currentList = getDraftOrders().filter((item) => item && item.draftId !== draftId);
+
+  currentList.unshift({
+    draftId,
+    savedAt: now.toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' }),
+    payload: nextPayload
+  });
+
+  saveDraftOrders(currentList);
+  return draftId;
+}
+
+function removeDraftOrder(draftId) {
+  const targetId = String(draftId || '').trim();
+  if (!targetId) return false;
+  const currentList = getDraftOrders();
+  const nextList = currentList.filter((item) => item && item.draftId !== targetId);
+  if (nextList.length === currentList.length) return false;
+  if (activeDraftId === targetId) {
+    activeDraftId = '';
+  }
+  saveDraftOrders(nextList);
+  return true;
+}
+
+function loadDraftOrderIntoForm(draftId) {
+  const found = getDraftOrders().find((item) => item && item.draftId === draftId);
+  if (!found || !found.payload) return;
+
+  const p = { ...found.payload, draftId: found.draftId };
+  populateFormFromPayload(p);
+  activeDraftId = found.draftId;
+
+  if (p.mode === 'update' && p.orderId) {
+    setEditMode(p.orderId);
+  } else {
+    setEditMode('');
+  }
+
+  setStatus(`仮作成を呼び出しました（${p['ユーザー名'] || '名称なし'} / 確定送信で一覧から削除）`, 'info');
+  showToast('仮作成をフォームに読み込みました', 'info');
+}
+
+function renderDraftOrders() {
+  if (!draftOrdersCardEl || !draftOrdersListEl || !draftOrdersTitleEl) return;
+
+  const list = getDraftOrders().filter((item) => item && item.payload);
+  draftOrdersTitleEl.textContent = `仮作成一覧（${list.length}件）`;
+
+  if (list.length === 0) {
+    draftOrdersCardEl.style.display = 'none';
+    draftOrdersListEl.innerHTML = '';
+    syncBottomMemoSpacing();
+    return;
+  }
+
+  draftOrdersCardEl.style.display = 'block';
+  const fragment = document.createDocumentFragment();
+
+  list.forEach((item) => {
+    const p = item.payload;
+    const row = document.createElement('div');
+    row.className = 'queue-row';
+    row.style.borderColor = item.draftId === activeDraftId ? '#2563eb' : '#bfdbfe';
+
+    const qtyUnit = p['数量1'] && p['単位1'] ? `${p['数量1']}${p['単位1']}` : '';
+    const summary = [
+      p['ユーザー名'],
+      p['現場名'],
+      [p['品名1'], p['色1'], p['容量1'], qtyUnit].filter(Boolean).join(' ')
+    ].filter(Boolean).join(' / ');
+
+    const info = document.createElement('div');
+    const editingTag = item.draftId === activeDraftId ? '［編集中］' : '';
+    info.innerHTML = `
+      <div><strong>[${escapeHtml(item.savedAt || '')}]</strong> ${escapeHtml(editingTag)} ${escapeHtml(summary || item.draftId)}</div>
+      <div class="sub">端末内保存（シート未送信・ID: ${escapeHtml(item.draftId)}）</div>
+    `;
+
+    const actions = document.createElement('div');
+    actions.className = 'btn-group';
+
+    const loadBtn = document.createElement('button');
+    loadBtn.type = 'button';
+    loadBtn.className = 'btn-ghost';
+    loadBtn.textContent = '呼出・編集';
+    loadBtn.addEventListener('click', () => {
+      loadDraftOrderIntoForm(item.draftId);
+    });
+
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'btn-danger';
+    delBtn.textContent = '削除';
+    delBtn.addEventListener('click', () => {
+      removeDraftOrder(item.draftId);
+      setStatus('仮作成を1件削除しました');
+    });
+
+    actions.appendChild(loadBtn);
+    actions.appendChild(delBtn);
+    row.appendChild(info);
+    row.appendChild(actions);
+    fragment.appendChild(row);
+  });
+
+  draftOrdersListEl.replaceChildren(fragment);
+  syncBottomMemoSpacing();
 }
 
 function getPendingQueue() {
@@ -4785,13 +4928,14 @@ function openSubmitConfirmModal_({ keepCustomer = false } = {}) {
   }
 
   const sessionData = {
-    createdAt: Date.now(),
-    returnUrl: window.location.href,
-    keepCustomer: Boolean(keepCustomer),
-    targetOrderId,
-    targetMode,
-    payload
-  };
+      createdAt: Date.now(),
+      returnUrl: window.location.href,
+      keepCustomer: Boolean(keepCustomer),
+      targetOrderId,
+      targetMode,
+      payload,
+      sourceDraftId: activeDraftId || ''
+    };
 
   try {
     localStorage.setItem(STORAGE_KEY_CONFIRM_SESSION, JSON.stringify(sessionData));
@@ -4847,6 +4991,15 @@ function executeConfirmedPayloadFromPage_(result) {
   }
 
   resetFormAfterSubmit({ keepCustomer });
+  const draftIdToRemove = String(
+    (result && result.sourceDraftId) ||
+    (payload && payload.draftId) ||
+    activeDraftId ||
+    ''
+  ).trim();
+  if (draftIdToRemove) {
+    removeDraftOrder(draftIdToRemove);
+  }
 
   if (!gasUrl) {
     saveBackupPayload(payload, 'no-gas-url');
@@ -4924,23 +5077,40 @@ function consumeConfirmPageResultIfAny_() {
     if (!raw) return;
     localStorage.removeItem(STORAGE_KEY_CONFIRM_RESULT);
     const result = JSON.parse(raw);
-    if (result && result.action === 'submit' && result.payload) {
+    if (!result || !result.action) return;
+
+    if (result.action === 'save_draft' && result.payload) {
+      const savedDraftId = upsertDraftOrder(result.payload, result.draftId || '');
+      clearBackupPayload();
+      resetFormAfterSubmit({ keepCustomer: Boolean(result.keepCustomer) });
+      activeDraftId = '';
+      renderDraftOrders();
+      setStatus(`仮作成として端末に保存しました（シート未送信・ID: ${savedDraftId}）`, 'info');
+      showToast('仮作成として保存しました（シートには送信されません）', 'info');
+      return;
+    }
+
+    if (result.action === 'submit' && result.payload) {
       executeConfirmedPayloadFromPage_(result);
-    } else if (result && result.action === 'back') {
-      const payloadToRestore = restorePayloadFromSessionOrBackup_();
-      if (payloadToRestore) {
-        populateFormFromPayload(payloadToRestore);
-        if (payloadToRestore.mode === 'update' && payloadToRestore.orderId) {
-          setEditMode(payloadToRestore.orderId);
+      return;
+    }
+
+    if (result.action === 'back') {
+      const restored = restorePayloadFromSessionOrBackup_();
+      if (restored && restored.payload) {
+        populateFormFromPayload(restored.payload);
+        activeDraftId = restored.sourceDraftId || restored.payload.draftId || '';
+        if (restored.payload.mode === 'update' && restored.payload.orderId) {
+          setEditMode(restored.payload.orderId);
         } else {
           setEditMode('');
         }
+        renderDraftOrders();
       }
       setStatus('確認画面から戻りました。内容を修正できます。', 'info');
     }
   } catch (e) {}
 }
-
 orderForm.addEventListener('submit', (e) => {
   e.preventDefault();
   const shouldKeepCustomer = keepCustomerOnNextSubmit;
@@ -5265,3 +5435,13 @@ if (initialIssuer) {
   fetchOrdersByIssuerFromGas(initialIssuer);
 }
 loadCatalogFromGas({ force: false });
+
+if (clearDraftOrdersBtn) {
+  clearDraftOrdersBtn.addEventListener('click', () => {
+    saveDraftOrders([]);
+    activeDraftId = '';
+    setStatus('仮作成一覧をすべて削除しました');
+  });
+}
+
+renderDraftOrders();
