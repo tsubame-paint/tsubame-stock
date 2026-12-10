@@ -5226,6 +5226,44 @@ function consumeConfirmPageResultIfAny_() {
     }
   } catch (e) {}
 }
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY_CONFIRM_RESULT);
+    if (!raw) return;
+    localStorage.removeItem(STORAGE_KEY_CONFIRM_RESULT);
+    const result = JSON.parse(raw);
+    if (!result || !result.action) return;
+
+    if (result.action === 'save_draft' && result.payload) {
+      const targetDraftId = String(result.draftId || result.payload.draftId || activeDraftId || '').trim();
+      const draftPayload = normalizePayloadForConfirm_(result.payload, {
+        isDraft: true,
+        draftId: targetDraftId
+      });
+      const savedDraftId = upsertDraftOrder(draftPayload, targetDraftId);
+      try { localStorage.removeItem(STORAGE_KEY_CONFIRM_SESSION); } catch (e) {}
+      clearBackupPayload();
+      resetFormAfterSubmit({ keepCustomer: Boolean(result.keepCustomer) });
+      activeDraftId = '';
+      renderDraftOrders();
+      setStatus(`仮作成として端末に保存しました（シート未送信・ID: ${savedDraftId}）`, 'info');
+      showToast('仮作成として保存しました（シートには送信されません）', 'info');
+      return;
+    }
+
+    if (result.action === 'submit' && result.payload) {
+      const targetDraftId = String(result.sourceDraftId || result.payload.draftId || activeDraftId || '').trim();
+      const normalizedResult = {
+        ...result,
+        sourceDraftId: targetDraftId,
+        payload: normalizePayloadForConfirm_(result.payload, {
+          isDraft: Boolean(result.asDraft),
+          draftId: targetDraftId
+        })
+      };
+      try { localStorage.removeItem(STORAGE_KEY_CONFIRM_SESSION); } catch (e) {}
+      executeConfirmedPayloadFromPage_(normalizedResult);
+      return;
+    }
 
     if (result.action === 'back') {
       const restoredObj = result.payload
