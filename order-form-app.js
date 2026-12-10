@@ -4726,6 +4726,21 @@ orderForm.addEventListener('keydown', (e) => {
   e.preventDefault();
 });
 
+const STORAGE_KEY_CONFIRM_SESSION =
+  typeof STORAGE_KEY_CONFIRM_SESSION !== 'undefined'
+    ? STORAGE_KEY_CONFIRM_SESSION
+    : 'tsubame_order_confirm_session_v56';
+
+const STORAGE_KEY_CONFIRM_RESULT =
+  typeof STORAGE_KEY_CONFIRM_RESULT !== 'undefined'
+    ? STORAGE_KEY_CONFIRM_RESULT
+    : 'tsubame_order_confirm_result_v56';
+
+const CONFIRM_PAGE_URL =
+  typeof CONFIRM_PAGE_URL !== 'undefined'
+    ? CONFIRM_PAGE_URL
+    : './order-confirm.html';
+
 function openSubmitConfirmModal_({ keepCustomer = false } = {}) {
   closeAllSuggestDropdowns();
   closeAllHelpBoxes();
