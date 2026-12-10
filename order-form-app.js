@@ -64,6 +64,13 @@ const clearBasicBtn = document.getElementById('clearBasicBtn');
 const statusText = document.getElementById('statusText');
 const orderForm = document.getElementById('orderForm');
 
+const STORAGE_KEY_CONFIRM_SESSION = 'tsubame_confirm_session_v1';
+const STORAGE_KEY_CONFIRM_RESULT = 'tsubame_confirm_result_v1';
+const CONFIRM_PAGE_URL = './order-confirm.html';
+
+let lastSubmittedFingerprint = '';
+let lastSubmittedAtMs = 0;
+
 function escapeHtml(str) {
   return String(str || '')
     .replace(/&/g, '&amp;')
@@ -870,7 +877,6 @@ function renderSavedDirectPresetSelect() {
     const opt = document.createElement('option');
     opt.value = String(idx);
 
-    // スマホで見やすいよう、直送先名称・住所・日付を短くまとめる
     const mainName = trimLabel(item.name || item.siteName || item.userName, 16);
     const shortAddr = trimLabel(
       String(item.address || '').replace(/^〒?\s*\d{3}-?\d{4}\s*/, ''),
@@ -2936,7 +2942,6 @@ function placeDirectDeliveryBelowDestination_() {
   const parent = destinationAnchor.parentNode;
   if (!parent) return;
 
-  // PCの4列グリッド内で1列に押し込まれないよう、横幅いっぱいに広げる
   directDeliveryFieldsEl.style.gridColumn = '1 / -1';
 
   if (destinationAnchor.nextElementSibling !== directDeliveryFieldsEl) {
@@ -4750,13 +4755,6 @@ orderForm.addEventListener('keydown', (e) => {
   e.preventDefault();
 });
 
-const STORAGE_KEY_CONFIRM_SESSION = 'tsubame_confirm_session_v1';
-const STORAGE_KEY_CONFIRM_RESULT = 'tsubame_confirm_result_v1';
-const CONFIRM_PAGE_URL = './order-confirm.html';
-
-let lastSubmittedFingerprint = '';
-let lastSubmittedAtMs = 0;
-
 function openSubmitConfirmModal_({ keepCustomer = false } = {}) {
   closeAllSuggestDropdowns();
   closeAllHelpBoxes();
@@ -4899,31 +4897,6 @@ function consumeConfirmPageResultIfAny_() {
     }
   } catch (e) {}
 }
-
-var STORAGE_KEY_CONFIRM_SESSION =
-  typeof STORAGE_KEY_CONFIRM_SESSION !== 'undefined'
-    ? STORAGE_KEY_CONFIRM_SESSION
-    : 'tsubame_order_confirm_session_v56';
-
-var STORAGE_KEY_CONFIRM_RESULT =
-  typeof STORAGE_KEY_CONFIRM_RESULT !== 'undefined'
-    ? STORAGE_KEY_CONFIRM_RESULT
-    : 'tsubame_order_confirm_result_v56';
-
-var CONFIRM_PAGE_URL =
-  typeof CONFIRM_PAGE_URL !== 'undefined'
-    ? CONFIRM_PAGE_URL
-    : './order-confirm.html';
-
-var lastSubmittedFingerprint =
-  typeof lastSubmittedFingerprint !== 'undefined'
-    ? lastSubmittedFingerprint
-    : '';
-
-var lastSubmittedAtMs =
-  typeof lastSubmittedAtMs !== 'undefined'
-    ? lastSubmittedAtMs
-    : 0;
 
 orderForm.addEventListener('submit', (e) => {
   e.preventDefault();
@@ -5231,8 +5204,6 @@ function initStockCheckButtons() {
 }
 
 initStockCheckButtons();
-
-
 
 const initialIssuer = restoreDeviceIssuer();
 initThumbNavFeature();
