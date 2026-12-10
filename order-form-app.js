@@ -3658,11 +3658,9 @@ function renumberItems() {
     refreshItemCardSummary(c);
     refreshItemHelpTexts(c);
 
-    if (!itemCardDropdownMap.has(c)) {
-      attachItemRowSuggestDropdowns(c);
-    } else {
-      const ctrlMap = itemCardDropdownMap.get(c);
-      Object.values(ctrlMap || {}).forEach((ctrl) => {
+    const ctrlMap = itemCardDropdownMap.get(c);
+    if (ctrlMap) {
+      Object.values(ctrlMap).forEach((ctrl) => {
         if (ctrl && typeof ctrl.refresh === 'function') ctrl.refresh();
       });
     }
@@ -3671,7 +3669,6 @@ function renumberItems() {
 
   syncActiveDetailUI();
 }
-
 function refreshAllItemProductLists() {
   itemsContainer.querySelectorAll('.item-card').forEach((card) => {
     refreshItemCardSummary(card);
