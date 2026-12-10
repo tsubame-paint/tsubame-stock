@@ -33,6 +33,17 @@
       <div class="queue-list" id="pendingQueueList"></div>
     </div>
 
+    <div class="card" id="draftOrdersCard" style="display:none; border-color:#93c5fd; background:#f8fafc;">
+      <div class="card-head" style="margin-bottom:6px;">
+        <div class="card-title" id="draftOrdersTitle" style="border-left-color:#1d4ed8;">仮作成一覧（0件）</div>
+        <div class="btn-group">
+          <button type="button" class="btn-danger" id="clearDraftOrdersBtn">仮作成を全削除</button>
+        </div>
+      </div>
+      <div class="sub">スプレッドシートには送らず端末内に保存している仮作成です。「呼出・編集」からフォームへ戻し、確定送信すると一覧から削除されます。</div>
+      <div class="queue-list" id="draftOrdersList"></div>
+    </div>
+
     <div class="card" id="editHistoryCard">
       <div class="card-head" id="editHistoryHead">
         <div class="btn-group">
