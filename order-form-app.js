@@ -70,6 +70,7 @@ const CONFIRM_PAGE_URL = './order-confirm.html';
 
 let lastSubmittedFingerprint = '';
 let lastSubmittedAtMs = 0;
+let lastPendingQueueRenderSignature = '';
 
 function escapeHtml(str) {
   return String(str || '')
