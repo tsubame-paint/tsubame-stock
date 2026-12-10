@@ -595,6 +595,10 @@
         return DEFAULT_RETURN_URL;
       }
 
+      function generateDraftId_() {
+        return `DRF-${Date.now()}-${Math.floor(100 + Math.random() * 900)}`;
+      }
+
       function navigateBackWithAction(action, asDraft = false) {
         if (isNavigating) return;
         isNavigating = true;
@@ -604,21 +608,34 @@
 
         try {
           if (action === 'submit' && sessionData && sessionData.payload) {
-            const payloadToSave = {
-              ...sessionData.payload,
-              ...(asDraft ? { isDraft: true } : {})
-            };
-            const resultObj = {
-              action: 'submit',
-              asDraft: Boolean(asDraft),
-              keepCustomer: Boolean(sessionData.keepCustomer),
-              targetOrderId: sessionData.targetOrderId || payloadToSave.orderId || '',
-              targetMode: sessionData.targetMode || payloadToSave.mode || 'create',
-              payload: payloadToSave,
-              confirmedAt: Date.now()
-            };
-            localStorage.setItem(STORAGE_KEY_CONFIRM_RESULT, JSON.stringify(resultObj));
-            localStorage.removeItem(STORAGE_KEY_CONFIRM_SESSION);
+            if (asDraft) {
+              const draftId = sessionData.sourceDraftId || generateDraftId_();
+              const resultObj = {
+                action: 'save_draft',
+                draftId,
+                keepCustomer: Boolean(sessionData.keepCustomer),
+                payload: {
+                  ...sessionData.payload,
+                  draftId
+                },
+                savedAt: Date.now()
+              };
+              localStorage.setItem(STORAGE_KEY_CONFIRM_RESULT, JSON.stringify(resultObj));
+              localStorage.removeItem(STORAGE_KEY_CONFIRM_SESSION);
+            } else {
+              const resultObj = {
+                action: 'submit',
+                asDraft: false,
+                sourceDraftId: sessionData.sourceDraftId || '',
+                keepCustomer: Boolean(sessionData.keepCustomer),
+                targetOrderId: sessionData.targetOrderId || sessionData.payload.orderId || '',
+                targetMode: sessionData.targetMode || sessionData.payload.mode || 'create',
+                payload: sessionData.payload,
+                confirmedAt: Date.now()
+              };
+              localStorage.setItem(STORAGE_KEY_CONFIRM_RESULT, JSON.stringify(resultObj));
+              localStorage.removeItem(STORAGE_KEY_CONFIRM_SESSION);
+            }
           } else {
             localStorage.setItem(STORAGE_KEY_CONFIRM_RESULT, JSON.stringify({
               action: 'back',
