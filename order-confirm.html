@@ -3,15 +3,15 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>熊谷 発注兼受注書（内容確認）— つばめ塗料店</title>
+  <title>熊谷 発注兼受注書（仮受注書確認）— つばめ塗料店</title>
   <style>
     :root {
       --bg: #eef2f6;
       --paper: #ffffff;
       --text: #0f172a;
       --muted: #64748b;
-      --line: #1e293b;
-      --subline: #94a3b8;
+      --line: #0f172a;
+      --dash: #94a3b8;
       --accent: #0f766e;
       --accent-hover: #115e59;
       --draft: #1d4ed8;
@@ -30,15 +30,15 @@
 
     body {
       margin: 0;
-      padding: 16px 14px 96px;
+      padding: 14px 12px 96px;
       font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif;
       background: var(--bg);
       color: var(--text);
-      line-height: 1.4;
+      line-height: 1.35;
     }
 
     .container {
-      max-width: 1080px;
+      max-width: 1120px;
       margin: 0 auto;
     }
 
@@ -87,14 +87,14 @@
       -webkit-overflow-scrolling: touch;
       background: var(--paper);
       border: 1px solid #cbd5e1;
-      border-radius: 8px;
+      border-radius: 6px;
       box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
-      padding: 12px;
+      padding: 10px;
     }
 
     .voucher-sheet {
       width: 100%;
-      min-width: 820px;
+      min-width: 860px;
       border-collapse: collapse;
       table-layout: fixed;
       background: var(--paper);
@@ -105,41 +105,71 @@
     .voucher-sheet th,
     .voucher-sheet td {
       border: 1px solid var(--line);
-      padding: 5px 7px;
+      padding: 4px 6px;
       vertical-align: middle;
       overflow-wrap: anywhere;
     }
 
     .voucher-dt-cell {
       font-size: 15px;
-      font-weight: 700;
+      font-weight: 600;
       text-align: left;
-      padding: 4px 8px;
+      padding: 3px 6px;
       border-bottom: none !important;
       border-right: none !important;
+      white-space: nowrap;
     }
 
     .voucher-title-cell {
-      font-size: 28px;
-      font-weight: 700;
-      letter-spacing: 0.08em;
-      text-align: left;
-      padding: 4px 12px 10px 18px;
       border-top: none !important;
       border-right: none !important;
+      padding: 4px 10px 8px 10px;
+      vertical-align: middle !important;
+    }
+
+    .voucher-title-flex {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .voucher-title-main {
+      font-size: 28px;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      white-space: nowrap;
     }
 
     .voucher-title-gap {
       display: inline-block;
-      width: 36px;
+      width: 44px;
+    }
+
+    .voucher-stock-inline {
+      font-size: 15px;
+      font-weight: 700;
+      white-space: nowrap;
+      padding: 2px 8px;
+      border-radius: 4px;
+    }
+
+    .voucher-stock-inline.is-in {
+      color: #166534;
+      background: #dcfce7;
+    }
+
+    .voucher-stock-inline.is-out {
+      color: #991b1b;
+      background: #fee2e2;
     }
 
     .voucher-subhead {
-      background: #f8fafc;
       font-size: 13px;
-      font-weight: 700;
+      font-weight: 600;
       text-align: center;
       white-space: nowrap;
+      background: #ffffff;
     }
 
     .voucher-top-val {
@@ -152,47 +182,51 @@
     .voucher-customer-cell {
       border-top: 1px solid var(--line) !important;
       border-right: 1px solid var(--line) !important;
-      padding: 8px 12px 12px 12px;
+      padding: 6px 10px 10px 10px;
       vertical-align: top !important;
     }
 
     .voucher-code-line {
       font-size: 13px;
-      color: #334155;
-      margin-bottom: 6px;
+      color: #1e293b;
+      margin-bottom: 4px;
       display: flex;
       justify-content: space-between;
-      gap: 12px;
+      gap: 16px;
+    }
+
+    .voucher-code-left {
+      padding-left: 26px;
     }
 
     .voucher-user-line {
       text-align: center;
       font-size: 26px;
       font-weight: 700;
-      padding: 4px 8px;
+      padding: 2px 8px;
       line-height: 1.25;
     }
 
     .voucher-user-sama {
-      font-size: 18px;
-      font-weight: 700;
-      margin-left: 16px;
+      font-size: 17px;
+      font-weight: 600;
+      margin-left: 24px;
     }
 
     .voucher-item-head th {
-      background: #f1f5f9;
       font-size: 13px;
-      font-weight: 700;
+      font-weight: 600;
       text-align: center;
-      padding: 6px 6px;
+      padding: 5px 6px;
       border-top: 2px solid var(--line);
       border-bottom: 2px solid var(--line);
+      background: #ffffff;
     }
 
     .voucher-item-row td {
       height: 54px;
-      font-size: 13px;
-      line-height: 1.35;
+      font-size: 13.5px;
+      line-height: 1.3;
     }
 
     .cell-center {
@@ -208,52 +242,44 @@
       font-weight: 600;
     }
 
-    .cell-detail-tag {
-      margin-left: 6px;
-      font-size: 12px;
-      font-weight: 700;
-      color: #1e3a8a;
-    }
-
     .cell-qty-unit {
       text-align: center;
       font-weight: 700;
-      white-space: nowrap;
     }
 
     .cell-shikirii {
       text-align: center;
-      color: var(--muted);
-      font-size: 12px;
+      vertical-align: middle !important;
     }
 
     .shikirii-dash {
       display: inline-block;
-      width: 72%;
-      border-bottom: 1px dashed var(--subline);
+      width: 78%;
+      border-bottom: 1px dashed var(--dash);
       height: 1px;
-      vertical-align: middle;
     }
 
     .cell-remark {
+      text-align: left;
+      vertical-align: top !important;
       font-size: 12.5px;
     }
 
     .voucher-etc-row td {
       height: 62px;
-      vertical-align: top;
-      padding: 8px 10px;
+      border-bottom: 2px solid var(--line);
+      padding: 6px 8px;
     }
 
     .voucher-etc-label {
       text-align: center;
       vertical-align: middle !important;
-      font-size: 15px;
-      font-weight: 700;
-      background: #f8fafc;
+      font-size: 14px;
+      font-weight: 600;
     }
 
     .voucher-etc-main {
+      vertical-align: top !important;
       font-size: 14px;
       font-weight: 700;
     }
@@ -337,7 +363,7 @@
     }
 
     .bottom-bar-inner {
-      max-width: 1080px;
+      max-width: 1120px;
       margin: 0 auto;
       display: flex;
       flex-wrap: wrap;
@@ -449,7 +475,10 @@
           </tr>
           <tr>
             <td colspan="4" rowspan="3" class="voucher-title-cell">
-              <div>熊谷<span class="voucher-title-gap"></span>発注兼受注書</div>
+              <div class="voucher-title-flex">
+                <span class="voucher-title-main">熊谷<span class="voucher-title-gap"></span>発注兼受注書</span>
+                <span class="voucher-stock-inline" id="vStockInline"></span>
+              </div>
             </td>
             <td class="voucher-top-val" id="vInputter"></td>
             <td class="voucher-top-val" id="vIssuer"></td>
@@ -471,8 +500,8 @@
           <tr>
             <td colspan="8" class="voucher-customer-cell">
               <div class="voucher-code-line">
-                <span id="vCustomerCode">コード </span>
-                <span id="vClosingInfo">〆 </span>
+                <span class="voucher-code-left" id="vCustomerCode">コード</span>
+                <span id="vClosingInfo">〆</span>
               </div>
               <div class="voucher-user-line">
                 <span id="vUserName"></span><span class="voucher-user-sama">様</span>
@@ -533,11 +562,13 @@
       const voucherItemsBodyEl = document.getElementById('voucherItemsBody');
 
       const voucherDateTimeEl = document.getElementById('voucherDateTime');
+      const vStockInlineEl = document.getElementById('vStockInline');
       const vIssuerEl = document.getElementById('vIssuer');
       const vDeliveryDateEl = document.getElementById('vDeliveryDate');
       const vDestinationEl = document.getElementById('vDestination');
       const vOrderSourceEl = document.getElementById('vOrderSource');
       const vCustomerCodeEl = document.getElementById('vCustomerCode');
+      const vClosingInfoEl = document.getElementById('vClosingInfo');
       const vUserNameEl = document.getElementById('vUserName');
       const vEtcMainEl = document.getElementById('vEtcMain');
       const vDeliveryRequestEl = document.getElementById('vDeliveryRequest');
@@ -583,6 +614,10 @@
         return s;
       }
 
+      function generateDraftId_() {
+        return `DRF-${Date.now()}-${Math.floor(100 + Math.random() * 900)}`;
+      }
+
       function getReturnUrl() {
         const raw = sessionData && sessionData.returnUrl ? String(sessionData.returnUrl).trim() : '';
         if (!raw) return DEFAULT_RETURN_URL;
@@ -593,10 +628,6 @@
           }
         } catch (e) {}
         return DEFAULT_RETURN_URL;
-      }
-
-      function generateDraftId_() {
-        return `DRF-${Date.now()}-${Math.floor(100 + Math.random() * 900)}`;
       }
 
       function navigateBackWithAction(action, asDraft = false) {
@@ -702,13 +733,6 @@
         modeBadge.textContent = mode === 'update' ? '変更（上書き）' : '新規作成';
         metaBadgesEl.appendChild(modeBadge);
 
-        if (stockVal) {
-          const stockBadge = document.createElement('span');
-          stockBadge.className = 'badge ' + (stockVal === '在庫なし' ? 'is-out' : 'is-in');
-          stockBadge.textContent = `在庫確認: ${stockVal}`;
-          metaBadgesEl.appendChild(stockBadge);
-        }
-
         if (orderId) {
           const idBadge = document.createElement('span');
           idBadge.className = 'badge';
@@ -727,6 +751,11 @@
           sessionData.createdAt ? new Date(sessionData.createdAt) : new Date()
         );
 
+        vStockInlineEl.textContent = stockVal || '';
+        vStockInlineEl.className = 'voucher-stock-inline ' + (
+          stockVal === '在庫なし' ? 'is-out' : stockVal ? 'is-in' : ''
+        );
+
         vIssuerEl.textContent = String(p['発行者'] || '').trim();
 
         const shortDate = formatShortDeliveryDate(p['希望納期']);
@@ -737,7 +766,9 @@
         vOrderSourceEl.textContent = String(p['発注先'] || '').trim();
 
         const regNo = String(p['登録番号'] || '').trim();
+        const closingVal = String(p['締日'] || '').trim();
         vCustomerCodeEl.textContent = regNo ? `コード ${regNo}` : 'コード ';
+        vClosingInfoEl.textContent = closingVal ? `〆 ${closingVal}` : '〆 ';
 
         vUserNameEl.textContent = String(p['ユーザー名'] || '').trim();
 
@@ -749,15 +780,16 @@
           tr.className = 'voucher-item-row';
 
           const prodMain = item['品名'] || '';
+          const detailPart = item['詳細'] || '';
           const glossPart = item['艶'] ? `《${item['艶']}》` : '';
-          const detailPart = item['詳細'] ? `【${item['詳細']}】` : '';
-          const productCellHtml =
-            escapeHtml(prodMain + glossPart) +
-            (detailPart ? `<span class="cell-detail-tag">${escapeHtml(detailPart)}</span>` : '');
+          const productCellHtml = escapeHtml(prodMain + detailPart + glossPart);
 
-          const hasQtyOrItem = Boolean(item['メーカー'] || item['品名'] || item['色'] || item['容量'] || item['摘要']);
-          const qtyUnitText = hasQtyOrItem
-            ? [item['数量'], item['単位']].filter(Boolean).join('')
+          const hasAnyItemData = Boolean(
+            item['メーカー'] || item['品名'] || item['詳細'] || item['艶'] ||
+            item['色'] || item['容量'] || item['摘要']
+          );
+          const qtyUnitText = hasAnyItemData
+            ? escapeHtml(item['数量']) + escapeHtml(item['単位'])
             : '';
 
           tr.innerHTML = `
@@ -765,7 +797,7 @@
             <td class="cell-product">${productCellHtml}</td>
             <td class="cell-center">${escapeHtml(item['色'])}</td>
             <td class="cell-center">${escapeHtml(item['容量'])}</td>
-            <td class="cell-qty-unit">${escapeHtml(qtyUnitText)}</td>
+            <td class="cell-qty-unit">${qtyUnitText}</td>
             <td class="cell-center"></td>
             <td class="cell-shikirii"><span class="shikirii-dash" aria-hidden="true"></span></td>
             <td class="cell-remark">${escapeHtml(item['摘要'])}</td>
@@ -775,7 +807,7 @@
 
         const siteName = String(p['現場名'] || '').trim();
         const etcNote = String(p['etc.'] || '').trim();
-        vEtcMainEl.textContent = [siteName, etcNote].filter(Boolean).join(' ');
+        vEtcMainEl.textContent = escapeHtml(siteName) ? `${siteName}${etcNote}` : etcNote;
         vDeliveryRequestEl.textContent = String(p['配達依頼'] || '').trim();
 
         const isDirect = String(p['届け先'] || '').trim() === '直送';
