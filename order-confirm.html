@@ -668,8 +668,15 @@
               localStorage.removeItem(STORAGE_KEY_CONFIRM_SESSION);
             }
           } else {
+            const backPayload = sessionData && sessionData.payload ? sessionData.payload : null;
+            const backDraftId = sessionData && sessionData.sourceDraftId
+              ? sessionData.sourceDraftId
+              : (backPayload && backPayload.draftId ? backPayload.draftId : '');
+
             localStorage.setItem(STORAGE_KEY_CONFIRM_RESULT, JSON.stringify({
               action: 'back',
+              payload: backPayload,
+              sourceDraftId: backDraftId,
               returnedAt: Date.now()
             }));
           }
