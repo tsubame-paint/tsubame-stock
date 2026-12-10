@@ -604,14 +604,98 @@
         return `${eraLabel}${m}月${d}日(${w}) ${ampm}${hour12}:${min}`;
       }
 
-      function formatShortDeliveryDate(rawDate) {
+      function normalizeDateToMonthDayWeek_(rawDate) {
         const s = String(rawDate || '').trim();
         if (!s) return '';
-        const m = s.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})$/);
+        const normalized = s.replace(/\//g, '-');
+        const m = normalized.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+        let dObj = null;
         if (m) {
-          return `${Number(m[2])}/${Number(m[3])}`;
+          dObj = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+        } else {
+          const parsed = new Date(normalized);
+          if (!isNaN(parsed.getTime())) dObj = parsed;
         }
-        return s;
+        if (!dObj || isNaN(dObj.getTime())) return s;
+        const weekdays = ['日', '月', '火', '水', '木', '金', '土'];
+        return `${dObj.getMonth() + 1}/${dObj.getDate()}(${weekdays[dObj.getDay()]})`;
+      }
+
+      function formatGasLikeNouki_(rawDate, timeSlot) {
+        const dateStr = normalizeDateToMonthDayWeek_(rawDate);
+        const slot = String(timeSlot || '').trim();
+        let ampms = '';
+        if (slot) {
+          if (slot.includes('午前') || slot.toUpperCase().includes('AM')) ampms = 'AM';
+          else if (slot.includes('午後') || slot.toUpperCase().includes('PM')) ampms = 'PM';
+          else ampms = slot;
+        }
+        return `${ampms}${dateStr}`;
+      }
+
+      function formatGasLikeHaitatsu_(haitatsuIrai) {
+        const val = String(haitatsuIrai || '').trim();
+        return val ? `【${val}配達依頼】` : '';
+      }
+
+      function buildGasLikeEtcAndGenba_(p) {
+        const todokesaki = String(p['届け先'] || '').trim();
+        const haitatsuIrai = String(p['配達依頼'] || '').trim();
+        const genbaName = String(p['現場名'] || '').trim();
+        const genbaJusho = String(p['現場住所'] || '').trim();
+        const masterAddr = String(p['住所'] || p['顧客住所'] || '').trim();
+        const masterSoukoAddr = String(p['倉庫住所'] || '').trim();
+        const finalTel = String(p['電話番号'] || p['顧客電話番号'] || '').trim();
+        let etc = String(p['etc.'] || p['備考'] || '').trim();
+
+        const isKishaChokusou = todokesaki.includes('貴社直送');
+        const isGenbaChokusou = todokesaki.includes('現場直送') || todokesaki.includes('現場配送');
+        const isChokusou = todokesaki.includes('直送') && !isKishaChokusou && !isGenbaChokusou;
+        const isKishaSimple = todokesaki.includes('貴社') && !isKishaChokusou;
+        const isSouko = todokesaki.includes('倉庫');
+        const isSonota = todokesaki.includes('その他');
+        const hasHaitatsuIrai = Boolean(haitatsuIrai);
+
+        const directName = String(p['直送先名称'] || '').trim();
+        const directAddr = String(p['直送住所'] || '').trim();
+        const directTel = String(p['直送先電話番号'] || '').trim();
+
+        if (isSouko && masterSoukoAddr) {
+          etc = etc ? `${masterSoukoAddr}\n${etc}` : masterSoukoAddr;
+        } else if (isChokusou) {
+          const directLines = [
+            directName ? `直送先: ${directName}` : '',
+            directAddr ? `直送住所: ${directAddr}` : '',
+            directTel ? `直送TEL: ${directTel}` : ''
+          ].filter(Boolean);
+          if (directLines.length > 0) {
+            const directBlock = directLines.join('\n');
+            etc = etc ? `${directBlock}\n${etc}` : directBlock;
+          }
+        } else if (isKishaChokusou || (isKishaSimple && hasHaitatsuIrai)) {
+          let chokusouInfo = masterAddr || '';
+          if (finalTel) chokusouInfo = chokusouInfo ? `${chokusouInfo}\n${finalTel}` : finalTel;
+          if (chokusouInfo) {
+            etc = etc ? `${chokusouInfo}\n${etc}` : chokusouInfo;
+          }
+        } else if (isGenbaChokusou || (hasHaitatsuIrai && genbaJusho)) {
+          if (finalTel) {
+            etc = etc ? `${finalTel}\n${etc}` : finalTel;
+          }
+        }
+
+        const isNoAddressTarget = Boolean(isChokusou) || (isKishaSimple && !hasHaitatsuIrai) || Boolean(isSonota);
+        const pdfGenba = (genbaName && !isSouko) ? `現場名(${genbaName})` : '';
+        let pdfBikou = (!isNoAddressTarget && genbaJusho) ? genbaJusho : '';
+        if (etc) {
+          pdfBikou = pdfBikou ? `${pdfBikou}\n${etc}` : etc;
+        }
+
+        return {
+          pdfGenba,
+          pdfBikou,
+          combinedEtcCell: `${pdfGenba}${pdfBikou}`
+        };
       }
 
       function generateDraftId_() {
@@ -764,11 +848,7 @@
         );
 
         vIssuerEl.textContent = String(p['発行者'] || '').trim();
-
-        const shortDate = formatShortDeliveryDate(p['希望納期']);
-        const timeSlot = String(p['納期時間帯'] || '').trim();
-        vDeliveryDateEl.textContent = [shortDate, timeSlot].filter(Boolean).join(' ');
-
+        vDeliveryDateEl.textContent = formatGasLikeNouki_(p['希望納期'], p['納期時間帯']);
         vDestinationEl.textContent = String(p['届け先'] || '').trim();
         vOrderSourceEl.textContent = String(p['発注先'] || '').trim();
 
@@ -786,17 +866,21 @@
           const tr = document.createElement('tr');
           tr.className = 'voucher-item-row';
 
-          const prodMain = item['品名'] || '';
-          const detailPart = item['詳細'] || '';
-          const glossPart = item['艶'] ? `《${item['艶']}》` : '';
-          const productCellHtml = escapeHtml(prodMain + detailPart + glossPart);
-
           const hasAnyItemData = Boolean(
             item['メーカー'] || item['品名'] || item['詳細'] || item['艶'] ||
-            item['色'] || item['容量'] || item['摘要']
+            item['色'] || item['容量'] || item['数量'] || item['単位'] || item['摘要']
           );
-          const qtyUnitText = hasAnyItemData
-            ? escapeHtml(item['数量']) + escapeHtml(item['単位'])
+          const prodMain = item['品名'] || '';
+          const detailPart = item['詳細'] ? `（${item['詳細']}）` : '';
+          const glossPart = item['艶'] ? `\n《${item['艶']}》` : '';
+          const productCellHtml = hasAnyItemData
+            ? escapeHtml(prodMain + detailPart + glossPart).replace(/\n/g, '<br>')
+            : '';
+
+          const qtyVal = item['数量'] || '';
+          const unitVal = item['単位'] || '';
+          const qtyUnitText = (qtyVal || unitVal)
+            ? ((qtyVal && unitVal && !qtyVal.includes(unitVal)) ? `${qtyVal}${unitVal}` : (qtyVal || unitVal))
             : '';
 
           tr.innerHTML = `
@@ -812,10 +896,9 @@
           voucherItemsBodyEl.appendChild(tr);
         });
 
-        const siteName = String(p['現場名'] || '').trim();
-        const etcNote = String(p['etc.'] || '').trim();
-        vEtcMainEl.textContent = escapeHtml(siteName) ? `${siteName}${etcNote}` : etcNote;
-        vDeliveryRequestEl.textContent = String(p['配達依頼'] || '').trim();
+        const etcInfo = buildGasLikeEtcAndGenba_(p);
+        vEtcMainEl.innerHTML = escapeHtml(etcInfo.combinedEtcCell).replace(/\n/g, '<br>');
+        vDeliveryRequestEl.textContent = formatGasLikeHaitatsu_(p['配達依頼']);
 
         const isDirect = String(p['届け先'] || '').trim() === '直送';
         const dName = String(p['直送先名称'] || '').trim();
