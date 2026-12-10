@@ -71,6 +71,18 @@ const CONFIRM_PAGE_URL = './order-confirm.html';
 let lastSubmittedFingerprint = '';
 let lastSubmittedAtMs = 0;
 let lastPendingQueueRenderSignature = '';
+const dropdownControllers = new Map();
+const itemCardDropdownMap = new WeakMap();
+const stockCheckSelect =
+  document.getElementById('stockCheck') || document.querySelector('[name="在庫確認"]');
+
+let remoteIssuerOrders = [];
+let issuerFetchSeq = 0;
+let reloadBtnResetTimer = null;
+let catalogFetchSeq = 0;
+let activeItemCard = null;
+let editingOrderId = '';
+let keepCustomerOnNextSubmit = false;
 
 function escapeHtml(str) {
   return String(str || '')
