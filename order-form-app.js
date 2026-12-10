@@ -538,7 +538,15 @@ async function retrySingleQueueItem(orderId) {
   }
 }
 
+let isRetryingAllQueue = false;
+
 async function retryAllPendingQueue() {
+  if (isRetryingAllQueue) {
+    setStatus('未送信キューの一括再送を実行中です', 'info');
+    showToast('一括再送を実行中です', 'info');
+    return;
+  }
+
   const gasUrl = getGasUrl();
   if (!gasUrl) {
     setStatus('送信先URLが設定されていません', 'error');
@@ -546,56 +554,72 @@ async function retryAllPendingQueue() {
     return;
   }
 
-  const queue = getPendingQueue();
-  if (!Array.isArray(queue) || queue.length === 0) {
+  const initialQueue = getPendingQueue();
+  if (!Array.isArray(initialQueue) || initialQueue.length === 0) {
     renderPendingQueue();
     setStatus('再送待ちの未送信キューはありません');
     showToast('再送待ちの未送信キューはありません', 'info');
     return;
   }
 
+  isRetryingAllQueue = true;
+  if (retryAllQueueBtn) retryAllQueueBtn.disabled = true;
+
   let successCount = 0;
   let failCount = 0;
+  const processedOrderIds = new Set();
 
-  for (let i = 0; i < queue.length; i++) {
-    const entry = queue[i];
-    if (!entry || !entry.payload) continue;
+  try {
+    while (true) {
+      const currentQueue = getPendingQueue();
+      const nextEntry = currentQueue.find(
+        (item) => item && item.payload && !processedOrderIds.has(item.orderId || ensureQueueOrderId(item.payload))
+      );
+      if (!nextEntry) break;
 
-    const activeOrderId = ensureQueueOrderId({
-      ...entry.payload,
-      ...(entry.orderId ? { orderId: entry.orderId } : {})
-    });
-    const payload = {
-      ...entry.payload,
-      orderId: activeOrderId
-    };
+      const activeOrderId = ensureQueueOrderId({
+        ...nextEntry.payload,
+        ...(nextEntry.orderId ? { orderId: nextEntry.orderId } : {})
+      });
+      processedOrderIds.add(activeOrderId);
 
-    upsertPendingQueueItem(payload, 'sending', '', { render: false });
-    try {
-      await sendPayloadToGas(gasUrl, payload);
-      if (activeOrderId) {
+      const payload = {
+        ...nextEntry.payload,
+        orderId: activeOrderId
+      };
+
+      upsertPendingQueueItem(payload, 'sending', '', { render: false });
+      try {
+        await sendPayloadToGas(gasUrl, payload);
         removePendingQueueItem(activeOrderId, { render: false });
+        clearBackupPayload();
+        saveRecentOrder(payload);
+        successCount++;
+      } catch (err) {
+        const msg = (err && err.message) ? err.message : String(err || '送信エラー');
+        upsertPendingQueueItem(payload, 'error', msg, { render: false });
+        failCount++;
       }
-      clearBackupPayload();
-      saveRecentOrder(payload);
-      successCount++;
-    } catch (err) {
-      const msg = (err && err.message) ? err.message : String(err || '送信エラー');
-      upsertPendingQueueItem(payload, 'error', msg, { render: false });
-      failCount++;
     }
-  }
 
-  renderPendingQueue();
+    renderPendingQueue();
 
-  if (failCount === 0) {
-    const msg = `未送信キュー ${successCount} 件を再送しました`;
-    setStatus(msg, 'success');
-    showToast(msg, 'success');
-  } else {
-    const msg = `再送完了：成功 ${successCount} 件 / 失敗 ${failCount} 件`;
-    setStatus(msg, 'warn');
-    showToast(msg, 'warn');
+    if (successCount === 0 && failCount === 0) {
+      setStatus('再送待ちの未送信キューはありません');
+      showToast('再送待ちの未送信キューはありません', 'info');
+    } else if (failCount === 0) {
+      const msg = `未送信キュー ${successCount} 件を再送しました`;
+      setStatus(msg, 'success');
+      showToast(msg, 'success');
+    } else {
+      const msg = `再送完了：成功 ${successCount} 件 / 失敗 ${failCount} 件`;
+      setStatus(msg, 'warn');
+      showToast(msg, 'warn');
+    }
+  } finally {
+    isRetryingAllQueue = false;
+    if (retryAllQueueBtn) retryAllQueueBtn.disabled = false;
+    renderPendingQueue();
   }
 }
 
@@ -4883,6 +4907,31 @@ function consumeConfirmPageResultIfAny_() {
     }
   } catch (e) {}
 }
+
+var STORAGE_KEY_CONFIRM_SESSION =
+  typeof STORAGE_KEY_CONFIRM_SESSION !== 'undefined'
+    ? STORAGE_KEY_CONFIRM_SESSION
+    : 'tsubame_order_confirm_session_v56';
+
+var STORAGE_KEY_CONFIRM_RESULT =
+  typeof STORAGE_KEY_CONFIRM_RESULT !== 'undefined'
+    ? STORAGE_KEY_CONFIRM_RESULT
+    : 'tsubame_order_confirm_result_v56';
+
+var CONFIRM_PAGE_URL =
+  typeof CONFIRM_PAGE_URL !== 'undefined'
+    ? CONFIRM_PAGE_URL
+    : './order-confirm.html';
+
+var lastSubmittedFingerprint =
+  typeof lastSubmittedFingerprint !== 'undefined'
+    ? lastSubmittedFingerprint
+    : '';
+
+var lastSubmittedAtMs =
+  typeof lastSubmittedAtMs !== 'undefined'
+    ? lastSubmittedAtMs
+    : 0;
 
 orderForm.addEventListener('submit', (e) => {
   e.preventDefault();
