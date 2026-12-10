@@ -179,16 +179,15 @@ let catalogState = {
   furiganaByUser: { ...FALLBACK_DATA.furiganaByUser }
 };
 
-let editingOrderId = '';
-let activeItemCard = null;
-let remoteIssuerOrders = [];
-let issuerFetchSeq = 0;
-let keepCustomerOnNextSubmit = false;
-let lastSubmittedFingerprint = '';
-let lastSubmittedAtMs = 0;
-let lastPendingQueueRenderSignature = '';
-let catalogFetchSeq = 0;
-let reloadBtnResetTimer = null;
-
-const dropdownControllers = new Map();
-const itemCardDropdownMap = new WeakMap();
+let catalogState = {
+  makers: [...FALLBACK_DATA.makers],
+  issuers: [...FALLBACK_DATA.issuers],
+  deliveryRequests: [...FALLBACK_DATA.deliveryRequests],
+  orderSources: [...FALLBACK_DATA.orderSources],
+  productsByMaker: { ...FALLBACK_DATA.productsByMaker },
+  historyByProduct: { ...FALLBACK_DATA.historyByProduct },
+  rankedUsers: [...FALLBACK_DATA.rankedUsers],
+  customerOrders: [...FALLBACK_DATA.customerOrders],
+  contactsByUser: { ...FALLBACK_DATA.contactsByUser },
+  furiganaByUser: { ...FALLBACK_DATA.furiganaByUser }
+};
