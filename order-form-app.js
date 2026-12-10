@@ -4726,67 +4726,6 @@ orderForm.addEventListener('keydown', (e) => {
   e.preventDefault();
 });
 
-const submitConfirmBackdropEl = document.getElementById('submitConfirmBackdrop');
-const submitConfirmTitleEl = document.getElementById('submitConfirmTitle');
-const submitConfirmBodyEl = document.getElementById('submitConfirmBody');
-const submitConfirmCloseBtn = document.getElementById('submitConfirmCloseBtn');
-const submitConfirmCancelBtn = document.getElementById('submitConfirmCancelBtn');
-const submitConfirmDraftBtn = document.getElementById('submitConfirmDraftBtn');
-const submitConfirmOkBtn = document.getElementById('submitConfirmOkBtn');
-
-let pendingConfirmState = null;
-
-const STORAGE_KEY_PROVISIONAL_CHECK = 'tsubame_provisional_confirm_v1';
-
-function buildConfirmModalHtml_(payload, keepCustomer = false, provisionalSaved = false) {
-  const p = payload || {};
-  const modeNote = keepCustomer
-    ? '送信後に「ユーザー名・連絡先・現場・届け先」を維持して次の明細へ進みます。'
-    : '送信後にフォームを初期化します。';
-  const draftBadge = provisionalSaved
-    ? `<span style="display:inline-block;padding:2px 8px;border-radius:4px;background:#fef3c7;color:#92400e;font-weight:700;font-size:11px;margin-right:6px;">仮作成保存済み</span>`
-    : '';
-
-  return `
-    <div class="confirm-section">
-      <div class="sub" style="margin-bottom:8px;">
-        ${draftBadge}ID: <strong>${escapeHtml(p.orderId || '')}</strong> — ${escapeHtml(modeNote)}
-      </div>
-      ${buildTemplateSlipHtml_(p)}
-    </div>
-  `;
-}
-
-function saveProvisionalBeforeConfirm_(payload, { keepCustomer = false } = {}) {
-  if (!payload || typeof payload !== 'object') return null;
-
-  const provisionalPayload = Object.assign({}, payload, {
-    isProvisionalDraft: true,
-    仮作成: '仮',
-    処理ステータス: '仮作成確認中'
-  });
-
-  try {
-    localStorage.setItem(STORAGE_KEY_PROVISIONAL_CHECK, JSON.stringify({
-      savedAt: Date.now(),
-      keepCustomer: Boolean(keepCustomer),
-      payload: provisionalPayload
-    }));
-  } catch (e) {}
-
-  if (typeof saveBackupPayload === 'function') {
-    saveBackupPayload(provisionalPayload, 'provisional-before-confirm');
-  }
-
-  return provisionalPayload;
-}
-
-function clearProvisionalBeforeConfirm_() {
-  try {
-    localStorage.removeItem(STORAGE_KEY_PROVISIONAL_CHECK);
-  } catch (e) {}
-}
-
 function openSubmitConfirmModal_({ keepCustomer = false } = {}) {
   closeAllSuggestDropdowns();
   closeAllHelpBoxes();
@@ -4797,75 +4736,42 @@ function openSubmitConfirmModal_({ keepCustomer = false } = {}) {
 
   const targetOrderId = editingOrderId || generateClientOrderId();
   const targetMode = editingOrderId ? 'update' : 'create';
-  const rawPayload = buildPayload(targetOrderId, targetMode);
+  const payload = buildPayload(targetOrderId, targetMode);
 
-  // 通常送信・同じ顧客で次へのどちらでも、確認モーダルを開く前に仮作成データを退避保存
-  const provisionalPayload = saveProvisionalBeforeConfirm_(rawPayload, { keepCustomer });
+  if (typeof saveBackupPayload === 'function') {
+    saveBackupPayload(payload, 'before-confirm-page');
+  }
 
-  pendingConfirmState = {
+  const sessionData = {
+    createdAt: Date.now(),
+    returnUrl: window.location.href,
     keepCustomer: Boolean(keepCustomer),
     targetOrderId,
     targetMode,
-    basePayload: provisionalPayload || rawPayload
+    payload
   };
 
-  if (submitConfirmTitleEl) {
-    submitConfirmTitleEl.textContent = keepCustomer
-      ? '【仮作成確認】送信内容の確認（同じ顧客で次へ）'
-      : '【仮作成確認】送信内容の確認';
-  }
-  if (submitConfirmBodyEl) {
-    submitConfirmBodyEl.innerHTML = buildConfirmModalHtml_(
-      pendingConfirmState.basePayload,
-      keepCustomer,
-      true
-    );
-  }
-  if (submitConfirmOkBtn) {
-    submitConfirmOkBtn.textContent = keepCustomer
-      ? '仮作成を確認して送信（同じ顧客で次へ）'
-      : '仮作成を確認してフォーム送信';
-  }
-  if (submitConfirmBackdropEl) {
-    submitConfirmBackdropEl.classList.add('is-open');
-    submitConfirmBackdropEl.setAttribute('aria-hidden', 'false');
+  try {
+    localStorage.setItem(STORAGE_KEY_CONFIRM_SESSION, JSON.stringify(sessionData));
+    localStorage.removeItem(STORAGE_KEY_CONFIRM_RESULT);
+  } catch (err) {
+    setStatus('確認画面データの保存に失敗しました', 'error');
+    showToast('確認画面データの保存に失敗しました', 'error');
+    return;
   }
 
-  setStatus(`仮作成を確認用に保存しました（ID: ${targetOrderId}）— モーダルで内容を確認してください`, 'info');
+  setStatus(`仮受注書の確認画面へ移動します（ID: ${targetOrderId}）`, 'info');
+  window.location.href = CONFIRM_PAGE_URL;
 }
 
-function closeSubmitConfirmModal_() {
-  pendingConfirmState = null;
-  if (submitConfirmBackdropEl) {
-    submitConfirmBackdropEl.classList.remove('is-open');
-    submitConfirmBackdropEl.setAttribute('aria-hidden', 'true');
-  }
-}
+function executeConfirmedPayloadFromPage_(result) {
+  if (!result || !result.payload) return;
 
-function dispatchConfirmedOrderSubmit_({ asDraft = false } = {}) {
-  if (!pendingConfirmState) return;
-
-  const { keepCustomer, targetOrderId, targetMode, basePayload } = pendingConfirmState;
-  closeSubmitConfirmModal_();
-
-  const cleanBasePayload = Object.assign({}, basePayload);
-  delete cleanBasePayload.isProvisionalDraft;
-  if (!asDraft) {
-    delete cleanBasePayload['仮作成'];
-    delete cleanBasePayload['処理ステータス'];
-  }
-
-  const payload = asDraft
-    ? Object.assign({}, cleanBasePayload, {
-        isDraft: true,
-        仮作成: '仮',
-        処理ステータス: '仮作成'
-      })
-    : cleanBasePayload;
-
+  const { keepCustomer, targetOrderId, targetMode, payload, asDraft } = result;
   const gasUrl = getGasUrl();
   const fingerprint = buildSubmissionFingerprint(payload) + (asDraft ? '##DRAFT' : '##FINAL');
   const nowMs = Date.now();
+
   if (fingerprint && fingerprint === lastSubmittedFingerprint && (nowMs - lastSubmittedAtMs) < 15000) {
     const okDup = window.confirm(
       '直前とまったく同じ内容の注文が送信されています。\n重複送信しますか？'
@@ -4923,7 +4829,6 @@ function dispatchConfirmedOrderSubmit_({ asDraft = false } = {}) {
       await sendPayloadToGas(gasUrl, payload);
       removePendingQueueItem(targetOrderId);
       clearBackupPayload();
-      clearProvisionalBeforeConfirm_();
       saveRecentOrder(payload);
 
       const completedMsg = asDraft
@@ -4948,6 +4853,20 @@ function dispatchConfirmedOrderSubmit_({ asDraft = false } = {}) {
   })();
 }
 
+function consumeConfirmPageResultIfAny_() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY_CONFIRM_RESULT);
+    if (!raw) return;
+    localStorage.removeItem(STORAGE_KEY_CONFIRM_RESULT);
+    const result = JSON.parse(raw);
+    if (result && result.action === 'submit' && result.payload) {
+      executeConfirmedPayloadFromPage_(result);
+    } else if (result && result.action === 'back') {
+      setStatus('確認画面から戻りました。内容を修正できます。', 'info');
+    }
+  } catch (e) {}
+}
+
 orderForm.addEventListener('submit', (e) => {
   e.preventDefault();
   const shouldKeepCustomer = keepCustomerOnNextSubmit;
@@ -4959,30 +4878,6 @@ if (submitKeepCustomerBtn) {
   submitKeepCustomerBtn.addEventListener('click', () => {
     keepCustomerOnNextSubmit = true;
     openSubmitConfirmModal_({ keepCustomer: true });
-  });
-}
-
-if (submitConfirmCloseBtn) {
-  submitConfirmCloseBtn.addEventListener('click', closeSubmitConfirmModal_);
-}
-if (submitConfirmCancelBtn) {
-  submitConfirmCancelBtn.addEventListener('click', closeSubmitConfirmModal_);
-}
-if (submitConfirmBackdropEl) {
-  submitConfirmBackdropEl.addEventListener('click', (e) => {
-    if (e.target === submitConfirmBackdropEl) {
-      closeSubmitConfirmModal_();
-    }
-  });
-}
-if (submitConfirmOkBtn) {
-  submitConfirmOkBtn.addEventListener('click', () => {
-    dispatchConfirmedOrderSubmit_({ asDraft: false });
-  });
-}
-if (submitConfirmDraftBtn) {
-  submitConfirmDraftBtn.addEventListener('click', () => {
-    dispatchConfirmedOrderSubmit_({ asDraft: true });
   });
 }
 
@@ -5279,6 +5174,8 @@ function initStockCheckButtons() {
 
 initStockCheckButtons();
 
+
+
 const initialIssuer = restoreDeviceIssuer();
 initThumbNavFeature();
 initHistoryAutoAdvanceSetting();
@@ -5291,6 +5188,7 @@ syncDirectDeliveryVisibility({ clearWhenHidden: false });
 refreshGlobalSuggestions();
 renderRecentOrderSelect();
 renderCustomerHistoryLookup();
+consumeConfirmPageResultIfAny_();
 if (initialIssuer) {
   fetchOrdersByIssuerFromGas(initialIssuer);
 }
