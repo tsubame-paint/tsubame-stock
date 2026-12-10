@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>仮受注書 内容確認 — つばめ塗料店</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #cbd5e1;
+      --accent: #0f766e;
+      --accent-hover: #115e59;
+      --draft: #1d4ed8;
+      --draft-hover: #1e40af;
+      --warn-bg: #fffbeb;
+      --warn-border: #fcd34d;
+      --warn-text: #92400e;
+      --danger-bg: #fef2f2;
+      --danger-border: #fecaca;
+      --danger-text: #991b1b;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 16px 14px 96px;
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    .container {
+      max-width: 900px;
+      margin: 0 auto;
+    }
+
+    .page-header {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+      margin-bottom: 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .page-title {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 700;
+    }
+
+    .meta-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      font-size: 12px;
+    }
+
+    .badge {
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: #e2e8f0;
+      color: #1e293b;
+      font-weight: 600;
+    }
+
+    .badge.is-update {
+      background: #fef3c7;
+      color: #92400e;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+      margin-bottom: 14px;
+    }
+
+    .card-title {
+      margin: 0 0 10px;
+      font-size: 14px;
+      font-weight: 700;
+      color: #1e293b;
+      border-bottom: 1px solid #e2e8f0;
+      padding-bottom: 6px;
+    }
+
+    .info-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px 16px;
+      font-size: 13px;
+    }
+
+    .info-row {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      padding: 4px 0;
+      border-bottom: 1px dashed #f1f5f9;
+    }
+
+    .info-row.is-full {
+      grid-column: 1 / -1;
+    }
+
+    .info-label {
+      font-size: 11px;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .info-value {
+      font-size: 13px;
+      color: var(--text);
+      font-weight: 600;
+      word-break: break-word;
+      white-space: pre-wrap;
+    }
+
+    .info-value.is-empty {
+      color: #94a3b8;
+      font-weight: 400;
+    }
+
+    .stock-pill {
+      display: inline-block;
+      padding: 2px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .stock-pill.is-in {
+      background: #dcfce7;
+      color: #166534;
+    }
+
+    .stock-pill.is-out {
+      background: #fee2e2;
+      color: #991b1b;
+    }
+
+    .item-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .item-box {
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 10px 12px;
+      background: #f8fafc;
+    }
+
+    .item-box-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #334155;
+    }
+
+    .item-specs {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+      gap: 6px 12px;
+      font-size: 12px;
+    }
+
+    .spec-item {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .spec-label {
+      font-size: 10px;
+      color: var(--muted);
+    }
+
+    .spec-val {
+      font-weight: 600;
+      color: var(--text);
+      word-break: break-word;
+    }
+
+    .notice-box {
+      padding: 12px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      margin-bottom: 14px;
+    }
+
+    .notice-box.is-warn {
+      background: var(--warn-bg);
+      border: 1px solid var(--warn-border);
+      color: var(--warn-text);
+    }
+
+    .notice-box.is-error {
+      background: var(--danger-bg);
+      border: 1px solid var(--danger-border);
+      color: var(--danger-text);
+    }
+
+    .bottom-bar {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(255, 255, 255, 0.96);
+      backdrop-filter: blur(8px);
+      border-top: 1px solid var(--border);
+      padding: 10px 14px;
+      z-index: 100;
+      box-shadow: 0 -4px 14px rgba(15, 23, 42, 0.08);
+    }
+
+    .bottom-bar-inner {
+      max-width: 900px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .btn-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-left: auto;
+    }
+
+    button {
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      border-radius: 8px;
+      padding: 9px 14px;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: background-color 0.15s ease, opacity 0.15s ease;
+    }
+
+    button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .btn-back {
+      background: #ffffff;
+      color: #334155;
+      border-color: var(--border);
+    }
+
+    .btn-back:hover:not(:disabled) {
+      background: #f1f5f9;
+    }
+
+    .btn-draft {
+      background: var(--draft);
+      color: #ffffff;
+    }
+
+    .btn-draft:hover:not(:disabled) {
+      background: var(--draft-hover);
+    }
+
+    .btn-submit {
+      background: var(--accent);
+      color: #ffffff;
+    }
+
+    .btn-submit:hover:not(:disabled) {
+      background: var(--accent-hover);
+    }
+
+    @media (max-width: 640px) {
+      .info-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .bottom-bar-inner {
+        flex-direction: column;
+        align-items: stretch;
+      }
+
+      .btn-group {
+        margin-left: 0;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+      }
+
+      .btn-group .btn-submit {
+        grid-column: 1 / -1;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="page-header">
+      <div>
+        <h1 class="page-title">仮受注書 内容確認</h1>
+      </div>
+      <div class="meta-badges" id="metaBadges"></div>
+    </header>
+
+    <div id="alertArea"></div>
+
+    <section class="card" id="basicCard" style="display:none;">
+      <h2 class="card-title">基本情報・納品条件</h2>
+      <div class="info-grid" id="basicGrid"></div>
+    </section>
+
+    <section class="card" id="directCard" style="display:none;">
+      <h2 class="card-title">直送先情報</h2>
+      <div class="info-grid" id="directGrid"></div>
+    </section>
+
+    <section class="card" id="itemsCard" style="display:none;">
+      <h2 class="card-title" id="itemsCardTitle">注文明細</h2>
+      <div class="item-list" id="itemsList"></div>
+    </section>
+  </div>
+
+  <div class="bottom-bar">
+    <div class="bottom-bar-inner">
+      <button type="button" class="btn-back" id="backBtn">← 戻って修正</button>
+      <div class="btn-group">
+        <button type="button" class="btn-draft" id="draftSubmitBtn" disabled>仮作成として送信</button>
+        <button type="button" class="btn-submit" id="finalSubmitBtn" disabled>確定送信</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY_CONFIRM_SESSION = 'tsubame_confirm_session_v1';
+      const STORAGE_KEY_CONFIRM_RESULT = 'tsubame_confirm_result_v1';
+      const DEFAULT_RETURN_URL = './order-sheet-v2.html';
+      const MAX_ITEMS = 20;
+      const ITEM_FIELDS = ['メーカー', '品名', '詳細', '艶', '色', '容量', '数量', '単位', '摘要'];
+
+      const metaBadgesEl = document.getElementById('metaBadges');
+      const alertAreaEl = document.getElementById('alertArea');
+      const basicCardEl = document.getElementById('basicCard');
+      const basicGridEl = document.getElementById('basicGrid');
+      const directCardEl = document.getElementById('directCard');
+      const directGridEl = document.getElementById('directGrid');
+      const itemsCardEl = document.getElementById('itemsCard');
+      const itemsCardTitleEl = document.getElementById('itemsCardTitle');
+      const itemsListEl = document.getElementById('itemsList');
+
+      const backBtn = document.getElementById('backBtn');
+      const draftSubmitBtn = document.getElementById('draftSubmitBtn');
+      const finalSubmitBtn = document.getElementById('finalSubmitBtn');
+
+      let sessionData = null;
+      let isNavigating = false;
+
+      function escapeHtml(str) {
+        return String(str ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function getReturnUrl() {
+        const raw = sessionData && sessionData.returnUrl ? String(sessionData.returnUrl).trim() : '';
+        if (!raw) return DEFAULT_RETURN_URL;
+        try {
+          const u = new URL(raw, window.location.href);
+          if (u.origin === window.location.origin) {
+            return u.href;
+          }
+        } catch (e) {}
+        return DEFAULT_RETURN_URL;
+      }
+
+      function navigateBackWithAction(action, asDraft = false) {
+        if (isNavigating) return;
+        isNavigating = true;
+        backBtn.disabled = true;
+        draftSubmitBtn.disabled = true;
+        finalSubmitBtn.disabled = true;
+
+        try {
+          if (action === 'submit' && sessionData && sessionData.payload) {
+            const resultObj = {
+              action: 'submit',
+              asDraft: Boolean(asDraft),
+              keepCustomer: Boolean(sessionData.keepCustomer),
+              targetOrderId: sessionData.targetOrderId || sessionData.payload.orderId || '',
+              targetMode: sessionData.targetMode || sessionData.payload.mode || 'create',
+              payload: sessionData.payload,
+              confirmedAt: Date.now()
+            };
+            localStorage.setItem(STORAGE_KEY_CONFIRM_RESULT, JSON.stringify(resultObj));
+            localStorage.removeItem(STORAGE_KEY_CONFIRM_SESSION);
+          } else {
+            localStorage.setItem(STORAGE_KEY_CONFIRM_RESULT, JSON.stringify({
+              action: 'back',
+              returnedAt: Date.now()
+            }));
+          }
+        } catch (e) {}
+
+        window.location.href = getReturnUrl();
+      }
+
+      function renderAlert(type, message) {
+        alertAreaEl.innerHTML = `
+          <div class="notice-box is-${escapeHtml(type)}">
+            ${escapeHtml(message)}
+          </div>
+        `;
+      }
+
+      function appendInfoRow(gridEl, label, value, { full = false, isStock = false } = {}) {
+        const div = document.createElement('div');
+        div.className = 'info-row' + (full ? ' is-full' : '');
+
+        const labelDiv = document.createElement('div');
+        labelDiv.className = 'info-label';
+        labelDiv.textContent = label;
+
+        const valDiv = document.createElement('div');
+        const cleanVal = String(value ?? '').trim();
+
+        if (isStock && cleanVal) {
+          const pill = document.createElement('span');
+          pill.className = 'stock-pill ' + (cleanVal === '在庫なし' ? 'is-out' : 'is-in');
+          pill.textContent = cleanVal;
+          valDiv.className = 'info-value';
+          valDiv.appendChild(pill);
+        } else if (cleanVal) {
+          valDiv.className = 'info-value';
+          valDiv.textContent = cleanVal;
+        } else {
+          valDiv.className = 'info-value is-empty';
+          valDiv.textContent = '（未入力）';
+        }
+
+        div.appendChild(labelDiv);
+        div.appendChild(valDiv);
+        gridEl.appendChild(div);
+      }
+
+      function extractItemsFromPayload(payload) {
+        const list = [];
+        for (let i = 1; i <= MAX_ITEMS; i++) {
+          const row = {};
+          let hasAny = false;
+          ITEM_FIELDS.forEach((f) => {
+            const v = String(payload[`${f}${i}`] ?? '').trim();
+            row[f] = v;
+            if (v) hasAny = true;
+          });
+          if (hasAny) {
+            list.push({ index: i, ...row });
+          }
+        }
+        return list;
+      }
+
+      function renderSession() {
+        let raw = '';
+        try {
+          raw = localStorage.getItem(STORAGE_KEY_CONFIRM_SESSION) || '';
+        } catch (e) {
+          raw = '';
+        }
+
+        if (!raw) {
+          renderAlert('error', '確認対象のデータが見つかりませんでした。「戻って修正」から入力画面へ戻ってください。');
+          return;
+        }
+
+        try {
+          sessionData = JSON.parse(raw);
+        } catch (e) {
+          sessionData = null;
+        }
+
+        if (!sessionData || !sessionData.payload || typeof sessionData.payload !== 'object') {
+          renderAlert('error', '確認データの読み込みに失敗しました。「戻って修正」から入力画面へ戻ってください。');
+          return;
+        }
+
+        const p = sessionData.payload;
+        const mode = sessionData.targetMode || p.mode || 'create';
+        const orderId = sessionData.targetOrderId || p.orderId || '';
+
+        metaBadgesEl.innerHTML = '';
+        const modeBadge = document.createElement('span');
+        modeBadge.className = 'badge' + (mode === 'update' ? ' is-update' : '');
+        modeBadge.textContent = mode === 'update' ? '変更（上書き）' : '新規作成';
+        metaBadgesEl.appendChild(modeBadge);
+
+        if (orderId) {
+          const idBadge = document.createElement('span');
+          idBadge.className = 'badge';
+          idBadge.textContent = `ID: ${orderId}`;
+          metaBadgesEl.appendChild(idBadge);
+        }
+
+        if (sessionData.keepCustomer) {
+          const keepBadge = document.createElement('span');
+          keepBadge.className = 'badge';
+          keepBadge.textContent = '送信後ユーザー維持';
+          metaBadgesEl.appendChild(keepBadge);
+        }
+
+        basicGridEl.innerHTML = '';
+        appendInfoRow(basicGridEl, '在庫確認', p['在庫確認'], { isStock: true });
+        appendInfoRow(basicGridEl, '発行者', p['発行者']);
+        appendInfoRow(basicGridEl, 'ユーザー名', p['ユーザー名']);
+        appendInfoRow(basicGridEl, '担当者', p['担当者']);
+        appendInfoRow(basicGridEl, '電話番号', p['電話番号']);
+        appendInfoRow(basicGridEl, '現場名', p['現場名']);
+        appendInfoRow(basicGridEl, '現場住所', p['現場住所'], { full: true });
+        appendInfoRow(basicGridEl, '希望納期', p['希望納期']);
+        appendInfoRow(basicGridEl, '納期時間帯', p['納期時間帯']);
+        appendInfoRow(basicGridEl, '届け先', p['届け先']);
+        appendInfoRow(basicGridEl, '配達依頼', p['配達依頼']);
+        appendInfoRow(basicGridEl, '発注先', p['発注先']);
+        appendInfoRow(basicGridEl, '備考（etc.）', p['etc.'], { full: true });
+        basicCardEl.style.display = 'block';
+
+        const isDirect = String(p['届け先'] || '').trim() === '直送';
+        const hasDirectVals = Boolean(
+          String(p['直送先名称'] || '').trim() ||
+          String(p['直送住所'] || '').trim() ||
+          String(p['直送先電話番号'] || '').trim()
+        );
+        if (isDirect || hasDirectVals) {
+          directGridEl.innerHTML = '';
+          appendInfoRow(directGridEl, '直送先名称', p['直送先名称']);
+          appendInfoRow(directGridEl, '直送先電話番号', p['直送先電話番号']);
+          appendInfoRow(directGridEl, '直送住所', p['直送住所'], { full: true });
+          directCardEl.style.display = 'block';
+        } else {
+          directCardEl.style.display = 'none';
+        }
+
+        const items = extractItemsFromPayload(p);
+        itemsListEl.innerHTML = '';
+        itemsCardTitleEl.textContent = `注文明細（${items.length}件）`;
+
+        if (items.length === 0) {
+          itemsListEl.innerHTML = '<div class="notice-box is-warn">明細が入力されていません。</div>';
+        } else {
+          items.forEach((item, idx) => {
+            const box = document.createElement('div');
+            box.className = 'item-box';
+
+            const head = document.createElement('div');
+            head.className = 'item-box-head';
+            const qtyUnit = [item['数量'], item['単位']].filter(Boolean).join('');
+            head.innerHTML = `
+              <span>明細 ${idx + 1}</span>
+              <span>${escapeHtml(qtyUnit || '')}</span>
+            `;
+            box.appendChild(head);
+
+            const specs = document.createElement('div');
+            specs.className = 'item-specs';
+            ITEM_FIELDS.forEach((field) => {
+              const val = item[field];
+              if (!val) return;
+              const sDiv = document.createElement('div');
+              sDiv.className = 'spec-item';
+              sDiv.innerHTML = `
+                <span class="spec-label">${escapeHtml(field)}</span>
+                <span class="spec-val">${escapeHtml(val)}</span>
+              `;
+              specs.appendChild(sDiv);
+            });
+            box.appendChild(specs);
+            itemsListEl.appendChild(box);
+          });
+        }
+        itemsCardEl.style.display = 'block';
+
+        draftSubmitBtn.disabled = false;
+        finalSubmitBtn.disabled = false;
+      }
+
+      backBtn.addEventListener('click', () => {
+        navigateBackWithAction('back', false);
+      });
+
+      draftSubmitBtn.addEventListener('click', () => {
+        navigateBackWithAction('submit', true);
+      });
+
+      finalSubmitBtn.addEventListener('click', () => {
+        navigateBackWithAction('submit', false);
+      });
+
+      renderSession();
+    })();
+  </script>
+</body>
+</html>
