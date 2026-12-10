@@ -5225,7 +5225,6 @@ function consumeConfirmPageResultIfAny_() {
 }
 
 orderForm.addEventListener('submit', (e) => {
-orderForm.addEventListener('submit', (e) => {
   e.preventDefault();
   const shouldKeepCustomer = keepCustomerOnNextSubmit;
   keepCustomerOnNextSubmit = false;
