@@ -4755,8 +4755,10 @@ function openSubmitConfirmModal_({ keepCustomer = false } = {}) {
     localStorage.setItem(STORAGE_KEY_CONFIRM_SESSION, JSON.stringify(sessionData));
     localStorage.removeItem(STORAGE_KEY_CONFIRM_RESULT);
   } catch (err) {
-    setStatus('確認画面データの保存に失敗しました', 'error');
-    showToast('確認画面データの保存に失敗しました', 'error');
+    console.error('openSubmitConfirmModal_ save error:', err);
+    const errDetail = err && err.message ? err.message : String(err || '不明なエラー');
+    setStatus(`確認画面データの保存に失敗しました（${errDetail}）`, 'error');
+    showToast(`確認画面データの保存に失敗しました（${errDetail}）`, 'error');
     return;
   }
 
