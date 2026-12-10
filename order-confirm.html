@@ -3,14 +3,15 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>仮受注書 内容確認 — つばめ塗料店</title>
+  <title>熊谷 発注兼受注書（内容確認）— つばめ塗料店</title>
   <style>
     :root {
-      --bg: #f1f5f9;
-      --card: #ffffff;
+      --bg: #eef2f6;
+      --paper: #ffffff;
       --text: #0f172a;
       --muted: #64748b;
-      --border: #cbd5e1;
+      --line: #1e293b;
+      --subline: #94a3b8;
       --accent: #0f766e;
       --accent-hover: #115e59;
       --draft: #1d4ed8;
@@ -33,31 +34,21 @@
       font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Yu Gothic", Meiryo, sans-serif;
       background: var(--bg);
       color: var(--text);
-      line-height: 1.5;
+      line-height: 1.4;
     }
 
     .container {
-      max-width: 900px;
+      max-width: 1080px;
       margin: 0 auto;
     }
 
-    .page-header {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 14px 16px;
-      margin-bottom: 14px;
+    .top-meta-bar {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
-    }
-
-    .page-title {
-      margin: 0;
-      font-size: 18px;
-      font-weight: 700;
+      gap: 8px;
+      margin-bottom: 10px;
     }
 
     .meta-badges {
@@ -72,7 +63,7 @@
       border-radius: 999px;
       background: #e2e8f0;
       color: #1e293b;
-      font-weight: 600;
+      font-weight: 700;
     }
 
     .badge.is-update {
@@ -80,123 +71,237 @@
       color: #92400e;
     }
 
-    .card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 14px 16px;
-      margin-bottom: 14px;
+    .badge.is-in {
+      background: #dcfce7;
+      color: #166534;
     }
 
-    .card-title {
-      margin: 0 0 10px;
+    .badge.is-out {
+      background: #fee2e2;
+      color: #991b1b;
+    }
+
+    .sheet-scroll-wrap {
+      width: 100%;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      background: var(--paper);
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+      padding: 12px;
+    }
+
+    .voucher-sheet {
+      width: 100%;
+      min-width: 820px;
+      border-collapse: collapse;
+      table-layout: fixed;
+      background: var(--paper);
+      color: var(--text);
+      border: 2px solid var(--line);
+    }
+
+    .voucher-sheet th,
+    .voucher-sheet td {
+      border: 1px solid var(--line);
+      padding: 5px 7px;
+      vertical-align: middle;
+      overflow-wrap: anywhere;
+    }
+
+    .voucher-dt-cell {
+      font-size: 15px;
+      font-weight: 700;
+      text-align: left;
+      padding: 4px 8px;
+      border-bottom: none !important;
+      border-right: none !important;
+    }
+
+    .voucher-title-cell {
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-align: left;
+      padding: 4px 12px 10px 18px;
+      border-top: none !important;
+      border-right: none !important;
+    }
+
+    .voucher-title-gap {
+      display: inline-block;
+      width: 36px;
+    }
+
+    .voucher-subhead {
+      background: #f8fafc;
+      font-size: 13px;
+      font-weight: 700;
+      text-align: center;
+      white-space: nowrap;
+    }
+
+    .voucher-top-val {
       font-size: 14px;
       font-weight: 700;
-      color: #1e293b;
-      border-bottom: 1px solid #e2e8f0;
-      padding-bottom: 6px;
+      text-align: center;
+      height: 36px;
     }
 
-    .info-grid {
+    .voucher-customer-cell {
+      border-top: 1px solid var(--line) !important;
+      border-right: 1px solid var(--line) !important;
+      padding: 8px 12px 12px 12px;
+      vertical-align: top !important;
+    }
+
+    .voucher-code-line {
+      font-size: 13px;
+      color: #334155;
+      margin-bottom: 6px;
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .voucher-user-line {
+      text-align: center;
+      font-size: 26px;
+      font-weight: 700;
+      padding: 4px 8px;
+      line-height: 1.25;
+    }
+
+    .voucher-user-sama {
+      font-size: 18px;
+      font-weight: 700;
+      margin-left: 16px;
+    }
+
+    .voucher-item-head th {
+      background: #f1f5f9;
+      font-size: 13px;
+      font-weight: 700;
+      text-align: center;
+      padding: 6px 6px;
+      border-top: 2px solid var(--line);
+      border-bottom: 2px solid var(--line);
+    }
+
+    .voucher-item-row td {
+      height: 54px;
+      font-size: 13px;
+      line-height: 1.35;
+    }
+
+    .cell-center {
+      text-align: center;
+    }
+
+    .cell-maker {
+      text-align: center;
+      font-weight: 600;
+    }
+
+    .cell-product {
+      font-weight: 600;
+    }
+
+    .cell-detail-tag {
+      margin-left: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #1e3a8a;
+    }
+
+    .cell-qty-unit {
+      text-align: center;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .cell-shikirii {
+      text-align: center;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .shikirii-dash {
+      display: inline-block;
+      width: 72%;
+      border-bottom: 1px dashed var(--subline);
+      height: 1px;
+      vertical-align: middle;
+    }
+
+    .cell-remark {
+      font-size: 12.5px;
+    }
+
+    .voucher-etc-row td {
+      height: 62px;
+      vertical-align: top;
+      padding: 8px 10px;
+    }
+
+    .voucher-etc-label {
+      text-align: center;
+      vertical-align: middle !important;
+      font-size: 15px;
+      font-weight: 700;
+      background: #f8fafc;
+    }
+
+    .voucher-etc-main {
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .voucher-etc-request {
+      text-align: right;
+      vertical-align: bottom !important;
+      font-size: 16px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .direct-sub-card {
+      margin-top: 12px;
+      background: var(--paper);
+      border: 1px solid #93c5fd;
+      border-radius: 8px;
+      padding: 10px 14px;
+    }
+
+    .direct-sub-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: #1e40af;
+      margin-bottom: 6px;
+    }
+
+    .direct-sub-grid {
       display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 8px 16px;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px 14px;
       font-size: 13px;
     }
 
-    .info-row {
-      display: flex;
-      flex-direction: column;
-      gap: 2px;
-      padding: 4px 0;
-      border-bottom: 1px dashed #f1f5f9;
-    }
-
-    .info-row.is-full {
-      grid-column: 1 / -1;
-    }
-
-    .info-label {
+    .direct-sub-label {
       font-size: 11px;
       color: var(--muted);
       font-weight: 600;
     }
 
-    .info-value {
-      font-size: 13px;
-      color: var(--text);
-      font-weight: 600;
+    .direct-sub-val {
+      font-weight: 700;
       word-break: break-word;
-      white-space: pre-wrap;
     }
 
-    .info-value.is-empty {
+    .muted-empty {
       color: #94a3b8;
       font-weight: 400;
-    }
-
-    .stock-pill {
-      display: inline-block;
-      padding: 2px 10px;
-      border-radius: 999px;
-      font-size: 12px;
-      font-weight: 700;
-    }
-
-    .stock-pill.is-in {
-      background: #dcfce7;
-      color: #166534;
-    }
-
-    .stock-pill.is-out {
-      background: #fee2e2;
-      color: #991b1b;
-    }
-
-    .item-list {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-
-    .item-box {
-      border: 1px solid #e2e8f0;
-      border-radius: 8px;
-      padding: 10px 12px;
-      background: #f8fafc;
-    }
-
-    .item-box-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 6px;
-      font-size: 12px;
-      font-weight: 700;
-      color: #334155;
-    }
-
-    .item-specs {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-      gap: 6px 12px;
-      font-size: 12px;
-    }
-
-    .spec-item {
-      display: flex;
-      flex-direction: column;
-    }
-
-    .spec-label {
-      font-size: 10px;
-      color: var(--muted);
-    }
-
-    .spec-val {
-      font-weight: 600;
-      color: var(--text);
-      word-break: break-word;
     }
 
     .notice-box {
@@ -225,14 +330,14 @@
       bottom: 0;
       background: rgba(255, 255, 255, 0.96);
       backdrop-filter: blur(8px);
-      border-top: 1px solid var(--border);
+      border-top: 1px solid #cbd5e1;
       padding: 10px 14px;
       z-index: 100;
       box-shadow: 0 -4px 14px rgba(15, 23, 42, 0.08);
     }
 
     .bottom-bar-inner {
-      max-width: 900px;
+      max-width: 1080px;
       margin: 0 auto;
       display: flex;
       flex-wrap: wrap;
@@ -267,7 +372,7 @@
     .btn-back {
       background: #ffffff;
       color: #334155;
-      border-color: var(--border);
+      border-color: #cbd5e1;
     }
 
     .btn-back:hover:not(:disabled) {
@@ -293,7 +398,7 @@
     }
 
     @media (max-width: 640px) {
-      .info-grid {
+      .direct-sub-grid {
         grid-template-columns: 1fr;
       }
 
@@ -316,28 +421,89 @@
 </head>
 <body>
   <div class="container">
-    <header class="page-header">
-      <div>
-        <h1 class="page-title">仮受注書 内容確認</h1>
-      </div>
+    <div class="top-meta-bar">
       <div class="meta-badges" id="metaBadges"></div>
-    </header>
+    </div>
 
     <div id="alertArea"></div>
 
-    <section class="card" id="basicCard" style="display:none;">
-      <h2 class="card-title">基本情報・納品条件</h2>
-      <div class="info-grid" id="basicGrid"></div>
-    </section>
+    <div class="sheet-scroll-wrap" id="sheetWrap" style="display:none;">
+      <table class="voucher-sheet" aria-label="熊谷 発注兼受注書">
+        <colgroup>
+          <col style="width: 11%;" />
+          <col style="width: 24%;" />
+          <col style="width: 13%;" />
+          <col style="width: 11%;" />
+          <col style="width: 10%;" />
+          <col style="width: 9%;" />
+          <col style="width: 10%;" />
+          <col style="width: 12%;" />
+        </colgroup>
+        <tbody>
+          <tr>
+            <td colspan="4" class="voucher-dt-cell" id="voucherDateTime"></td>
+            <th class="voucher-subhead">入力者</th>
+            <th class="voucher-subhead">発行者</th>
+            <th class="voucher-subhead">点検者</th>
+            <th class="voucher-subhead">発注印</th>
+          </tr>
+          <tr>
+            <td colspan="4" rowspan="3" class="voucher-title-cell">
+              <div>熊谷<span class="voucher-title-gap"></span>発注兼受注書</div>
+            </td>
+            <td class="voucher-top-val" id="vInputter"></td>
+            <td class="voucher-top-val" id="vIssuer"></td>
+            <td class="voucher-top-val" id="vChecker"></td>
+            <td class="voucher-top-val" id="vOrderStamp"></td>
+          </tr>
+          <tr>
+            <th class="voucher-subhead">納 期</th>
+            <td class="voucher-top-val" id="vDeliveryDate"></td>
+            <th class="voucher-subhead">入荷予定日</th>
+            <td class="voucher-top-val" id="vArrivalDate"></td>
+          </tr>
+          <tr>
+            <th class="voucher-subhead">届け先</th>
+            <td class="voucher-top-val" id="vDestination"></td>
+            <th class="voucher-subhead">発注先</th>
+            <td class="voucher-top-val" id="vOrderSource"></td>
+          </tr>
+          <tr>
+            <td colspan="8" class="voucher-customer-cell">
+              <div class="voucher-code-line">
+                <span id="vCustomerCode">コード </span>
+                <span id="vClosingInfo">〆 </span>
+              </div>
+              <div class="voucher-user-line">
+                <span id="vUserName"></span><span class="voucher-user-sama">様</span>
+              </div>
+            </td>
+          </tr>
+          <tr class="voucher-item-head">
+            <th>メーカー</th>
+            <th>商 品 名《艶》</th>
+            <th>色</th>
+            <th>容 量</th>
+            <th>数 量</th>
+            <th>単 価</th>
+            <th>仕切り</th>
+            <th>摘 要</th>
+          </tr>
+        </tbody>
+        <tbody id="voucherItemsBody"></tbody>
+        <tbody>
+          <tr class="voucher-etc-row">
+            <td class="voucher-etc-label">etc</td>
+            <td colspan="5" class="voucher-etc-main" id="vEtcMain"></td>
+            <td colspan="2" class="voucher-etc-request" id="vDeliveryRequest"></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
 
-    <section class="card" id="directCard" style="display:none;">
-      <h2 class="card-title">直送先情報</h2>
-      <div class="info-grid" id="directGrid"></div>
-    </section>
-
-    <section class="card" id="itemsCard" style="display:none;">
-      <h2 class="card-title" id="itemsCardTitle">注文明細</h2>
-      <div class="item-list" id="itemsList"></div>
+    <section class="direct-sub-card" id="directCard" style="display:none;">
+      <div class="direct-sub-title">直送先情報</div>
+      <div class="direct-sub-grid" id="directGrid"></div>
     </section>
   </div>
 
@@ -356,18 +522,25 @@
       const STORAGE_KEY_CONFIRM_SESSION = 'tsubame_confirm_session_v1';
       const STORAGE_KEY_CONFIRM_RESULT = 'tsubame_confirm_result_v1';
       const DEFAULT_RETURN_URL = './order-form-draft.html';
-      const MAX_ITEMS = 20;
+      const MAX_ITEMS = 6;
       const ITEM_FIELDS = ['メーカー', '品名', '詳細', '艶', '色', '容量', '数量', '単位', '摘要'];
 
       const metaBadgesEl = document.getElementById('metaBadges');
       const alertAreaEl = document.getElementById('alertArea');
-      const basicCardEl = document.getElementById('basicCard');
-      const basicGridEl = document.getElementById('basicGrid');
+      const sheetWrapEl = document.getElementById('sheetWrap');
       const directCardEl = document.getElementById('directCard');
       const directGridEl = document.getElementById('directGrid');
-      const itemsCardEl = document.getElementById('itemsCard');
-      const itemsCardTitleEl = document.getElementById('itemsCardTitle');
-      const itemsListEl = document.getElementById('itemsList');
+      const voucherItemsBodyEl = document.getElementById('voucherItemsBody');
+
+      const voucherDateTimeEl = document.getElementById('voucherDateTime');
+      const vIssuerEl = document.getElementById('vIssuer');
+      const vDeliveryDateEl = document.getElementById('vDeliveryDate');
+      const vDestinationEl = document.getElementById('vDestination');
+      const vOrderSourceEl = document.getElementById('vOrderSource');
+      const vCustomerCodeEl = document.getElementById('vCustomerCode');
+      const vUserNameEl = document.getElementById('vUserName');
+      const vEtcMainEl = document.getElementById('vEtcMain');
+      const vDeliveryRequestEl = document.getElementById('vDeliveryRequest');
 
       const backBtn = document.getElementById('backBtn');
       const draftSubmitBtn = document.getElementById('draftSubmitBtn');
@@ -383,6 +556,31 @@
           .replace(/>/g, '&gt;')
           .replace(/"/g, '&quot;')
           .replace(/'/g, '&#39;');
+      }
+
+      function formatWarekiNow(dateObj = new Date()) {
+        const y = dateObj.getFullYear();
+        const m = dateObj.getMonth() + 1;
+        const d = dateObj.getDate();
+        const weekdays = ['日', '月', '火', '水', '木', '金', '土'];
+        const w = weekdays[dateObj.getDay()];
+        const hour24 = dateObj.getHours();
+        const ampm = hour24 < 12 ? 'AM' : 'PM';
+        const hour12 = hour24 % 12 === 0 ? 12 : hour24 % 12;
+        const min = String(dateObj.getMinutes()).padStart(2, '0');
+        const reiwaYear = y - 2018;
+        const eraLabel = reiwaYear >= 1 ? `令和${reiwaYear}年` : `${y}年`;
+        return `${eraLabel}${m}月${d}日(${w}) ${ampm}${hour12}:${min}`;
+      }
+
+      function formatShortDeliveryDate(rawDate) {
+        const s = String(rawDate || '').trim();
+        if (!s) return '';
+        const m = s.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})$/);
+        if (m) {
+          return `${Number(m[2])}/${Number(m[3])}`;
+        }
+        return s;
       }
 
       function getReturnUrl() {
@@ -406,13 +604,17 @@
 
         try {
           if (action === 'submit' && sessionData && sessionData.payload) {
+            const payloadToSave = {
+              ...sessionData.payload,
+              ...(asDraft ? { isDraft: true } : {})
+            };
             const resultObj = {
               action: 'submit',
               asDraft: Boolean(asDraft),
               keepCustomer: Boolean(sessionData.keepCustomer),
-              targetOrderId: sessionData.targetOrderId || sessionData.payload.orderId || '',
-              targetMode: sessionData.targetMode || sessionData.payload.mode || 'create',
-              payload: sessionData.payload,
+              targetOrderId: sessionData.targetOrderId || payloadToSave.orderId || '',
+              targetMode: sessionData.targetMode || payloadToSave.mode || 'create',
+              payload: payloadToSave,
               confirmedAt: Date.now()
             };
             localStorage.setItem(STORAGE_KEY_CONFIRM_RESULT, JSON.stringify(resultObj));
@@ -436,51 +638,16 @@
         `;
       }
 
-      function appendInfoRow(gridEl, label, value, { full = false, isStock = false } = {}) {
-        const div = document.createElement('div');
-        div.className = 'info-row' + (full ? ' is-full' : '');
-
-        const labelDiv = document.createElement('div');
-        labelDiv.className = 'info-label';
-        labelDiv.textContent = label;
-
-        const valDiv = document.createElement('div');
-        const cleanVal = String(value ?? '').trim();
-
-        if (isStock && cleanVal) {
-          const pill = document.createElement('span');
-          pill.className = 'stock-pill ' + (cleanVal === '在庫なし' ? 'is-out' : 'is-in');
-          pill.textContent = cleanVal;
-          valDiv.className = 'info-value';
-          valDiv.appendChild(pill);
-        } else if (cleanVal) {
-          valDiv.className = 'info-value';
-          valDiv.textContent = cleanVal;
-        } else {
-          valDiv.className = 'info-value is-empty';
-          valDiv.textContent = '（未入力）';
-        }
-
-        div.appendChild(labelDiv);
-        div.appendChild(valDiv);
-        gridEl.appendChild(div);
-      }
-
-      function extractItemsFromPayload(payload) {
-        const list = [];
+      function extractSixRowsFromPayload(payload) {
+        const rows = [];
         for (let i = 1; i <= MAX_ITEMS; i++) {
           const row = {};
-          let hasAny = false;
           ITEM_FIELDS.forEach((f) => {
-            const v = String(payload[`${f}${i}`] ?? '').trim();
-            row[f] = v;
-            if (v) hasAny = true;
+            row[f] = String(payload[`${f}${i}`] ?? '').trim();
           });
-          if (hasAny) {
-            list.push({ index: i, ...row });
-          }
+          rows.push(row);
         }
-        return list;
+        return rows;
       }
 
       function renderSession() {
@@ -510,12 +677,20 @@
         const p = sessionData.payload;
         const mode = sessionData.targetMode || p.mode || 'create';
         const orderId = sessionData.targetOrderId || p.orderId || '';
+        const stockVal = String(p['在庫確認'] || '').trim();
 
         metaBadgesEl.innerHTML = '';
         const modeBadge = document.createElement('span');
         modeBadge.className = 'badge' + (mode === 'update' ? ' is-update' : '');
         modeBadge.textContent = mode === 'update' ? '変更（上書き）' : '新規作成';
         metaBadgesEl.appendChild(modeBadge);
+
+        if (stockVal) {
+          const stockBadge = document.createElement('span');
+          stockBadge.className = 'badge ' + (stockVal === '在庫なし' ? 'is-out' : 'is-in');
+          stockBadge.textContent = `在庫確認: ${stockVal}`;
+          metaBadgesEl.appendChild(stockBadge);
+        }
 
         if (orderId) {
           const idBadge = document.createElement('span');
@@ -531,77 +706,86 @@
           metaBadgesEl.appendChild(keepBadge);
         }
 
-        basicGridEl.innerHTML = '';
-        appendInfoRow(basicGridEl, '在庫確認', p['在庫確認'], { isStock: true });
-        appendInfoRow(basicGridEl, '発行者', p['発行者']);
-        appendInfoRow(basicGridEl, 'ユーザー名', p['ユーザー名']);
-        appendInfoRow(basicGridEl, '担当者', p['担当者']);
-        appendInfoRow(basicGridEl, '電話番号', p['電話番号']);
-        appendInfoRow(basicGridEl, '現場名', p['現場名']);
-        appendInfoRow(basicGridEl, '現場住所', p['現場住所'], { full: true });
-        appendInfoRow(basicGridEl, '希望納期', p['希望納期']);
-        appendInfoRow(basicGridEl, '納期時間帯', p['納期時間帯']);
-        appendInfoRow(basicGridEl, '届け先', p['届け先']);
-        appendInfoRow(basicGridEl, '配達依頼', p['配達依頼']);
-        appendInfoRow(basicGridEl, '発注先', p['発注先']);
-        appendInfoRow(basicGridEl, '備考（etc.）', p['etc.'], { full: true });
-        basicCardEl.style.display = 'block';
+        voucherDateTimeEl.textContent = formatWarekiNow(
+          sessionData.createdAt ? new Date(sessionData.createdAt) : new Date()
+        );
+
+        vIssuerEl.textContent = String(p['発行者'] || '').trim();
+
+        const shortDate = formatShortDeliveryDate(p['希望納期']);
+        const timeSlot = String(p['納期時間帯'] || '').trim();
+        vDeliveryDateEl.textContent = [shortDate, timeSlot].filter(Boolean).join(' ');
+
+        vDestinationEl.textContent = String(p['届け先'] || '').trim();
+        vOrderSourceEl.textContent = String(p['発注先'] || '').trim();
+
+        const regNo = String(p['登録番号'] || '').trim();
+        vCustomerCodeEl.textContent = regNo ? `コード ${regNo}` : 'コード ';
+
+        vUserNameEl.textContent = String(p['ユーザー名'] || '').trim();
+
+        const rows = extractSixRowsFromPayload(p);
+        voucherItemsBodyEl.innerHTML = '';
+
+        rows.forEach((item) => {
+          const tr = document.createElement('tr');
+          tr.className = 'voucher-item-row';
+
+          const prodMain = item['品名'] || '';
+          const glossPart = item['艶'] ? `《${item['艶']}》` : '';
+          const detailPart = item['詳細'] ? `【${item['詳細']}】` : '';
+          const productCellHtml =
+            escapeHtml(prodMain + glossPart) +
+            (detailPart ? `<span class="cell-detail-tag">${escapeHtml(detailPart)}</span>` : '');
+
+          const hasQtyOrItem = Boolean(item['メーカー'] || item['品名'] || item['色'] || item['容量'] || item['摘要']);
+          const qtyUnitText = hasQtyOrItem
+            ? [item['数量'], item['単位']].filter(Boolean).join('')
+            : '';
+
+          tr.innerHTML = `
+            <td class="cell-maker">${escapeHtml(item['メーカー'])}</td>
+            <td class="cell-product">${productCellHtml}</td>
+            <td class="cell-center">${escapeHtml(item['色'])}</td>
+            <td class="cell-center">${escapeHtml(item['容量'])}</td>
+            <td class="cell-qty-unit">${escapeHtml(qtyUnitText)}</td>
+            <td class="cell-center"></td>
+            <td class="cell-shikirii"><span class="shikirii-dash" aria-hidden="true"></span></td>
+            <td class="cell-remark">${escapeHtml(item['摘要'])}</td>
+          `;
+          voucherItemsBodyEl.appendChild(tr);
+        });
+
+        const siteName = String(p['現場名'] || '').trim();
+        const etcNote = String(p['etc.'] || '').trim();
+        vEtcMainEl.textContent = [siteName, etcNote].filter(Boolean).join(' ');
+        vDeliveryRequestEl.textContent = String(p['配達依頼'] || '').trim();
 
         const isDirect = String(p['届け先'] || '').trim() === '直送';
-        const hasDirectVals = Boolean(
-          String(p['直送先名称'] || '').trim() ||
-          String(p['直送住所'] || '').trim() ||
-          String(p['直送先電話番号'] || '').trim()
-        );
-        if (isDirect || hasDirectVals) {
-          directGridEl.innerHTML = '';
-          appendInfoRow(directGridEl, '直送先名称', p['直送先名称']);
-          appendInfoRow(directGridEl, '直送先電話番号', p['直送先電話番号']);
-          appendInfoRow(directGridEl, '直送住所', p['直送住所'], { full: true });
+        const dName = String(p['直送先名称'] || '').trim();
+        const dAddr = String(p['直送住所'] || '').trim();
+        const dPhone = String(p['直送先電話番号'] || '').trim();
+        if (isDirect || dName || dAddr || dPhone) {
+          directGridEl.innerHTML = `
+            <div>
+              <div class="direct-sub-label">直送先名称</div>
+              <div class="direct-sub-val">${dName ? escapeHtml(dName) : '<span class="muted-empty">（未入力）</span>'}</div>
+            </div>
+            <div>
+              <div class="direct-sub-label">直送先電話番号</div>
+              <div class="direct-sub-val">${dPhone ? escapeHtml(dPhone) : '<span class="muted-empty">（未入力）</span>'}</div>
+            </div>
+            <div>
+              <div class="direct-sub-label">直送住所</div>
+              <div class="direct-sub-val">${dAddr ? escapeHtml(dAddr) : '<span class="muted-empty">（未入力）</span>'}</div>
+            </div>
+          `;
           directCardEl.style.display = 'block';
         } else {
           directCardEl.style.display = 'none';
         }
 
-        const items = extractItemsFromPayload(p);
-        itemsListEl.innerHTML = '';
-        itemsCardTitleEl.textContent = `注文明細（${items.length}件）`;
-
-        if (items.length === 0) {
-          itemsListEl.innerHTML = '<div class="notice-box is-warn">明細が入力されていません。</div>';
-        } else {
-          items.forEach((item, idx) => {
-            const box = document.createElement('div');
-            box.className = 'item-box';
-
-            const head = document.createElement('div');
-            head.className = 'item-box-head';
-            const qtyUnit = [item['数量'], item['単位']].filter(Boolean).join('');
-            head.innerHTML = `
-              <span>明細 ${idx + 1}</span>
-              <span>${escapeHtml(qtyUnit || '')}</span>
-            `;
-            box.appendChild(head);
-
-            const specs = document.createElement('div');
-            specs.className = 'item-specs';
-            ITEM_FIELDS.forEach((field) => {
-              const val = item[field];
-              if (!val) return;
-              const sDiv = document.createElement('div');
-              sDiv.className = 'spec-item';
-              sDiv.innerHTML = `
-                <span class="spec-label">${escapeHtml(field)}</span>
-                <span class="spec-val">${escapeHtml(val)}</span>
-              `;
-              specs.appendChild(sDiv);
-            });
-            box.appendChild(specs);
-            itemsListEl.appendChild(box);
-          });
-        }
-        itemsCardEl.style.display = 'block';
-
+        sheetWrapEl.style.display = 'block';
         draftSubmitBtn.disabled = false;
         finalSubmitBtn.disabled = false;
       }
