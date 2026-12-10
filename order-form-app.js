@@ -4923,6 +4923,78 @@ orderForm.addEventListener('keydown', (e) => {
   e.preventDefault();
 });
 
+/**
+ * 仮受注書（order-confirm.html / GAS側）へ流し込みやすい形式にペイロードを正規化・拡張する
+ */
+function normalizePayloadForConfirm_(rawPayload, { isDraft = false, draftId = '' } = {}) {
+  const base = rawPayload && typeof rawPayload === 'object' ? { ...rawPayload } : {};
+  const dest = String(base['届け先'] ?? '').trim() || '貴社';
+  const isDirect = dest === '直送';
+
+  const items = [];
+  for (let i = 1; i <= MAX_ITEMS; i++) {
+    const maker = String(base[`メーカー${i}`] ?? '').trim();
+    const name = String(base[`品名${i}`] ?? '').trim();
+    const detail = String(base[`詳細${i}`] ?? '').trim();
+    const gloss = String(base[`艶${i}`] ?? '').trim();
+    const color = String(base[`色${i}`] ?? '').trim();
+    const size = String(base[`容量${i}`] ?? '').trim();
+    const rawQty = String(base[`数量${i}`] ?? '').trim();
+    const unit = String(base[`単位${i}`] ?? '').trim();
+    const remark = String(base[`摘要${i}`] ?? '').trim();
+
+    const hasContent = Boolean(maker || name || detail || gloss || color || size || remark);
+    if (!hasContent && i > 1) continue;
+
+    const parsedQty = parseInt(rawQty, 10);
+    const qty = !Number.isNaN(parsedQty) && parsedQty >= 1 ? String(parsedQty) : (hasContent ? '1' : '');
+
+    items.push({
+      lineNo: i,
+      maker,
+      name,
+      detail,
+      gloss,
+      color,
+      size,
+      qty: hasContent ? qty : '',
+      unit: hasContent ? (unit || '缶') : '',
+      remark
+    });
+  }
+
+  const resolvedDraftId = String(draftId || base.draftId || '').trim();
+
+  return {
+    ...base,
+    formVersion: base.formVersion || FORM_VERSION,
+    mode: base.mode || 'create',
+    orderId: String(base.orderId || '').trim(),
+    deviceId: String(base.deviceId || deviceId || '').trim(),
+    '発行者': String(base['発行者'] ?? '').trim(),
+    'ユーザー名': String(base['ユーザー名'] ?? '').trim(),
+    '担当者': String(base['担当者'] ?? '').trim(),
+    '電話番号': String(base['電話番号'] ?? '').trim(),
+    '現場名': String(base['現場名'] ?? '').trim(),
+    '現場住所': String(base['現場住所'] ?? '').trim(),
+    '希望納期': String(base['希望納期'] ?? '').trim(),
+    '納期時間帯': String(base['納期時間帯'] ?? '').trim(),
+    '届け先': dest,
+    '配達依頼': String(base['配達依頼'] ?? '').trim(),
+    '発注先': String(base['発注先'] ?? '').trim(),
+    '直送先名称': isDirect ? String(base['直送先名称'] ?? '').trim() : '',
+    '直送住所': isDirect ? String(base['直送住所'] ?? '').trim() : '',
+    '直送先電話番号': isDirect ? String(base['直送先電話番号'] ?? '').trim() : '',
+    '在庫確認': String(base['在庫確認'] ?? '').trim(),
+    'etc.': String(base['etc.'] ?? '').trim(),
+    '登録番号': String(base['登録番号'] ?? '').trim(),
+    isDraft: Boolean(isDraft),
+    ...(resolvedDraftId ? { draftId: resolvedDraftId } : {}),
+    itemCount: items.filter((it) => it.maker || it.name).length,
+    items
+  };
+}
+
 function openSubmitConfirmModal_({ keepCustomer = false } = {}) {
   closeAllSuggestDropdowns();
   closeAllHelpBoxes();
@@ -4933,21 +5005,25 @@ function openSubmitConfirmModal_({ keepCustomer = false } = {}) {
 
   const targetOrderId = editingOrderId || generateClientOrderId();
   const targetMode = editingOrderId ? 'update' : 'create';
-  const payload = buildPayload(targetOrderId, targetMode);
+  const rawPayload = buildPayload(targetOrderId, targetMode);
+  const payload = normalizePayloadForConfirm_(rawPayload, {
+    isDraft: false,
+    draftId: activeDraftId || ''
+  });
 
   if (typeof saveBackupPayload === 'function') {
     saveBackupPayload(payload, 'before-confirm-page');
   }
 
   const sessionData = {
-      createdAt: Date.now(),
-      returnUrl: window.location.href,
-      keepCustomer: Boolean(keepCustomer),
-      targetOrderId,
-      targetMode,
-      payload,
-      sourceDraftId: activeDraftId || ''
-    };
+    createdAt: Date.now(),
+    returnUrl: window.location.href,
+    keepCustomer: Boolean(keepCustomer),
+    targetOrderId,
+    targetMode,
+    payload,
+    sourceDraftId: activeDraftId || ''
+  };
 
   try {
     localStorage.setItem(STORAGE_KEY_CONFIRM_SESSION, JSON.stringify(sessionData));
@@ -5098,7 +5174,12 @@ function consumeConfirmPageResultIfAny_() {
     if (!result || !result.action) return;
 
     if (result.action === 'save_draft' && result.payload) {
-      const savedDraftId = upsertDraftOrder(result.payload, result.draftId || '');
+      const targetDraftId = String(result.draftId || result.payload.draftId || activeDraftId || '').trim();
+      const draftPayload = normalizePayloadForConfirm_(result.payload, {
+        isDraft: true,
+        draftId: targetDraftId
+      });
+      const savedDraftId = upsertDraftOrder(draftPayload, targetDraftId);
       try { localStorage.removeItem(STORAGE_KEY_CONFIRM_SESSION); } catch (e) {}
       clearBackupPayload();
       resetFormAfterSubmit({ keepCustomer: Boolean(result.keepCustomer) });
@@ -5110,10 +5191,41 @@ function consumeConfirmPageResultIfAny_() {
     }
 
     if (result.action === 'submit' && result.payload) {
+      const targetDraftId = String(result.sourceDraftId || result.payload.draftId || activeDraftId || '').trim();
+      const normalizedResult = {
+        ...result,
+        sourceDraftId: targetDraftId,
+        payload: normalizePayloadForConfirm_(result.payload, {
+          isDraft: Boolean(result.asDraft),
+          draftId: targetDraftId
+        })
+      };
       try { localStorage.removeItem(STORAGE_KEY_CONFIRM_SESSION); } catch (e) {}
-      executeConfirmedPayloadFromPage_(result);
+      executeConfirmedPayloadFromPage_(normalizedResult);
       return;
     }
+
+    if (result.action === 'back') {
+      const restoredObj = result.payload
+        ? { payload: result.payload, sourceDraftId: result.sourceDraftId || result.payload.draftId || '' }
+        : restorePayloadFromSessionOrBackup_();
+
+      try { localStorage.removeItem(STORAGE_KEY_CONFIRM_SESSION); } catch (e) {}
+
+      if (restoredObj && restoredObj.payload) {
+        populateFormFromPayload(restoredObj.payload);
+        activeDraftId = restoredObj.sourceDraftId || restoredObj.payload.draftId || '';
+        if (restoredObj.payload.mode === 'update' && restoredObj.payload.orderId) {
+          setEditMode(restoredObj.payload.orderId);
+        } else {
+          setEditMode('');
+        }
+        renderDraftOrders();
+      }
+      setStatus('確認画面から戻りました。内容を修正できます。', 'info');
+    }
+  } catch (e) {}
+}
 
     if (result.action === 'back') {
       const restoredObj = result.payload
