@@ -5055,9 +5055,11 @@ function restorePayloadFromSessionOrBackup_() {
     const rawSession = localStorage.getItem(STORAGE_KEY_CONFIRM_SESSION);
     if (rawSession) {
       const parsedSession = JSON.parse(rawSession);
-      localStorage.removeItem(STORAGE_KEY_CONFIRM_SESSION);
       if (parsedSession && parsedSession.payload) {
-        return parsedSession.payload;
+        return {
+          payload: parsedSession.payload,
+          sourceDraftId: parsedSession.sourceDraftId || ''
+        };
       }
     }
   } catch (e) {}
@@ -5065,7 +5067,10 @@ function restorePayloadFromSessionOrBackup_() {
   if (typeof getBackupPayload === 'function') {
     const backup = getBackupPayload();
     if (backup && backup.payload) {
-      return backup.payload;
+      return {
+        payload: backup.payload,
+        sourceDraftId: backup.payload.draftId || ''
+      };
     }
   }
   return null;
@@ -5081,6 +5086,7 @@ function consumeConfirmPageResultIfAny_() {
 
     if (result.action === 'save_draft' && result.payload) {
       const savedDraftId = upsertDraftOrder(result.payload, result.draftId || '');
+      try { localStorage.removeItem(STORAGE_KEY_CONFIRM_SESSION); } catch (e) {}
       clearBackupPayload();
       resetFormAfterSubmit({ keepCustomer: Boolean(result.keepCustomer) });
       activeDraftId = '';
@@ -5091,17 +5097,23 @@ function consumeConfirmPageResultIfAny_() {
     }
 
     if (result.action === 'submit' && result.payload) {
+      try { localStorage.removeItem(STORAGE_KEY_CONFIRM_SESSION); } catch (e) {}
       executeConfirmedPayloadFromPage_(result);
       return;
     }
 
     if (result.action === 'back') {
-      const restored = restorePayloadFromSessionOrBackup_();
-      if (restored && restored.payload) {
-        populateFormFromPayload(restored.payload);
-        activeDraftId = restored.sourceDraftId || restored.payload.draftId || '';
-        if (restored.payload.mode === 'update' && restored.payload.orderId) {
-          setEditMode(restored.payload.orderId);
+      const restoredObj = result.payload
+        ? { payload: result.payload, sourceDraftId: result.sourceDraftId || result.payload.draftId || '' }
+        : restorePayloadFromSessionOrBackup_();
+
+      try { localStorage.removeItem(STORAGE_KEY_CONFIRM_SESSION); } catch (e) {}
+
+      if (restoredObj && restoredObj.payload) {
+        populateFormFromPayload(restoredObj.payload);
+        activeDraftId = restoredObj.sourceDraftId || restoredObj.payload.draftId || '';
+        if (restoredObj.payload.mode === 'update' && restoredObj.payload.orderId) {
+          setEditMode(restoredObj.payload.orderId);
         } else {
           setEditMode('');
         }
@@ -5389,31 +5401,45 @@ function initStockCheckButtons() {
       ? stockCheckSelect
       : document.getElementById('stockCheck') || document.querySelector('[name="在庫確認"]');
 
+  if (targetEl) {
+    targetEl.addEventListener('change', () => {
+      syncStockCheckButtons(targetEl.value);
+    });
+    syncStockCheckButtons(targetEl.value);
+  }
+
+  if (document.body.dataset.stockCheckButtonsBound === '1') {
+    return;
+  }
+  document.body.dataset.stockCheckButtonsBound = '1';
+
   document.addEventListener('click', (e) => {
     const btn = e.target.closest('.stock-choice-btn');
     if (!btn) return;
 
     e.preventDefault();
     const clickedVal = getStockButtonValue(btn);
-    const currentVal = targetEl ? String(targetEl.value || '').trim() : '';
-    const nextVal = currentVal === clickedVal ? '' : clickedVal;
+    if (!clickedVal) return;
 
-    if (targetEl) {
-      targetEl.value = nextVal;
-      if (typeof flashAutoField === 'function') {
-        flashAutoField(targetEl);
+    const currentTargetEl =
+      typeof stockCheckSelect !== 'undefined' && stockCheckSelect
+        ? stockCheckSelect
+        : document.getElementById('stockCheck') || document.querySelector('[name="在庫確認"]');
+    const currentVal = currentTargetEl ? String(currentTargetEl.value || '').trim() : '';
+
+    // すでに同じ値が選択されている場合は未選択に戻さず維持する
+    const nextVal = clickedVal;
+
+    if (currentTargetEl) {
+      currentTargetEl.value = nextVal;
+      if (typeof flashAutoField === 'function' && currentVal !== nextVal) {
+        flashAutoField(currentTargetEl);
       }
-      targetEl.dispatchEvent(new Event('change', { bubbles: true }));
+      currentTargetEl.dispatchEvent(new Event('change', { bubbles: true }));
+    } else {
+      syncStockCheckButtons(nextVal);
     }
-
-    syncStockCheckButtons(nextVal);
   });
-
-  if (targetEl) {
-    targetEl.addEventListener('change', () => {
-      syncStockCheckButtons(targetEl.value);
-    });
-  }
 }
 
 initStockCheckButtons();
