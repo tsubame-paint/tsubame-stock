@@ -648,9 +648,16 @@ function renderPendingQueue() {
 }
 
 async function sendPayloadToGas(gasUrl, payload, { timeoutMs = GAS_SEND_TIMEOUT_MS } = {}) {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    throw new Error('オフライン状態のため送信できません');
+  }
+
   const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
   const timerId = controller
-    ? setTimeout(() => controller.abort(new Error(`送信がタイムアウトしました（${Math.round(timeoutMs / 1000)}秒）`)), timeoutMs)
+    ? setTimeout(
+        () => controller.abort(new Error(`送信がタイムアウトしました（${Math.round(timeoutMs / 1000)}秒）`)),
+        timeoutMs
+      )
     : null;
 
   try {
@@ -688,12 +695,16 @@ async function retrySingleQueueItem(orderId) {
   setStatus(`キュー再送中（${target.payload['ユーザー名'] || ''} ${target.payload['品名1'] || ''}）...`, 'sending');
 
   try {
-    await sendPayloadToGas(gasUrl, target.payload);
+    const sendResult = await sendPayloadToGas(gasUrl, target.payload);
     removePendingQueueItem(orderId);
     clearBackupPayload();
     saveRecentOrder(target.payload);
-    setStatus(`キュー再送完了（${target.payload['ユーザー名'] || ''} ${target.payload['品名1'] || ''}）`, 'success');
-    showToast('未送信キューを再送しました', 'success');
+    const verifyNote = sendResult && sendResult.verifiedByServer === false ? '（応答未確認）' : '';
+    setStatus(
+      `キュー再送完了${verifyNote}（${target.payload['ユーザー名'] || ''} ${target.payload['品名1'] || ''}）`,
+      'success'
+    );
+    showToast(`未送信キューを再送しました${verifyNote}`, 'success');
   } catch (err) {
     upsertPendingQueueItem(target.payload, 'error', err.message || '送信失敗');
     setStatus(`再送エラー: ${err.message}`, 'error');
@@ -4704,6 +4715,7 @@ function buildSubmissionFingerprint(payload) {
     payload['直送先名称'] || '',
     payload['直送住所'] || '',
     payload['直送先電話番号'] || '',
+    payload['在庫確認'] || '',
     payload['etc.'] || ''
   ].join('|');
 
@@ -5023,16 +5035,17 @@ function executeConfirmedPayloadFromPage_(result) {
 
   void (async () => {
     try {
-      await sendPayloadToGas(gasUrl, payload);
+      const sendResult = await sendPayloadToGas(gasUrl, payload);
       removePendingQueueItem(targetOrderId);
       clearBackupPayload();
       saveRecentOrder(payload);
 
+      const verifyNote = sendResult && sendResult.verifiedByServer === false ? '（応答未確認・no-cors）' : '';
       const completedMsg = asDraft
-        ? `バックグラウンド仮作成完了（ID: ${targetOrderId}）`
+        ? `バックグラウンド仮作成完了${verifyNote}（ID: ${targetOrderId}）`
         : targetMode === 'update'
-          ? `バックグラウンド変更完了（ID: ${targetOrderId}）`
-          : `バックグラウンド送信完了（ID: ${targetOrderId}）`;
+          ? `バックグラウンド変更完了${verifyNote}（ID: ${targetOrderId}）`
+          : `バックグラウンド送信完了${verifyNote}（ID: ${targetOrderId}）`;
       setStatus(completedMsg, 'success');
       showToast(completedMsg, 'success');
 
