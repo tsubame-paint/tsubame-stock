@@ -4897,6 +4897,27 @@ function executeConfirmedPayloadFromPage_(result) {
   })();
 }
 
+function restorePayloadFromSessionOrBackup_() {
+  try {
+    const rawSession = localStorage.getItem(STORAGE_KEY_CONFIRM_SESSION);
+    if (rawSession) {
+      const parsedSession = JSON.parse(rawSession);
+      localStorage.removeItem(STORAGE_KEY_CONFIRM_SESSION);
+      if (parsedSession && parsedSession.payload) {
+        return parsedSession.payload;
+      }
+    }
+  } catch (e) {}
+
+  if (typeof getBackupPayload === 'function') {
+    const backup = getBackupPayload();
+    if (backup && backup.payload) {
+      return backup.payload;
+    }
+  }
+  return null;
+}
+
 function consumeConfirmPageResultIfAny_() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY_CONFIRM_RESULT);
@@ -4906,6 +4927,15 @@ function consumeConfirmPageResultIfAny_() {
     if (result && result.action === 'submit' && result.payload) {
       executeConfirmedPayloadFromPage_(result);
     } else if (result && result.action === 'back') {
+      const payloadToRestore = restorePayloadFromSessionOrBackup_();
+      if (payloadToRestore) {
+        populateFormFromPayload(payloadToRestore);
+        if (payloadToRestore.mode === 'update' && payloadToRestore.orderId) {
+          setEditMode(payloadToRestore.orderId);
+        } else {
+          setEditMode('');
+        }
+      }
       setStatus('確認画面から戻りました。内容を修正できます。', 'info');
     }
   } catch (e) {}
