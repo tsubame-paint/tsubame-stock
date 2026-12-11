@@ -4367,16 +4367,33 @@ function createItemCard(index, initialValues = {}) {
     });
   }
 
+  const toggleCollapseByTap = () => {
+    const willCollapse = !card.classList.contains('is-collapsed');
+    setItemCardCollapsed(card, willCollapse);
+    if (!willCollapse) {
+      setActiveItemCard(card, { scrollIntoView: false });
+    }
+    syncBottomMemoSpacing();
+  };
+
   const toggleCollapseBtn = card.querySelector('.toggle-collapse-btn');
   if (toggleCollapseBtn) {
     toggleCollapseBtn.addEventListener('click', (e) => {
       e.preventDefault();
       e.stopPropagation();
-      const willCollapse = !card.classList.contains('is-collapsed');
-      setItemCardCollapsed(card, willCollapse);
-      if (!willCollapse) {
-        setActiveItemCard(card, { scrollIntoView: false });
+      toggleCollapseByTap();
+    });
+  }
+
+  const itemTopEl = card.querySelector('.item-top');
+  if (itemTopEl) {
+    itemTopEl.style.cursor = 'pointer';
+    itemTopEl.addEventListener('click', (e) => {
+      if (e.target.closest('button, a, input, select, textarea, label')) {
+        return;
       }
+      e.preventDefault();
+      toggleCollapseByTap();
     });
   }
 
