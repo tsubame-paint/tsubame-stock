@@ -1022,7 +1022,7 @@ function saveDirectHistoryEntry(entry = {}) {
     updatedAt: new Date().toLocaleDateString('ja-JP', { month: 'numeric', day: 'numeric' })
   });
 
- try {
+  try {
     localStorage.setItem(STORAGE_KEY_DIRECT_HISTORY, JSON.stringify(list.slice(0, 30)));
   } catch (e) {}
 }
@@ -3717,6 +3717,7 @@ function renumberItems() {
 
   syncActiveDetailUI();
 }
+
 function refreshAllItemProductLists() {
   itemsContainer.querySelectorAll('.item-card').forEach((card) => {
     refreshItemCardSummary(card);
@@ -3995,7 +3996,8 @@ function refreshGlobalSuggestions() {
       getItems: () => getDirectColumnCandidates('直送先名称').map((n) => ({ label: n, value: n })),
       onSelect: (item) => {
         const chosen = item ? (item.value || item.label) : directNameInput.value.trim();
-        const historyMatch = getSavedDirectHistory().find(
+        const activeUser = userNameInput ? userNameInput.value.trim() : '';
+        const historyMatch = getDirectRecordsForUser(activeUser).find(
           (h) => normalizeText(h.name) === normalizeText(chosen)
         );
         if (historyMatch) {
