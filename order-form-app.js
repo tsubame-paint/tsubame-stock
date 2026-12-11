@@ -4368,15 +4368,6 @@ function createItemCard(index, initialValues = {}) {
     syncBottomMemoSpacing();
   };
 
- const toggleCollapseByTap = () => {
-    const willCollapse = !card.classList.contains('is-collapsed');
-    setItemCardCollapsed(card, willCollapse);
-    if (!willCollapse) {
-      setActiveItemCard(card, { scrollIntoView: false });
-    }
-    syncBottomMemoSpacing();
-  };
-
   const itemTopEl = card.querySelector('.item-top');
   if (itemTopEl) {
     itemTopEl.style.cursor = 'pointer';
@@ -4538,24 +4529,6 @@ function createItemCard(index, initialValues = {}) {
   attachItemRowSuggestDropdowns(card);
   refreshItemCardSummary(card);
   return card;
-}
-
-function moveItemRow(card, direction) {
-  if (!card || !itemsContainer.contains(card)) return;
-  const cards = Array.from(itemsContainer.querySelectorAll('.item-card'));
-  const currentIdx = cards.indexOf(card);
-  const targetIdx = currentIdx + direction;
-  if (currentIdx < 0 || targetIdx < 0 || targetIdx >= cards.length) return;
-
-  const targetCard = cards[targetIdx];
-  if (direction < 0) {
-    itemsContainer.insertBefore(card, targetCard);
-  } else {
-    itemsContainer.insertBefore(targetCard, card);
-  }
-  renumberItems();
-  setActiveItemCard(card, { scrollIntoView: true });
-  setStatus(`明細を${direction < 0 ? '上' : '下'}へ移動しました（現在：明細${card.dataset.index}）`);
 }
 
 function focusItemCardInput(card, { scrollIntoView = true } = {}) {
