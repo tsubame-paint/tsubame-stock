@@ -1171,6 +1171,31 @@ function getDirectColumnCandidates(columnName) {
   return out;
 }
 
+function findMatchingDirectRecord_(userName, directName, currentAddress = '') {
+  const cleanUser = String(userName || '').trim();
+  const cleanName = String(directName || '').trim();
+  const normUser = normalizeText(resolveCanonicalUserName(cleanUser));
+  const normName = normalizeText(cleanName);
+  const normAddr = normalizeText(currentAddress);
+
+  if (!normName) return null;
+
+  const candidates = getDirectRecordsForUser(cleanUser).filter((rec) => {
+    if (!rec || normalizeText(rec.name) !== normName) return false;
+    if (!normUser) return true;
+    return normalizeText(resolveCanonicalUserName(rec.userName)) === normUser;
+  });
+
+  if (candidates.length === 0) return null;
+
+  if (normAddr) {
+    const exactAddrMatch = candidates.find((rec) => normalizeText(rec.address) === normAddr);
+    if (exactAddrMatch) return exactAddrMatch;
+  }
+
+  return candidates[0];
+}
+
 function saveDeviceIssuer(name) {
   const clean = String(name || '').trim();
   try {
@@ -3995,11 +4020,13 @@ function refreshGlobalSuggestions() {
       sheetPlaceholder: '直送先名称で検索...',
       getItems: () => getDirectColumnCandidates('直送先名称').map((n) => ({ label: n, value: n })),
       onSelect: (item) => {
-        const chosen = item ? (item.value || item.label) : directNameInput.value.trim();
+        const chosen = String((item && (item.value !== undefined ? item.value : item.label)) || directNameInput.value || '').trim();
+        directNameInput.value = chosen;
+
         const activeUser = userNameInput ? userNameInput.value.trim() : '';
-        const historyMatch = getDirectRecordsForUser(activeUser).find(
-          (h) => normalizeText(h.name) === normalizeText(chosen)
-        );
+        const currentAddr = directAddressInput ? directAddressInput.value.trim() : '';
+        const historyMatch = findMatchingDirectRecord_(activeUser, chosen, currentAddr);
+
         if (historyMatch) {
           if (historyMatch.address && directAddressInput) {
             directAddressInput.value = historyMatch.address;
