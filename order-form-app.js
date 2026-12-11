@@ -1022,17 +1022,26 @@ function saveDirectHistoryEntry(entry = {}) {
     updatedAt: new Date().toLocaleDateString('ja-JP', { month: 'numeric', day: 'numeric' })
   });
 
-  try {
+ try {
     localStorage.setItem(STORAGE_KEY_DIRECT_HISTORY, JSON.stringify(list.slice(0, 30)));
   } catch (e) {}
-
-  renderSavedDirectPresetSelect();
 }
 
 function renderSavedDirectPresetSelect() {
   if (!savedDirectPresetSelect) return;
-  const list = getSavedDirectHistory();
-  savedDirectPresetSelect.innerHTML = '<option value="">-- 端末の控えから呼出 --</option>';
+  const activeUser = userNameInput ? userNameInput.value.trim() : '';
+  const targetUserNorm = normalizeText(resolveCanonicalUserName(activeUser));
+  const allRecords = getDirectRecordsForUser(activeUser);
+
+  const userScoped = targetUserNorm
+    ? allRecords.filter((r) => normalizeText(resolveCanonicalUserName(r.userName)) === targetUserNorm)
+    : allRecords;
+
+  const list = userScoped.length > 0 ? userScoped : allRecords;
+
+  savedDirectPresetSelect.innerHTML = targetUserNorm
+    ? `<option value="">-- ${escapeHtml(activeUser)} の直送先履歴（${userScoped.length}件） --</option>`
+    : '<option value="">-- 直送先履歴から呼出 --</option>';
 
   const trimLabel = (txt, maxLen = 16) => {
     const s = String(txt || '').trim();
@@ -1043,74 +1052,130 @@ function renderSavedDirectPresetSelect() {
   list.forEach((item, idx) => {
     const opt = document.createElement('option');
     opt.value = String(idx);
+    opt.dataset.directName = item.name || '';
+    opt.dataset.directAddress = item.address || '';
+    opt.dataset.directPhone = item.phone || '';
 
     const mainName = trimLabel(item.name || item.siteName || item.userName, 16);
     const shortAddr = trimLabel(
       String(item.address || '').replace(/^〒?\s*\d{3}-?\d{4}\s*/, ''),
       14
     );
+    const userPrefix = !targetUserNorm && item.userName ? `[${trimLabel(item.userName, 8)}] ` : '';
     const datePart = item.updatedAt ? `${item.updatedAt} ` : '';
     const compactText = [mainName, shortAddr].filter(Boolean).join(' / ');
 
-    opt.textContent = `${datePart}${compactText || '直送先控え'}`;
-    opt.title = `${item.updatedAt ? `[${item.updatedAt}] ` : ''}${[
-      item.userName,
-      item.siteName,
-      item.name,
-      item.address,
-      item.phone
+    opt.textContent = `${userPrefix}${datePart}${compactText || '直送先履歴'}`;
+    opt.title = [
+      item.userName && `ユーザー: ${item.userName}`,
+      item.siteName && `現場: ${item.siteName}`,
+      item.name && `直送先: ${item.name}`,
+      item.address && `住所: ${item.address}`,
+      item.phone && `TEL: ${item.phone}`
     ]
       .filter(Boolean)
-      .join(' / ')}`;
+      .join(' / ');
     savedDirectPresetSelect.appendChild(opt);
   });
 }
 
+function getDirectRecordsForUser(userName = '') {
+  const targetUser = normalizeText(resolveCanonicalUserName(userName));
+  const records = [];
+  const seen = new Set();
+
+  const pushRecord = (rec) => {
+    if (!rec) return;
+    const uName = String(rec.userName || '').trim();
+    const sName = String(rec.siteName || '').trim();
+    const dName = String(rec.name || rec.directName || '').trim();
+    const dAddr = String(rec.address || rec.directAddress || '').trim();
+    const dPhone = String(rec.phone || rec.directPhone || '').trim();
+    if (!dName && !dAddr && !dPhone) return;
+
+    const dedupKey = `${normalizeText(uName)}::${normalizeText(dName)}::${normalizeText(dAddr)}::${normalizeText(dPhone)}`;
+    if (seen.has(dedupKey)) return;
+    seen.add(dedupKey);
+
+    records.push({
+      userName: uName,
+      siteName: sName,
+      name: dName,
+      address: dAddr,
+      phone: dPhone,
+      updatedAt: String(rec.updatedAt || '').trim()
+    });
+  };
+
+  // 1. 端末内の直送先控え（直近順）
+  getSavedDirectHistory().forEach(pushRecord);
+
+  // 2. 送信済み履歴（ローカル＋発行者別リモート）
+  getCombinedRecentOrders().forEach((entry) => {
+    const p = entry && entry.payload;
+    if (!p) return;
+    pushRecord({
+      userName: p['ユーザー名'] || entry.userName || '',
+      siteName: p['現場名'] || entry.siteName || '',
+      name: p['直送先名称'] || '',
+      address: p['直送住所'] || '',
+      phone: p['直送先電話番号'] || '',
+      updatedAt: entry.savedAt || ''
+    });
+  });
+
+  // 3. マスターの顧客注文データ
+  (catalogState.customerOrders || []).forEach((row) => {
+    if (!row) return;
+    pushRecord({
+      userName: row.userName || '',
+      siteName: row.siteName || '',
+      name: row.directName || row['直送先名称'] || '',
+      address: row.directAddress || row['直送住所'] || '',
+      phone: row.directPhone || row['直送先電話番号'] || '',
+      updatedAt: ''
+    });
+  });
+
+  if (!targetUser) {
+    return records;
+  }
+
+  // 選択中ユーザーに一致するものを先頭に並べ、その他も後ろに保持
+  const matchedUserRecords = [];
+  const otherRecords = [];
+  records.forEach((rec) => {
+    if (normalizeText(resolveCanonicalUserName(rec.userName)) === targetUser) {
+      matchedUserRecords.push(rec);
+    } else {
+      otherRecords.push(rec);
+    }
+  });
+
+  return [...matchedUserRecords, ...otherRecords];
+}
+
 function getDirectColumnCandidates(columnName) {
+  const activeUser = userNameInput ? userNameInput.value.trim() : '';
+  const orderedRecords = getDirectRecordsForUser(activeUser);
+  const fieldKeyMap = {
+    '直送先名称': 'name',
+    '直送住所': 'address',
+    '直送先電話番号': 'phone'
+  };
+  const key = fieldKeyMap[columnName];
+  if (!key) return [];
+
   const out = [];
   const seenNorm = new Set();
-  const add = (val) => {
-    const clean = String(val || '').trim();
+  orderedRecords.forEach((rec) => {
+    const clean = String(rec[key] || '').trim();
     if (!clean) return;
     const normKey = normalizeText(clean);
     if (seenNorm.has(normKey)) return;
     seenNorm.add(normKey);
     out.push(clean);
-  };
-
-  const historyFieldMap = {
-    '直送先名称': 'name',
-    '直送住所': 'address',
-    '直送先電話番号': 'phone'
-  };
-  const histKey = historyFieldMap[columnName];
-  if (histKey) {
-    getSavedDirectHistory().forEach((item) => add(item && item[histKey]));
-  }
-
-  getCombinedRecentOrders().forEach((entry) => {
-    const p = entry && entry.payload;
-    if (p && p[columnName] !== undefined) {
-      add(p[columnName]);
-    }
   });
-
-  const catalogKeyMap = {
-    '直送先名称': 'directName',
-    '直送住所': 'directAddress',
-    '直送先電話番号': 'directPhone'
-  };
-  const catKey = catalogKeyMap[columnName];
-  if (catKey) {
-    (catalogState.customerOrders || []).forEach((row) => {
-      if (row && row[catKey] !== undefined) {
-        add(row[catKey]);
-      }
-      if (row && row[columnName] !== undefined) {
-        add(row[columnName]);
-      }
-    });
-  }
 
   return out;
 }
@@ -3784,6 +3849,40 @@ function applyAddressBySiteAutofill() {
   renderCustomerHistoryLookup();
 }
 
+function applySiteByAddressAutofill({ overwriteExisting = false } = {}) {
+  if (!siteAddressInput || !siteNameInput) return;
+  const rawAddr = String(siteAddressInput.value || '').trim();
+  const normAddr = normalizeText(rawAddr);
+  if (!normAddr) {
+    renderCustomerHistoryLookup();
+    return;
+  }
+
+  const u = normalizeText(resolveCanonicalUserName(userNameInput ? userNameInput.value.trim() : ''));
+  const rows = Array.isArray(catalogState.customerOrders) ? catalogState.customerOrders : [];
+
+  const isAddrMatch = (rowAddr) => {
+    const cleanRowAddr = normalizeText(rowAddr);
+    if (!cleanRowAddr) return false;
+    return cleanRowAddr === normAddr || cleanRowAddr.includes(normAddr) || normAddr.includes(cleanRowAddr);
+  };
+
+  const matched =
+    rows.find((r) => (!u || normalizeText(r.userName) === u) && r.siteName && isAddrMatch(r.siteAddress)) ||
+    rows.find((r) => r.siteName && isAddrMatch(r.siteAddress)) ||
+    null;
+
+  if (matched && matched.siteName) {
+    const currentSite = String(siteNameInput.value || '').trim();
+    if (overwriteExisting || !currentSite) {
+      siteNameInput.value = matched.siteName;
+      flashAutoField(siteNameInput);
+    }
+  }
+
+  renderCustomerHistoryLookup();
+}
+
 function refreshGlobalSuggestions() {
   syncDeliveryRequestOptions(catalogState.deliveryRequests || []);
   renderSavedDirectPresetSelect();
@@ -3874,7 +3973,13 @@ function refreshGlobalSuggestions() {
     maxItems: 20,
     sheetTitle: '現場住所',
     sheetPlaceholder: '住所・郵便番号で検索...',
-    getItems: () => getAddressesForContext(userNameInput.value.trim(), siteNameInput.value.trim()).map((a) => ({ label: a, value: a }))
+    getItems: () => getAddressesForContext(userNameInput.value.trim(), siteNameInput.value.trim()).map((a) => ({ label: a, value: a })),
+    onSelect: () => {
+      applySiteByAddressAutofill({ overwriteExisting: false });
+    },
+    onInput: () => {
+      renderCustomerHistoryLookup();
+    }
   });
 
   registerDropdown('orderSource', {
@@ -5303,8 +5408,16 @@ if (copyFromSiteBtn) {
 
 if (savedDirectPresetSelect) {
   savedDirectPresetSelect.addEventListener('change', () => {
-    const idx = Number(savedDirectPresetSelect.value);
-    const list = getSavedDirectHistory();
+    const rawVal = savedDirectPresetSelect.value;
+    if (rawVal === '') return;
+    const idx = Number(rawVal);
+    const activeUser = userNameInput ? userNameInput.value.trim() : '';
+    const targetUserNorm = normalizeText(resolveCanonicalUserName(activeUser));
+    const allRecords = getDirectRecordsForUser(activeUser);
+    const userScoped = targetUserNorm
+      ? allRecords.filter((r) => normalizeText(resolveCanonicalUserName(r.userName)) === targetUserNorm)
+      : allRecords;
+    const list = userScoped.length > 0 ? userScoped : allRecords;
     if (Number.isNaN(idx) || !list[idx]) return;
     const item = list[idx];
     if (destinationSelect.value.trim() !== '直送') {
@@ -5339,6 +5452,11 @@ contactPersonInput.addEventListener('change', applyContactAutofill);
 siteNameInput.addEventListener('change', applyAddressBySiteAutofill);
 if (customerHistoryFilterEl) {
   customerHistoryFilterEl.addEventListener('input', renderCustomerHistoryLookup);
+}
+if (siteAddressInput) {
+  siteAddressInput.addEventListener('change', () => {
+    applySiteByAddressAutofill({ overwriteExisting: false });
+  });
 }
 
 document.querySelectorAll('.field-clear-btn[data-clear-target]').forEach((btn) => {
