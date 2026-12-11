@@ -1132,7 +1132,7 @@ function getDirectRecordsForUser(userName = '') {
       siteName: row.siteName || '',
       name: row.directName || row['直送先名称'] || '',
       address: row.directAddress || row['直送住所'] || '',
-      phone: row.directPhone || row['直送先電話番号'] || '',
+      directPhone: row.directPhone || row['直送先電話番号'] || '',
       updatedAt: ''
     });
   });
@@ -1141,7 +1141,6 @@ function getDirectRecordsForUser(userName = '') {
     return records;
   }
 
-  // 選択中ユーザーに一致するものを先頭に並べ、その他も後ろに保持
   const matchedUserRecords = [];
   const otherRecords = [];
   records.forEach((rec) => {
