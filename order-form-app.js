@@ -4336,7 +4336,7 @@ function createItemCard(index, initialValues = {}) {
 
     <div class="item-footer-actions">
       <button type="button" class="btn-ghost add-below-btn">＋ 下に明細を追加</button>
-      <button type="button" class="btn-ghost copy-item-btn">+複製</button>
+      <button type="button" class="btn-ghost copy-item-btn">＋複製</button>
     </div>
   `;
 
