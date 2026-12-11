@@ -1132,7 +1132,7 @@ function getDirectRecordsForUser(userName = '') {
       siteName: row.siteName || '',
       name: row.directName || row['直送先名称'] || '',
       address: row.directAddress || row['直送住所'] || '',
-      directPhone: row.directPhone || row['直送先電話番号'] || '',
+      phone: row.directPhone || row['直送先電話番号'] || '',
       updatedAt: ''
     });
   });
@@ -1141,22 +1141,14 @@ function getDirectRecordsForUser(userName = '') {
     return records;
   }
 
-  const matchedUserRecords = [];
-  const otherRecords = [];
-  records.forEach((rec) => {
-    if (normalizeText(resolveCanonicalUserName(rec.userName)) === targetUser) {
-      matchedUserRecords.push(rec);
-    } else {
-      otherRecords.push(rec);
-    }
-  });
-
-  return [...matchedUserRecords, ...otherRecords];
+  return records.filter(
+    (rec) => normalizeText(resolveCanonicalUserName(rec.userName)) === targetUser
+  );
 }
 
 function getDirectColumnCandidates(columnName) {
   const activeUser = userNameInput ? userNameInput.value.trim() : '';
-  const orderedRecords = getDirectRecordsForUser(activeUser);
+  const scopedRecords = getDirectRecordsForUser(activeUser);
   const fieldKeyMap = {
     '直送先名称': 'name',
     '直送住所': 'address',
@@ -1167,7 +1159,7 @@ function getDirectColumnCandidates(columnName) {
 
   const out = [];
   const seenNorm = new Set();
-  orderedRecords.forEach((rec) => {
+  scopedRecords.forEach((rec) => {
     const clean = String(rec[key] || '').trim();
     if (!clean) return;
     const normKey = normalizeText(clean);
