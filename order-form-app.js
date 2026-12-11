@@ -2251,12 +2251,14 @@ function getFrequentUsersForIssuer(issuerName, limit = 6) {
 
 function getContactsForUser(userName) {
   const cleanUser = String(userName || '').trim();
+  if (!cleanUser) return [];
+
   const mapObj = catalogState.contactsByUser || {};
   const matchedKey = Object.keys(mapObj).find((k) => normalizeText(k) === normalizeText(cleanUser));
   const directList = matchedKey && Array.isArray(mapObj[matchedKey]) ? mapObj[matchedKey] : [];
 
   const fromOrders = (catalogState.customerOrders || [])
-    .filter((r) => !cleanUser || normalizeText(r.userName) === normalizeText(cleanUser))
+    .filter((r) => normalizeText(r.userName) === normalizeText(cleanUser))
     .map((r) => r.contactPerson);
 
   return uniqueValues([...directList, ...fromOrders]);
@@ -2264,10 +2266,9 @@ function getContactsForUser(userName) {
 
 function getSitesForUser(userName) {
   const cleanUser = String(userName || '').trim();
+  if (!cleanUser) return [];
+
   const rows = catalogState.customerOrders || [];
-  if (!cleanUser) {
-    return uniqueValues(rows.map((r) => r.siteName));
-  }
   return uniqueValues(
     rows
       .filter((r) => normalizeText(r.userName) === normalizeText(cleanUser))
@@ -2278,31 +2279,27 @@ function getSitesForUser(userName) {
 function getAddressesForContext(userName, siteName) {
   const cleanUser = String(userName || '').trim();
   const cleanSite = String(siteName || '').trim();
+  if (!cleanUser) return [];
+
   const rows = catalogState.customerOrders || [];
+  const normUser = normalizeText(cleanUser);
+  const normSite = normalizeText(cleanSite);
 
   const exact = rows
-    .filter((r) => (!cleanUser || normalizeText(r.userName) === normalizeText(cleanUser)) &&
-                 (!cleanSite || normalizeText(r.siteName) === normalizeText(cleanSite)))
+    .filter(
+      (r) =>
+        normalizeText(r.userName) === normUser &&
+        (!normSite || normalizeText(r.siteName) === normSite)
+    )
     .map((r) => r.siteAddress);
 
   if (exact.length > 0) return uniqueValues(exact);
 
-  if (cleanSite) {
-    const bySite = rows
-      .filter((r) => normalizeText(r.siteName) === normalizeText(cleanSite))
-      .map((r) => r.siteAddress);
-    if (bySite.length > 0) return uniqueValues(bySite);
-  }
-
-  if (cleanUser) {
-    return uniqueValues(
-      rows
-        .filter((r) => normalizeText(r.userName) === normalizeText(cleanUser))
-        .map((r) => r.siteAddress)
-    );
-  }
-
-  return uniqueValues(rows.map((r) => r.siteAddress));
+  return uniqueValues(
+    rows
+      .filter((r) => normalizeText(r.userName) === normUser)
+      .map((r) => r.siteAddress)
+  );
 }
 
 function findBestCustomerRow(userName, contactPerson = '', siteName = '') {
