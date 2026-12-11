@@ -3650,11 +3650,6 @@ function renumberItems() {
     const badge = c.querySelector('.item-badge');
     if (badge) badge.textContent = `明細 ${newIndex}`;
 
-    const moveUpBtn = c.querySelector('.move-up-btn');
-    const moveDownBtn = c.querySelector('.move-down-btn');
-    if (moveUpBtn) moveUpBtn.disabled = i === 0;
-    if (moveDownBtn) moveDownBtn.disabled = i === cards.length - 1;
-
     refreshItemCardSummary(c);
     refreshItemHelpTexts(c);
 
@@ -4219,10 +4214,6 @@ function createItemCard(index, initialValues = {}) {
       </div>
       <div class="item-actions">
         <button type="button" class="btn-ghost set-target-btn">反映先に指定</button>
-        <button type="button" class="btn-ghost toggle-collapse-btn">畳む</button>
-        <button type="button" class="btn-ghost move-up-btn" title="1つ上へ移動">↑ 上へ</button>
-        <button type="button" class="btn-ghost move-down-btn" title="1つ下へ移動">↓ 下へ</button>
-        <button type="button" class="btn-ghost copy-item-btn">複製</button>
         <button type="button" class="btn-danger remove-item-btn">削除</button>
       </div>
     </div>
@@ -4345,6 +4336,7 @@ function createItemCard(index, initialValues = {}) {
 
     <div class="item-footer-actions">
       <button type="button" class="btn-ghost add-below-btn">＋ 下に明細を追加</button>
+      <button type="button" class="btn-ghost copy-item-btn">複製</button>
     </div>
   `;
 
@@ -4376,14 +4368,14 @@ function createItemCard(index, initialValues = {}) {
     syncBottomMemoSpacing();
   };
 
-  const toggleCollapseBtn = card.querySelector('.toggle-collapse-btn');
-  if (toggleCollapseBtn) {
-    toggleCollapseBtn.addEventListener('click', (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-      toggleCollapseByTap();
-    });
-  }
+ const toggleCollapseByTap = () => {
+    const willCollapse = !card.classList.contains('is-collapsed');
+    setItemCardCollapsed(card, willCollapse);
+    if (!willCollapse) {
+      setActiveItemCard(card, { scrollIntoView: false });
+    }
+    syncBottomMemoSpacing();
+  };
 
   const itemTopEl = card.querySelector('.item-top');
   if (itemTopEl) {
@@ -4480,14 +4472,6 @@ function createItemCard(index, initialValues = {}) {
       applyDetailPreset(card, detailInput.value.trim());
     });
   }
-
-  card.querySelector('.move-up-btn').addEventListener('click', () => {
-    moveItemRow(card, -1);
-  });
-
-  card.querySelector('.move-down-btn').addEventListener('click', () => {
-    moveItemRow(card, 1);
-  });
 
   card.querySelector('.copy-item-btn').addEventListener('click', () => {
     const currentCount = itemsContainer.querySelectorAll('.item-card').length;
