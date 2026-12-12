@@ -17,6 +17,7 @@
       </div>
       <div class="btn-group">
         <button type="button" class="btn-restore" id="restoreDraftBtn" style="display:none;">退避データを復元</button>
+        <button type="button" class="btn-ghost" id="openHistoryModalBtn">全履歴検索</button>
         <button type="button" class="btn-ghost" id="reloadCatalogBtn"><span class="btn-reload-spinner" aria-hidden="true"></span><span class="btn-reload-label">マスター再読込</span></button>
       </div>
     </div>
@@ -425,8 +426,6 @@
     </div>
   </div>
 
-  <script src="./order-form-data.js?v=5.6"></script>
-  <script src="./order-form-app.js?v=5.6"></script>
   <!-- 送信前確認モーダル -->
   <div class="submit-confirm-backdrop" id="submitConfirmBackdrop" aria-hidden="true">
     <div class="submit-confirm-modal" role="dialog" aria-modal="true" aria-labelledby="submitConfirmTitle">
@@ -442,5 +441,32 @@
       </div>
     </div>
   </div>
+
+  <!-- 全履歴検索モーダル -->
+  <div id="allHistoryModal" class="history-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="allHistoryModalTitle" aria-hidden="true" hidden>
+    <div class="history-modal-dialog">
+      <div class="history-modal-header">
+        <h2 id="allHistoryModalTitle" class="history-modal-title">受注履歴一覧（横断検索）</h2>
+        <button type="button" id="closeHistoryModalBtn" class="btn-ghost">閉じる</button>
+      </div>
+      <div class="history-modal-controls">
+        <input
+          type="text"
+          id="allHistorySearchInput"
+          class="history-modal-input"
+          autocomplete="off"
+          placeholder="品名・色・現場名・現場住所・顧客名・発注先・発行者などで検索（スペース区切りAND）"
+        />
+        <button type="button" id="reloadAllHistoryBtn" class="btn-ghost">履歴再読込</button>
+        <span id="allHistoryCountLabel" class="history-modal-count">0件</span>
+      </div>
+      <div id="allHistoryListBody" class="history-modal-body">
+        <div class="history-modal-empty">「全履歴検索」を押すと履歴を読み込みます。</div>
+      </div>
+    </div>
+  </div>
+
+  <script src="./order-form-data.js?v=5.6"></script>
+  <script src="./order-form-app.js?v=5.6"></script>
 </body>
 </html>
