@@ -3192,26 +3192,91 @@ function placeDirectDeliveryBelowDestination_() {
   }
 }
 
-function syncDirectDeliveryVisibility({ clearWhenHidden = true } = {}) {
-  if (!directDeliveryFieldsEl || !destinationSelect) return;
-  const isDirect = destinationSelect.value.trim() === '直送';
+function getDestinationMode_(val) {
+  const s = String(val || '').trim();
+  if (!s) return 'none';
+  if (s === '直送' || (s.includes('直送') && !s.includes('貴社') && !s.includes('現場'))) {
+    return 'direct';
+  }
+  if (s === 'その他' || s.includes('その他')) {
+    return 'other';
+  }
+  return 'none';
+}
 
-  if (isDirect) {
-    placeDirectDeliveryBelowDestination_();
-    directDeliveryFieldsEl.style.display = 'block';
-    directDeliveryFieldsEl.setAttribute('aria-hidden', 'false');
-
-    if (directNameInput && !directNameInput.value.trim() && siteNameInput && siteNameInput.value.trim()) {
-      directNameInput.value = siteNameInput.value.trim();
-    }
+function setBoxVisibility_(boxEl, visible) {
+  if (!boxEl) return;
+  if (visible) {
+    boxEl.style.display = 'block';
+    boxEl.hidden = false;
+    boxEl.classList.remove('is-hidden', 'hidden');
+    boxEl.setAttribute('aria-hidden', 'false');
   } else {
-    directDeliveryFieldsEl.style.display = 'none';
-    directDeliveryFieldsEl.setAttribute('aria-hidden', 'true');
+    boxEl.style.display = 'none';
+    boxEl.hidden = true;
+    boxEl.classList.add('is-hidden');
+    boxEl.setAttribute('aria-hidden', 'true');
+  }
+}
 
-    if (clearWhenHidden) {
-      if (directNameInput) directNameInput.value = '';
-      if (directAddressInput) directAddressInput.value = '';
-      if (directPhoneInput) directPhoneInput.value = '';
+function clearDeliveryBoxInputs_(boxEl) {
+  if (!boxEl) return;
+  boxEl.querySelectorAll('input, textarea, select').forEach((el) => {
+    if (el.tagName === 'SELECT') {
+      el.selectedIndex = 0;
+    } else {
+      el.value = '';
+    }
+  });
+}
+
+function syncDirectDeliveryVisibility({ clearWhenHidden = true } = {}) {
+  if (!destinationSelect) return;
+  const mode = getDestinationMode_(destinationSelect.value);
+  const showDirectOrOther = mode === 'direct' || mode === 'other';
+
+  const directBox =
+    (typeof directDeliveryFieldsEl !== 'undefined' && directDeliveryFieldsEl) ||
+    document.getElementById('directDeliveryFields') ||
+    document.getElementById('directDeliveryBox') ||
+    document.getElementById('directDeliverySection') ||
+    null;
+
+  const otherBox =
+    document.getElementById('otherDeliveryFields') ||
+    document.getElementById('otherDeliveryBox') ||
+    document.getElementById('otherDeliverySection') ||
+    null;
+
+  if (showDirectOrOther && typeof placeDirectDeliveryBelowDestination_ === 'function') {
+    placeDirectDeliveryBelowDestination_();
+  }
+
+  if (directBox) {
+    const visibleDirect = mode === 'direct';
+    setBoxVisibility_(directBox, visibleDirect);
+    if (!visibleDirect && clearWhenHidden) {
+      if (directBox === directDeliveryFieldsEl) {
+        if (directNameInput) directNameInput.value = '';
+        if (directAddressInput) directAddressInput.value = '';
+        if (directPhoneInput) directPhoneInput.value = '';
+      } else {
+        clearDeliveryBoxInputs_(directBox);
+      }
+    }
+  }
+
+  if (otherBox) {
+    const visibleOther = mode === 'other';
+    if (visibleOther && directBox && directBox.parentNode) {
+      const anchor = destinationSelect.closest('.field') || destinationSelect;
+      if (anchor.parentNode && anchor.nextElementSibling !== otherBox) {
+        anchor.parentNode.insertBefore(otherBox, anchor.nextElementSibling);
+      }
+    }
+    setBoxVisibility_(otherBox, visibleOther);
+    if (!visibleOther && clearWhenHidden) {
+      clearDeliveryBoxInputs_(otherBox);
     }
   }
 }
@@ -5923,6 +5988,77 @@ function applyOrderGroupToForm_(grp, { closeModal = true } = {}) {
   if (closeModal) {
     closeAllHistoryModal_();
   }
+}
+
+/* =========================================================
+ * 「届け先＝直送／その他」専用枠の表示制御（非表示時クリアは温存）
+ * ========================================================= */
+function getDestinationMode_(val) {
+  const s = String(val || '').trim();
+  if (!s) return 'none';
+  if (s === '直送' || s.includes('直送') && !s.includes('貴社') && !s.includes('現場')) {
+    return 'direct';
+  }
+  if (s === 'その他' || s.includes('その他')) {
+    return 'other';
+  }
+  return 'none';
+}
+
+function setBoxVisibility_(boxEl, visible) {
+  if (!boxEl) return;
+  if (visible) {
+    boxEl.style.display = '';
+    boxEl.hidden = false;
+    boxEl.classList.remove('is-hidden', 'hidden');
+  } else {
+    boxEl.style.display = 'none';
+    boxEl.hidden = true;
+    boxEl.classList.add('is-hidden');
+  }
+}
+
+const origSyncDirectDeliveryVisibility_ =
+  typeof syncDirectDeliveryVisibility === 'function' ? syncDirectDeliveryVisibility : null;
+
+if (origSyncDirectDeliveryVisibility_) {
+  syncDirectDeliveryVisibility = function patchedSyncDirectDeliveryVisibility(opts = {}) {
+    const res = origSyncDirectDeliveryVisibility_.call(this, opts);
+
+    const destVal = typeof destinationSelect !== 'undefined' && destinationSelect
+      ? String(destinationSelect.value || '').trim()
+      : '';
+    const mode = getDestinationMode_(destVal);
+
+    const directBox =
+      document.getElementById('directDeliverySection') ||
+      document.getElementById('directDeliveryBox') ||
+      document.getElementById('directDeliveryFields') ||
+      null;
+
+    const otherBox =
+      document.getElementById('otherDeliverySection') ||
+      document.getElementById('otherDeliveryBox') ||
+      document.getElementById('otherDeliveryFields') ||
+      null;
+
+    if (directBox) {
+      setBoxVisibility_(directBox, mode === 'direct');
+    }
+    if (otherBox) {
+      setBoxVisibility_(otherBox, mode === 'other');
+    }
+
+    return res;
+  };
+}
+
+if (typeof destinationSelect !== 'undefined' && destinationSelect) {
+  destinationSelect.addEventListener('change', () => {
+    if (typeof syncDirectDeliveryVisibility === 'function') {
+      syncDirectDeliveryVisibility();
+    }
+  });
 }
 
 function buildSheetHistoryCardEl_(grp, keywords) {
