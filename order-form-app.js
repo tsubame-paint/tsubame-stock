@@ -5683,6 +5683,55 @@ if (clearDraftOrdersBtn) {
 renderDraftOrders();
 
 /* =========================================================
+ * 軽量化補助：全履歴キャッシュ / 検索デバウンス / レイアウト抑制
+ * ========================================================= */
+let cachedAllOrderGroups_ = null;
+let allHistorySearchTimer_ = null;
+let bottomMemoRafId_ = 0;
+let lastAppliedThumbBottom_ = '';
+let lastAppliedBottomSpace_ = '';
+
+function invalidateAllOrderGroupsCache_() {
+  cachedAllOrderGroups_ = null;
+}
+
+const origApplyCatalogDataForPerf_ = typeof applyCatalogData === 'function' ? applyCatalogData : null;
+if (origApplyCatalogDataForPerf_) {
+  applyCatalogData = function patchedApplyCatalogData(data) {
+    invalidateAllOrderGroupsCache_();
+    return origApplyCatalogDataForPerf_.call(this, data);
+  };
+}
+
+const origSyncBottomMemoSpacingForPerf_ = typeof syncBottomMemoSpacing === 'function' ? syncBottomMemoSpacing : null;
+if (origSyncBottomMemoSpacingForPerf_) {
+  syncBottomMemoSpacing = function patchedSyncBottomMemoSpacing() {
+    if (!lineMemoCardEl) return;
+    if (bottomMemoRafId_) return;
+    bottomMemoRafId_ = requestAnimationFrame(() => {
+      bottomMemoRafId_ = 0;
+      const memoRect = lineMemoCardEl.getBoundingClientRect();
+      const navVisible = thumbNavBarEl && getComputedStyle(thumbNavBarEl).display !== 'none';
+      const navRect = navVisible ? thumbNavBarEl.getBoundingClientRect() : { height: 0 };
+      const memoHeight = Math.max(40, Math.ceil(memoRect.height));
+      const navHeight = navVisible ? Math.max(36, Math.ceil(navRect.height)) : 0;
+
+      const nextThumbBottom = `${memoHeight + 6}px`;
+      const nextBottomSpace = `${Math.max(64, memoHeight + navHeight + 22)}px`;
+
+      if (nextThumbBottom !== lastAppliedThumbBottom_) {
+        lastAppliedThumbBottom_ = nextThumbBottom;
+        document.documentElement.style.setProperty('--thumb-nav-bottom', nextThumbBottom);
+      }
+      if (nextBottomSpace !== lastAppliedBottomSpace_) {
+        lastAppliedBottomSpace_ = nextBottomSpace;
+        document.documentElement.style.setProperty('--bottom-memo-space', nextBottomSpace);
+      }
+    });
+  };
+}
+
+/* =========================================================
  * 全履歴検索モーダル（#allHistoryModal）
  * ========================================================= */
 const allHistoryModalEl = document.getElementById('allHistoryModal');
@@ -5692,8 +5741,13 @@ const allHistoryClearBtnEl = document.getElementById('allHistoryClearBtn');
 const allHistoryCountEl = document.getElementById('allHistoryCount');
 const allHistoryListEl = document.getElementById('allHistoryList');
 const allHistoryCloseBtnEl = document.getElementById('allHistoryCloseBtn');
+const reloadAllHistoryBtnEl = document.getElementById('reloadAllHistoryBtn');
 
-function collectAllOrderGroups_() {
+function collectAllOrderGroups_(forceRebuild = false) {
+  if (!forceRebuild && Array.isArray(cachedAllOrderGroups_)) {
+    return cachedAllOrderGroups_;
+  }
+
   const histMap = catalogState && catalogState.historyByProduct ? catalogState.historyByProduct : {};
   const customerRows = Array.isArray(catalogState && catalogState.customerOrders)
     ? catalogState.customerOrders
@@ -5796,7 +5850,27 @@ function collectAllOrderGroups_() {
     return String(b.timestamp || '').localeCompare(String(a.timestamp || ''));
   });
 
-  return groups.slice(0, 120);
+  cachedAllOrderGroups_ = groups.slice(0, 120).map((grp) => {
+    const kanaHay = getUserSearchHaystack(grp.userName);
+    const itemsText = (grp.items || [])
+      .map((it) => [it.maker, it.name, it.detail, it.gloss, it.color, it.size, it.unit].filter(Boolean).join(' '))
+      .join(' ');
+    return {
+      ...grp,
+      _searchHaystack: normalizeText([
+        grp.timestamp,
+        grp.userName,
+        kanaHay,
+        grp.siteName,
+        grp.directName,
+        grp.directAddress,
+        grp.directPhone,
+        itemsText
+      ].filter(Boolean).join(' '))
+    };
+  });
+
+  return cachedAllOrderGroups_;
 }
 
 function applyDirectMetaIfPresent_(grp) {
@@ -5846,35 +5920,18 @@ function applyOrderGroupToForm_(grp, { closeModal = true } = {}) {
   }
 }
 
-function renderAllHistoryModalList_() {
+function renderAllHistoryModalList_(forceRebuild = false) {
   if (!allHistoryListEl) return;
   const rawQuery = allHistorySearchInputEl ? allHistorySearchInputEl.value : '';
   const keywords = splitSearchKeywords(rawQuery);
-  const allGroups = collectAllOrderGroups_();
+  const allGroups = collectAllOrderGroups_(forceRebuild);
 
-  const filtered = allGroups.filter((grp) => {
-    if (keywords.length === 0) return true;
-    const kanaHay = getUserSearchHaystack(grp.userName);
-    const itemsText = (grp.items || [])
-      .map((it) => [it.maker, it.name, it.detail, it.gloss, it.color, it.size, it.unit].filter(Boolean).join(' '))
-      .join(' ');
-    const hay = [
-      grp.timestamp,
-      grp.userName,
-      kanaHay,
-      grp.siteName,
-      grp.directName,
-      grp.directAddress,
-      grp.directPhone,
-      itemsText
-    ]
-      .filter(Boolean)
-      .join(' ');
-    return matchesKeywords(hay, keywords);
-  });
+  const filtered = keywords.length === 0
+    ? allGroups
+    : allGroups.filter((grp) => keywords.every((kw) => (grp._searchHaystack || '').includes(kw)));
 
   if (allHistoryCountEl) {
-    allHistoryCountEl.textContent = `${filtered.length}件表示（全${allGroups.length}注文）`;
+    allHistoryCountEl.textContent = `${Math.min(filtered.length, 30)}件表示（該当${filtered.length} / 全${allGroups.length}注文）`;
   }
   if (allHistoryModalTitleEl) {
     allHistoryModalTitleEl.textContent = `全注文履歴検索（${filtered.length}件）`;
@@ -5892,7 +5949,9 @@ function renderAllHistoryModalList_() {
     return;
   }
 
-  filtered.slice(0, 60).forEach((grp) => {
+  const fragment = document.createDocumentFragment();
+
+  filtered.slice(0, 30).forEach((grp) => {
     const card = document.createElement('div');
     card.className = 'history-card';
 
@@ -5987,8 +6046,10 @@ function renderAllHistoryModalList_() {
     card.appendChild(subEl);
     card.appendChild(itemsWrap);
     card.appendChild(actionsEl);
-    allHistoryListEl.appendChild(card);
+    fragment.appendChild(card);
   });
+
+  allHistoryListEl.appendChild(fragment);
 }
 
 function openAllHistoryModal_(initialQuery = '') {
@@ -6002,7 +6063,7 @@ function openAllHistoryModal_(initialQuery = '') {
     if (initialQuery) {
       allHistorySearchInputEl.value = initialQuery;
     }
-    renderAllHistoryModalList_();
+    renderAllHistoryModalList_(false);
     setTimeout(() => {
       try {
         allHistorySearchInputEl.focus({ preventScroll: true });
@@ -6011,12 +6072,16 @@ function openAllHistoryModal_(initialQuery = '') {
       }
     }, 30);
   } else {
-    renderAllHistoryModalList_();
+    renderAllHistoryModalList_(false);
   }
 }
 
 function closeAllHistoryModal_() {
   if (!allHistoryModalEl) return;
+  if (allHistorySearchTimer_) {
+    clearTimeout(allHistorySearchTimer_);
+    allHistorySearchTimer_ = null;
+  }
   allHistoryModalEl.classList.remove('is-open');
   allHistoryModalEl.setAttribute('aria-hidden', 'true');
   if (allHistorySearchInputEl && document.activeElement === allHistorySearchInputEl) {
@@ -6027,7 +6092,7 @@ function closeAllHistoryModal_() {
 function initAllHistoryModalFeature_() {
   if (!allHistoryModalEl) return;
 
-  document.querySelectorAll('[data-open-history-modal], #openAllHistoryModalBtn').forEach((btn) => {
+  document.querySelectorAll('[data-open-history-modal], #openAllHistoryModalBtn, #openHistoryModalBtn').forEach((btn) => {
     btn.addEventListener('click', (e) => {
       e.preventDefault();
       e.stopPropagation();
@@ -6040,6 +6105,15 @@ function initAllHistoryModalFeature_() {
     allHistoryCloseBtnEl.addEventListener('click', () => closeAllHistoryModal_());
   }
 
+  if (reloadAllHistoryBtnEl) {
+    reloadAllHistoryBtnEl.addEventListener('click', async () => {
+      if (typeof loadCatalogFromGas === 'function') {
+        await loadCatalogFromGas({ force: true });
+      }
+      renderAllHistoryModalList_(true);
+    });
+  }
+
   allHistoryModalEl.addEventListener('click', (e) => {
     if (e.target === allHistoryModalEl) {
       closeAllHistoryModal_();
@@ -6048,7 +6122,13 @@ function initAllHistoryModalFeature_() {
 
   if (allHistorySearchInputEl) {
     allHistorySearchInputEl.addEventListener('input', () => {
-      renderAllHistoryModalList_();
+      if (allHistorySearchTimer_) {
+        clearTimeout(allHistorySearchTimer_);
+      }
+      allHistorySearchTimer_ = setTimeout(() => {
+        allHistorySearchTimer_ = null;
+        renderAllHistoryModalList_(false);
+      }, 120);
     });
   }
 
@@ -6056,7 +6136,7 @@ function initAllHistoryModalFeature_() {
     allHistoryClearBtnEl.addEventListener('click', () => {
       if (allHistorySearchInputEl) {
         allHistorySearchInputEl.value = '';
-        renderAllHistoryModalList_();
+        renderAllHistoryModalList_(false);
         try {
           allHistorySearchInputEl.focus({ preventScroll: true });
         } catch (e) {
