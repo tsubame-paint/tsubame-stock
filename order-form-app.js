@@ -5681,3 +5681,396 @@ if (clearDraftOrdersBtn) {
 }
 
 renderDraftOrders();
+
+/* =========================================================
+ * 全履歴検索モーダル（#allHistoryModal）
+ * ========================================================= */
+const allHistoryModalEl = document.getElementById('allHistoryModal');
+const allHistoryModalTitleEl = document.getElementById('allHistoryModalTitle');
+const allHistorySearchInputEl = document.getElementById('allHistorySearchInput');
+const allHistoryClearBtnEl = document.getElementById('allHistoryClearBtn');
+const allHistoryCountEl = document.getElementById('allHistoryCount');
+const allHistoryListEl = document.getElementById('allHistoryList');
+const allHistoryCloseBtnEl = document.getElementById('allHistoryCloseBtn');
+
+function collectAllOrderGroups_() {
+  const histMap = catalogState && catalogState.historyByProduct ? catalogState.historyByProduct : {};
+  const customerRows = Array.isArray(catalogState && catalogState.customerOrders)
+    ? catalogState.customerOrders
+    : [];
+
+  const findDirectMetaForEntry_ = (entry) => {
+    const uNorm = normalizeText(resolveCanonicalUserName(entry.userName || ''));
+    const sNorm = normalizeText(entry.siteName || '');
+    const hit =
+      customerRows.find((r) => {
+        if (!r) return false;
+        const rUNorm = normalizeText(resolveCanonicalUserName(r.userName || ''));
+        const rSNorm = normalizeText(r.siteName || '');
+        const hasDirect = Boolean(r.directName || r['直送先名称'] || r.directAddress || r['直送住所']);
+        if (!hasDirect) return false;
+        return (!uNorm || rUNorm === uNorm) && (!sNorm || rSNorm === sNorm);
+      }) ||
+      customerRows.find((r) => {
+        if (!r) return false;
+        const rUNorm = normalizeText(resolveCanonicalUserName(r.userName || ''));
+        const hasDirect = Boolean(r.directName || r['直送先名称'] || r.directAddress || r['直送住所']);
+        return hasDirect && (!uNorm || rUNorm === uNorm);
+      }) ||
+      null;
+
+    if (!hit) {
+      return { directName: '', directAddress: '', directPhone: '', destination: '' };
+    }
+    return {
+      directName: String(hit.directName || hit['直送先名称'] || '').trim(),
+      directAddress: String(hit.directAddress || hit['直送住所'] || '').trim(),
+      directPhone: String(hit.directPhone || hit['直送先電話番号'] || '').trim(),
+      destination: String(hit.destination || hit['届け先'] || '').trim()
+    };
+  };
+
+  const groupsMap = new Map();
+
+  Object.entries(histMap).forEach(([prodName, hist]) => {
+    if (!hist || typeof hist !== 'object') return;
+    const entries = Array.isArray(hist.recentEntries) ? hist.recentEntries : [];
+
+    entries.forEach((entry, idx) => {
+      if (!entry || typeof entry !== 'object') return;
+      const ts = String(entry.timestamp || '').trim();
+      const userName = String(entry.userName || '').trim();
+      const siteName = String(entry.siteName || '').trim();
+      const maker = String(entry.maker || (hist.latest && hist.latest.maker) || '').trim();
+      const name = String(entry.name || prodName || '').trim();
+      const detail = String(entry.detail || '').trim();
+      const gloss = String(entry.gloss || '').trim();
+      const color = String(entry.color || '').trim();
+      const size = String(entry.size || '').trim();
+      const unit = String(entry.unit || hist.defaultUnit || '缶').trim();
+
+      const groupKey = `${ts || 'no-ts'}||${normalizeText(userName)}||${normalizeText(siteName)}`;
+      if (!groupsMap.has(groupKey)) {
+        const directMeta = findDirectMetaForEntry_(entry);
+        groupsMap.set(groupKey, {
+          groupKey,
+          timestamp: ts,
+          userName,
+          siteName,
+          directName: directMeta.directName,
+          directAddress: directMeta.directAddress,
+          directPhone: directMeta.directPhone,
+          destination: directMeta.destination,
+          items: []
+        });
+      }
+
+      const grp = groupsMap.get(groupKey);
+      const itemKey = `${normalizeText(maker)}|${normalizeText(name)}|${normalizeText(detail)}|${normalizeText(gloss)}|${normalizeText(color)}|${normalizeText(size)}|${normalizeText(unit)}`;
+      if (!grp.items.some((it) => it._dedupKey === itemKey)) {
+        grp.items.push({
+          _dedupKey: itemKey,
+          _order: idx,
+          timestamp: ts,
+          userName,
+          siteName,
+          maker,
+          name,
+          detail,
+          gloss,
+          color,
+          size,
+          unit
+        });
+      }
+    });
+  });
+
+  const groups = Array.from(groupsMap.values());
+  groups.sort((a, b) => {
+    const msA = Date.parse(String(a.timestamp || '').replace(/\//g, '-').replace(' ', 'T'));
+    const msB = Date.parse(String(b.timestamp || '').replace(/\//g, '-').replace(' ', 'T'));
+    if (!Number.isNaN(msA) && !Number.isNaN(msB) && msA !== msB) {
+      return msB - msA;
+    }
+    return String(b.timestamp || '').localeCompare(String(a.timestamp || ''));
+  });
+
+  return groups.slice(0, 120);
+}
+
+function applyDirectMetaIfPresent_(grp) {
+  if (!grp) return;
+  const hasDirect = Boolean(grp.directName || grp.directAddress || grp.directPhone);
+  if (!hasDirect) return;
+
+  if (destinationSelect && grp.destination === '直送') {
+    destinationSelect.value = '直送';
+    syncDirectDeliveryVisibility({ clearWhenHidden: false });
+    flashAutoField(destinationSelect);
+  }
+  if (directNameInput && grp.directName && !directNameInput.value.trim()) {
+    directNameInput.value = grp.directName;
+    flashAutoField(directNameInput);
+  }
+  if (directAddressInput && grp.directAddress && !directAddressInput.value.trim()) {
+    directAddressInput.value = grp.directAddress;
+    flashAutoField(directAddressInput);
+  }
+  if (directPhoneInput && grp.directPhone && !directPhoneInput.value.trim()) {
+    directPhoneInput.value = grp.directPhone;
+    flashAutoField(directPhoneInput);
+  }
+}
+
+function applyOrderGroupToForm_(grp, { closeModal = true } = {}) {
+  if (!grp) return;
+
+  if (grp.userName && userNameInput) {
+    userNameInput.value = grp.userName;
+    flashAutoField(userNameInput);
+  }
+  if (grp.siteName && siteNameInput) {
+    siteNameInput.value = grp.siteName;
+    flashAutoField(siteNameInput);
+  }
+  applyDirectMetaIfPresent_(grp);
+  renderCustomerHistoryLookup();
+
+  if (Array.isArray(grp.items) && grp.items.length > 0) {
+    applyBatchHistoryRecords(grp.items);
+  }
+
+  if (closeModal) {
+    closeAllHistoryModal_();
+  }
+}
+
+function renderAllHistoryModalList_() {
+  if (!allHistoryListEl) return;
+  const rawQuery = allHistorySearchInputEl ? allHistorySearchInputEl.value : '';
+  const keywords = splitSearchKeywords(rawQuery);
+  const allGroups = collectAllOrderGroups_();
+
+  const filtered = allGroups.filter((grp) => {
+    if (keywords.length === 0) return true;
+    const kanaHay = getUserSearchHaystack(grp.userName);
+    const itemsText = (grp.items || [])
+      .map((it) => [it.maker, it.name, it.detail, it.gloss, it.color, it.size, it.unit].filter(Boolean).join(' '))
+      .join(' ');
+    const hay = [
+      grp.timestamp,
+      grp.userName,
+      kanaHay,
+      grp.siteName,
+      grp.directName,
+      grp.directAddress,
+      grp.directPhone,
+      itemsText
+    ]
+      .filter(Boolean)
+      .join(' ');
+    return matchesKeywords(hay, keywords);
+  });
+
+  if (allHistoryCountEl) {
+    allHistoryCountEl.textContent = `${filtered.length}件表示（全${allGroups.length}注文）`;
+  }
+  if (allHistoryModalTitleEl) {
+    allHistoryModalTitleEl.textContent = `全注文履歴検索（${filtered.length}件）`;
+  }
+
+  allHistoryListEl.innerHTML = '';
+
+  if (filtered.length === 0) {
+    const emptyEl = document.createElement('div');
+    emptyEl.className = 'history-modal-empty';
+    emptyEl.textContent = keywords.length > 0
+      ? '検索条件に一致する注文履歴が見つかりませんでした。'
+      : '表示できる過去注文履歴がありません（マスター読込後に表示されます）。';
+    allHistoryListEl.appendChild(emptyEl);
+    return;
+  }
+
+  filtered.slice(0, 60).forEach((grp) => {
+    const card = document.createElement('div');
+    card.className = 'history-card';
+
+    const topEl = document.createElement('div');
+    topEl.className = 'history-card-top';
+    const tsSpan = document.createElement('span');
+    tsSpan.textContent = grp.timestamp || '日時不明';
+    const countSpan = document.createElement('span');
+    countSpan.textContent = `${(grp.items || []).length}明細`;
+    topEl.appendChild(tsSpan);
+    topEl.appendChild(countSpan);
+
+    const mainEl = document.createElement('div');
+    mainEl.className = 'history-card-main';
+    const mainText = [grp.userName || 'ユーザー未記載', grp.siteName || '現場未記載'].join(' ／ ');
+    renderHighlightedText(mainEl, mainText, keywords);
+
+    const subParts = [];
+    if (grp.directName) subParts.push(`直送先: ${grp.directName}`);
+    if (grp.directAddress) subParts.push(`直送住所: ${grp.directAddress}`);
+    if (grp.directPhone) subParts.push(`直送TEL: ${grp.directPhone}`);
+
+    const subEl = document.createElement('div');
+    subEl.className = 'history-card-sub';
+    if (subParts.length > 0) {
+      renderHighlightedText(subEl, subParts.join(' ／ '), keywords);
+    } else {
+      subEl.textContent = '直送先控えなし';
+    }
+
+    const itemsWrap = document.createElement('div');
+    itemsWrap.className = 'history-card-items';
+
+    (grp.items || []).forEach((it) => {
+      const row = document.createElement('div');
+      row.className = 'history-item-row';
+
+      const textDiv = document.createElement('div');
+      textDiv.className = 'history-item-text';
+      const specStr = [
+        it.maker,
+        it.detail && `詳細:${it.detail}`,
+        it.gloss && `艶:${it.gloss}`,
+        it.color && `色:${it.color}`,
+        it.size && `容量:${it.size}`,
+        it.unit && `単位:${it.unit}`
+      ]
+        .filter(Boolean)
+        .join(' / ');
+      renderHighlightedText(textDiv, `${it.name || '品名なし'}${specStr ? `（${specStr}）` : ''}`, keywords);
+
+      const oneBtn = document.createElement('button');
+      oneBtn.type = 'button';
+      oneBtn.className = 'btn-ghost';
+      oneBtn.textContent = 'この1件を反映';
+      oneBtn.addEventListener('click', () => {
+        if (grp.userName && userNameInput && !userNameInput.value.trim()) {
+          userNameInput.value = grp.userName;
+          flashAutoField(userNameInput);
+        }
+        if (grp.siteName && siteNameInput && !siteNameInput.value.trim()) {
+          siteNameInput.value = grp.siteName;
+          flashAutoField(siteNameInput);
+        }
+        applyDirectMetaIfPresent_(grp);
+        renderCustomerHistoryLookup();
+        const targetCard = getTargetItemCardForAutofill();
+        applyHistoryRecordToCard(targetCard, it, { autoAdvance: true });
+        closeAllHistoryModal_();
+      });
+
+      row.appendChild(textDiv);
+      row.appendChild(oneBtn);
+      itemsWrap.appendChild(row);
+    });
+
+    const actionsEl = document.createElement('div');
+    actionsEl.className = 'history-card-actions';
+
+    const applyAllBtn = document.createElement('button');
+    applyAllBtn.type = 'button';
+    applyAllBtn.className = 'btn-primary';
+    applyAllBtn.textContent = 'この注文をまとめて反映';
+    applyAllBtn.addEventListener('click', () => {
+      applyOrderGroupToForm_(grp, { closeModal: true });
+    });
+
+    actionsEl.appendChild(applyAllBtn);
+
+    card.appendChild(topEl);
+    card.appendChild(mainEl);
+    card.appendChild(subEl);
+    card.appendChild(itemsWrap);
+    card.appendChild(actionsEl);
+    allHistoryListEl.appendChild(card);
+  });
+}
+
+function openAllHistoryModal_(initialQuery = '') {
+  if (!allHistoryModalEl) return;
+  closeAllSuggestDropdowns();
+  closeAllHelpBoxes();
+  allHistoryModalEl.classList.add('is-open');
+  allHistoryModalEl.setAttribute('aria-hidden', 'false');
+
+  if (allHistorySearchInputEl) {
+    if (initialQuery) {
+      allHistorySearchInputEl.value = initialQuery;
+    }
+    renderAllHistoryModalList_();
+    setTimeout(() => {
+      try {
+        allHistorySearchInputEl.focus({ preventScroll: true });
+      } catch (e) {
+        allHistorySearchInputEl.focus();
+      }
+    }, 30);
+  } else {
+    renderAllHistoryModalList_();
+  }
+}
+
+function closeAllHistoryModal_() {
+  if (!allHistoryModalEl) return;
+  allHistoryModalEl.classList.remove('is-open');
+  allHistoryModalEl.setAttribute('aria-hidden', 'true');
+  if (allHistorySearchInputEl && document.activeElement === allHistorySearchInputEl) {
+    blurWithoutScroll(allHistorySearchInputEl);
+  }
+}
+
+function initAllHistoryModalFeature_() {
+  if (!allHistoryModalEl) return;
+
+  document.querySelectorAll('[data-open-history-modal], #openAllHistoryModalBtn').forEach((btn) => {
+    btn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const seed = (userNameInput && userNameInput.value.trim()) || '';
+      openAllHistoryModal_(seed);
+    });
+  });
+
+  if (allHistoryCloseBtnEl) {
+    allHistoryCloseBtnEl.addEventListener('click', () => closeAllHistoryModal_());
+  }
+
+  allHistoryModalEl.addEventListener('click', (e) => {
+    if (e.target === allHistoryModalEl) {
+      closeAllHistoryModal_();
+    }
+  });
+
+  if (allHistorySearchInputEl) {
+    allHistorySearchInputEl.addEventListener('input', () => {
+      renderAllHistoryModalList_();
+    });
+  }
+
+  if (allHistoryClearBtnEl) {
+    allHistoryClearBtnEl.addEventListener('click', () => {
+      if (allHistorySearchInputEl) {
+        allHistorySearchInputEl.value = '';
+        renderAllHistoryModalList_();
+        try {
+          allHistorySearchInputEl.focus({ preventScroll: true });
+        } catch (e) {
+          allHistorySearchInputEl.focus();
+        }
+      }
+    });
+  }
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && allHistoryModalEl.classList.contains('is-open')) {
+      closeAllHistoryModal_();
+    }
+  });
+}
+
+initAllHistoryModalFeature_();
