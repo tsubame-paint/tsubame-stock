@@ -5730,7 +5730,7 @@ if (origSyncBottomMemoSpacingForPerf_) {
 }
 
 /* =========================================================
- * 全履歴検索モーダル（#allHistoryModal / 高速・段階表示版）
+ * 全履歴検索モーダル（#allHistoryModal / フリーズ回避版）
  * ========================================================= */
 const allHistoryModalEl = document.getElementById('allHistoryModal');
 const allHistoryModalTitleEl = document.getElementById('allHistoryModalTitle');
@@ -5741,10 +5741,15 @@ const allHistoryListEl = document.getElementById('allHistoryList');
 const allHistoryCloseBtnEl = document.getElementById('allHistoryCloseBtn');
 const reloadAllHistoryBtnEl = document.getElementById('reloadAllHistoryBtn');
 
-const ALL_HISTORY_PAGE_SIZE_ = 15;
+const ALL_HISTORY_PAGE_SIZE_ = 12;
+const ALL_HISTORY_MAX_RAW_ENTRIES_ = 400;
+const ALL_HISTORY_MAX_GROUPS_ = 60;
+
 let allHistoryVisibleLimit_ = ALL_HISTORY_PAGE_SIZE_;
 let lastFilteredAllHistoryGroups_ = [];
 let lastFilteredAllHistoryKeywords_ = [];
+let allHistoryOpenTimer_ = null;
+let allHistoryLastCatalogRef_ = null;
 
 function buildDirectMetaLookup_(customerRows) {
   const byUserSite = new Map();
@@ -5757,7 +5762,7 @@ function buildDirectMetaLookup_(customerRows) {
     const dPhone = String(r.directPhone || r['直送先電話番号'] || '').trim();
     if (!dName && !dAddr && !dPhone) return;
 
-    const uNorm = normalizeText(resolveCanonicalUserName(r.userName || ''));
+    const uNorm = normalizeText(r.userName || '');
     const sNorm = normalizeText(r.siteName || '');
     const meta = {
       directName: dName,
@@ -5779,38 +5784,35 @@ function buildDirectMetaLookup_(customerRows) {
 }
 
 function collectAllOrderGroups_(forceRebuild = false) {
-  if (!forceRebuild && Array.isArray(cachedAllOrderGroups_)) {
+  const currentHistMap = catalogState && catalogState.historyByProduct ? catalogState.historyByProduct : {};
+  if (!forceRebuild && Array.isArray(cachedAllOrderGroups_) && allHistoryLastCatalogRef_ === currentHistMap) {
     return cachedAllOrderGroups_;
   }
 
-  const histMap = catalogState && catalogState.historyByProduct ? catalogState.historyByProduct : {};
   const customerRows = Array.isArray(catalogState && catalogState.customerOrders)
     ? catalogState.customerOrders
     : [];
   const directLookup = buildDirectMetaLookup_(customerRows);
-  const canonicalCache = new Map();
-
-  const getCanonNorm_ = (rawName) => {
-    const key = String(rawName || '').trim();
-    if (!key) return '';
-    if (canonicalCache.has(key)) return canonicalCache.get(key);
-    const val = normalizeText(resolveCanonicalUserName(key));
-    canonicalCache.set(key, val);
-    return val;
-  };
-
   const groupsMap = new Map();
+  let scannedCount = 0;
 
-  Object.entries(histMap).forEach(([prodName, hist]) => {
-    if (!hist || typeof hist !== 'object') return;
+  const productEntries = Object.entries(currentHistMap);
+  for (let pIdx = 0; pIdx < productEntries.length; pIdx++) {
+    if (scannedCount >= ALL_HISTORY_MAX_RAW_ENTRIES_) break;
+    const [prodName, hist] = productEntries[pIdx];
+    if (!hist || typeof hist !== 'object') continue;
     const entries = Array.isArray(hist.recentEntries) ? hist.recentEntries : [];
 
-    entries.forEach((entry, idx) => {
-      if (!entry || typeof entry !== 'object') return;
+    for (let eIdx = 0; eIdx < entries.length; eIdx++) {
+      if (scannedCount >= ALL_HISTORY_MAX_RAW_ENTRIES_) break;
+      const entry = entries[eIdx];
+      if (!entry || typeof entry !== 'object') continue;
+      scannedCount++;
+
       const ts = String(entry.timestamp || '').trim();
       const userName = String(entry.userName || '').trim();
       const siteName = String(entry.siteName || '').trim();
-      const uNorm = getCanonNorm_(userName);
+      const uNorm = normalizeText(userName);
       const sNorm = normalizeText(siteName);
       const groupKey = `${ts || 'no-ts'}||${uNorm}||${sNorm}`;
 
@@ -5834,6 +5836,8 @@ function collectAllOrderGroups_(forceRebuild = false) {
       }
 
       const grp = groupsMap.get(groupKey);
+      if (grp.items.length >= 12) continue;
+
       const maker = String(entry.maker || (hist.latest && hist.latest.maker) || '').trim();
       const name = String(entry.name || prodName || '').trim();
       const detail = String(entry.detail || '').trim();
@@ -5841,12 +5845,12 @@ function collectAllOrderGroups_(forceRebuild = false) {
       const color = String(entry.color || '').trim();
       const size = String(entry.size || '').trim();
       const unit = String(entry.unit || hist.defaultUnit || '缶').trim();
+      const itemKey = `${maker}|${name}|${gloss}|${color}|${size}|${unit}`;
 
-      const itemKey = `${normalizeText(maker)}|${normalizeText(name)}|${normalizeText(detail)}|${normalizeText(gloss)}|${normalizeText(color)}|${normalizeText(size)}|${normalizeText(unit)}`;
       if (!grp.items.some((it) => it._dedupKey === itemKey)) {
         grp.items.push({
           _dedupKey: itemKey,
-          _order: idx,
+          _order: eIdx,
           timestamp: ts,
           userName,
           siteName,
@@ -5859,21 +5863,13 @@ function collectAllOrderGroups_(forceRebuild = false) {
           unit
         });
       }
-    });
-  });
+    }
+  }
 
   const groups = Array.from(groupsMap.values());
-  groups.sort((a, b) => {
-    const msA = Date.parse(String(a.timestamp || '').replace(/\//g, '-').replace(' ', 'T'));
-    const msB = Date.parse(String(b.timestamp || '').replace(/\//g, '-').replace(' ', 'T'));
-    if (!Number.isNaN(msA) && !Number.isNaN(msB) && msA !== msB) {
-      return msB - msA;
-    }
-    return String(b.timestamp || '').localeCompare(String(a.timestamp || ''));
-  });
+  groups.sort((a, b) => String(b.timestamp || '').localeCompare(String(a.timestamp || '')));
 
-  cachedAllOrderGroups_ = groups.slice(0, 90).map((grp) => {
-    const kanaHay = getUserSearchHaystack(grp.userName);
+  cachedAllOrderGroups_ = groups.slice(0, ALL_HISTORY_MAX_GROUPS_).map((grp) => {
     const itemsText = (grp.items || [])
       .map((it) => [it.maker, it.name, it.detail, it.gloss, it.color, it.size, it.unit].filter(Boolean).join(' '))
       .join(' ');
@@ -5882,7 +5878,6 @@ function collectAllOrderGroups_(forceRebuild = false) {
       _searchHaystack: normalizeText([
         grp.timestamp,
         grp.userName,
-        kanaHay,
         grp.siteName,
         grp.directName,
         grp.directAddress,
@@ -5891,6 +5886,7 @@ function collectAllOrderGroups_(forceRebuild = false) {
       ].filter(Boolean).join(' '))
     };
   });
+  allHistoryLastCatalogRef_ = currentHistMap;
 
   return cachedAllOrderGroups_;
 }
@@ -6123,31 +6119,41 @@ function renderAllHistoryModalList_(forceRebuild = false, { resetPage = true } =
 
 function openAllHistoryModal_(initialQuery = '') {
   if (!allHistoryModalEl) return;
-  closeAllSuggestDropdowns();
-  closeAllHelpBoxes();
+  if (allHistoryOpenTimer_) {
+    clearTimeout(allHistoryOpenTimer_);
+    allHistoryOpenTimer_ = null;
+  }
+
   allHistoryModalEl.classList.add('is-open');
   allHistoryModalEl.setAttribute('aria-hidden', 'false');
 
-  if (allHistorySearchInputEl && initialQuery) {
-    allHistorySearchInputEl.value = initialQuery;
+  if (allHistorySearchInputEl) {
+    allHistorySearchInputEl.value = initialQuery || '';
+  }
+  if (allHistoryListEl) {
+    allHistoryListEl.innerHTML = '<div class="history-modal-empty">履歴を読み込み中...</div>';
   }
 
-  requestAnimationFrame(() => {
+  allHistoryOpenTimer_ = setTimeout(() => {
+    allHistoryOpenTimer_ = null;
+    if (!allHistoryModalEl.classList.contains('is-open')) return;
     renderAllHistoryModalList_(false, { resetPage: true });
     if (allHistorySearchInputEl) {
-      setTimeout(() => {
-        try {
-          allHistorySearchInputEl.focus({ preventScroll: true });
-        } catch (e) {
-          allHistorySearchInputEl.focus();
-        }
-      }, 60);
+      try {
+        allHistorySearchInputEl.focus({ preventScroll: true });
+      } catch (e) {
+        allHistorySearchInputEl.focus();
+      }
     }
-  });
+  }, 16);
 }
 
 function closeAllHistoryModal_() {
   if (!allHistoryModalEl) return;
+  if (allHistoryOpenTimer_) {
+    clearTimeout(allHistoryOpenTimer_);
+    allHistoryOpenTimer_ = null;
+  }
   if (allHistorySearchTimer_) {
     clearTimeout(allHistorySearchTimer_);
     allHistorySearchTimer_ = null;
@@ -6166,8 +6172,7 @@ function initAllHistoryModalFeature_() {
     btn.addEventListener('click', (e) => {
       e.preventDefault();
       e.stopPropagation();
-      const seed = (userNameInput && userNameInput.value.trim()) || '';
-      openAllHistoryModal_(seed);
+      openAllHistoryModal_('');
     });
   });
 
