@@ -192,24 +192,40 @@
           </div>
 
           <div class="field">
-            <div class="label-row">
-              <label for="destination">届け先</label>
-              <button type="button" class="help-btn" data-help-key="destination" aria-label="届け先の説明">？</button>
-            </div>
-            <div class="input-clear-wrap">
-              <select id="destination" name="届け先">
-                <option value="貴社">貴社</option>
-                <option value="貴社直送">貴社直送</option>
-                <option value="現場">現場</option>
-                <option value="現場直送">現場直送</option>
-                <option value="店渡し">店渡し</option>
-                <option value="倉庫">倉庫</option>
-                <option value="直送">直送</option>
-                <option value="その他">その他</option>
-              </select>
-            </div>
-            <div class="field-help-box" data-help-for="destination"></div>
+          <div class="label-row">
+            <label for="destination">届け先</label>
+            <button type="button" class="help-btn" data-help-key="届け先" aria-label="届け先の説明">？</button>
           </div>
+          <div class="input-clear-wrap">
+            <select id="destination">
+              <option value="貴社" selected>貴社</option>
+              <option value="現場">現場</option>
+              <option value="直送">直送</option>
+              <option value="店渡し">店渡し</option>
+              <option value="倉庫">倉庫</option>
+              <option value="その他">その他</option>
+            </select>
+          </div>
+          <div class="field-help-box" data-help-for="届け先"></div>
+        </div>
+
+        <div id="otherDeliveryFields" class="card-subpanel" style="display:none; grid-column:1 / -1;" aria-hidden="true">
+          <div class="subpanel-title">その他（個別指定）</div>
+          <div class="grid-3">
+            <div class="field">
+              <label for="otherName">その他名称</label>
+              <input type="text" id="otherName" autocomplete="off" placeholder="名称・宛名を入力" />
+            </div>
+            <div class="field">
+              <label for="otherAddress">その他住所</label>
+              <input type="text" id="otherAddress" autocomplete="off" placeholder="住所を入力" />
+            </div>
+            <div class="field">
+              <label for="otherPhone">その他電話番号</label>
+              <input type="text" id="otherPhone" autocomplete="off" placeholder="電話番号を入力" />
+            </div>
+          </div>
+        </div>
 
           <div class="field">
             <div class="label-row">
