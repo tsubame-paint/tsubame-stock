@@ -4817,12 +4817,56 @@ function buildSubmissionFingerprint(payload) {
   return `${headerPart}##${itemParts.join(';')}`;
 }
 
+function highlightRequiredField_(el, active = true) {
+  if (!el) return;
+  const wrap = el.closest('.input-clear-wrap') || el;
+  if (active) {
+    wrap.style.outline = '2px solid #dc2626';
+    wrap.style.borderRadius = '6px';
+    wrap.style.backgroundColor = '#fef2f2';
+  } else {
+    wrap.style.outline = '';
+    wrap.style.borderRadius = '';
+    wrap.style.backgroundColor = '';
+  }
+}
+
+function clearAllRequiredHighlights_() {
+  if (userNameInput) highlightRequiredField_(userNameInput, false);
+  const groupEl = document.getElementById('stockCheckGroup');
+  if (groupEl) {
+    groupEl.style.outline = '';
+    groupEl.style.borderRadius = '';
+    groupEl.style.backgroundColor = '';
+  }
+}
+
+// 入力・選択されたら自動で赤枠を解除
+if (userNameInput) {
+  userNameInput.addEventListener('input', () => highlightRequiredField_(userNameInput, false));
+  userNameInput.addEventListener('change', () => highlightRequiredField_(userNameInput, false));
+}
+document.addEventListener('click', (e) => {
+  if (e.target.closest('.stock-choice-btn')) {
+    const groupEl = document.getElementById('stockCheckGroup');
+    if (groupEl) {
+      groupEl.style.outline = '';
+      groupEl.style.borderRadius = '';
+      groupEl.style.backgroundColor = '';
+    }
+  }
+});
+
 function validateBeforeSubmit() {
+  clearAllRequiredHighlights_();
+
   const rawUser = userNameInput.value.trim();
   const canonicalUser = resolveCanonicalUserName(rawUser);
   if (!rawUser) {
-    setStatus('ユーザー名を入力してください', 'error');
+    highlightRequiredField_(userNameInput, true);
+    setStatus('【必須未入力】ユーザー名を入力してください', 'error');
     showToast('ユーザー名を入力してください', 'error');
+    userNameInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
     userNameInput.focus();
     return false;
   }
@@ -5019,7 +5063,9 @@ orderForm.addEventListener('keydown', (e) => {
 function normalizePayloadForConfirm_(rawPayload, { isDraft = false, draftId = '' } = {}) {
   const base = rawPayload && typeof rawPayload === 'object' ? { ...rawPayload } : {};
   const dest = String(base['届け先'] ?? '').trim() || '貴社';
-  const isDirect = dest === '直送';
+  const modeType = typeof getDestinationMode_ === 'function' ? getDestinationMode_(dest) : 'none';
+  const isDirect = modeType === 'direct';
+  const isOther = modeType === 'other';
 
   const items = [];
   for (let i = 1; i <= MAX_ITEMS; i++) {
@@ -5075,6 +5121,9 @@ function normalizePayloadForConfirm_(rawPayload, { isDraft = false, draftId = ''
     '直送先名称': isDirect ? String(base['直送先名称'] ?? '').trim() : '',
     '直送住所': isDirect ? String(base['直送住所'] ?? '').trim() : '',
     '直送先電話番号': isDirect ? String(base['直送先電話番号'] ?? '').trim() : '',
+    'その他名称': isOther ? String(base['その他名称'] ?? '').trim() : '',
+    'その他住所': isOther ? String(base['その他住所'] ?? '').trim() : '',
+    'その他電話番号': isOther ? String(base['その他電話番号'] ?? '').trim() : '',
     '在庫確認': String(base['在庫確認'] ?? '').trim(),
     'etc.': String(base['etc.'] ?? '').trim(),
     '登録番号': String(base['登録番号'] ?? '').trim(),
@@ -5083,92 +5132,6 @@ function normalizePayloadForConfirm_(rawPayload, { isDraft = false, draftId = ''
     itemCount: items.filter((it) => it.maker || it.name).length,
     items
   };
-}
-
-function buildPayload(orderId = '', mode = 'create') {
-  const deliveryDateEl = document.getElementById('deliveryDate');
-  const deliveryTimeEl = document.getElementById('deliveryTime');
-  const etcNoteEl = document.getElementById('etcNote');
-  const stockCheckEl =
-    typeof stockCheckSelect !== 'undefined' && stockCheckSelect
-      ? stockCheckSelect
-      : document.getElementById('stockCheck') || document.querySelector('[name="在庫確認"]');
-
-  const destVal = destinationSelect ? String(destinationSelect.value || '').trim() : '貴社';
-  const modeType = typeof getDestinationMode_ === 'function' ? getDestinationMode_(destVal) : 'none';
-
-  const directName =
-    modeType === 'direct'
-      ? String((directNameInput && directNameInput.value) || '').trim()
-      : '';
-  const directAddress =
-    modeType === 'direct'
-      ? String((directAddressInput && directAddressInput.value) || '').trim()
-      : '';
-  const directPhone =
-    modeType === 'direct'
-      ? String((directPhoneInput && directPhoneInput.value) || '').trim()
-      : '';
-
-  const otherName =
-    modeType === 'other'
-      ? String((otherNameInput && otherNameInput.value) || '').trim()
-      : '';
-  const otherAddress =
-    modeType === 'other'
-      ? String((otherAddressInput && otherAddressInput.value) || '').trim()
-      : '';
-  const otherPhone =
-    modeType === 'other'
-      ? String((otherPhoneInput && otherPhoneInput.value) || '').trim()
-      : '';
-
-  const payload = {
-    formVersion: typeof FORM_VERSION !== 'undefined' ? FORM_VERSION : '5.6',
-    mode,
-    orderId: String(orderId || '').trim(),
-    deviceId: String(typeof deviceId !== 'undefined' ? deviceId : '').trim(),
-    '発行者': issuerInput ? String(issuerInput.value || '').trim() : '',
-    'ユーザー名': userNameInput ? String(userNameInput.value || '').trim() : '',
-    '担当者': contactPersonInput ? String(contactPersonInput.value || '').trim() : '',
-    '電話番号': phoneInput ? String(phoneInput.value || '').trim() : '',
-    '現場名': siteNameInput ? String(siteNameInput.value || '').trim() : '',
-    '現場住所': siteAddressInput ? String(siteAddressInput.value || '').trim() : '',
-    '希望納期': deliveryDateEl ? String(deliveryDateEl.value || '').trim() : '',
-    '納期時間帯': deliveryTimeEl ? String(deliveryTimeEl.value || '').trim() : '',
-    '届け先': destVal || '貴社',
-    '配達依頼': deliveryRequestSelect ? String(deliveryRequestSelect.value || '').trim() : '',
-    '発注先': orderSourceInput ? String(orderSourceInput.value || '').trim() : '',
-    '直送先名称': directName,
-    '直送住所': directAddress,
-    '直送先電話番号': directPhone,
-    '直送先名': directName,
-    '直送名称': directName,
-    '直送先住所': directAddress,
-    '直送住所控え': directAddress,
-    '直送電話番号': directPhone,
-    'その他名称': otherName,
-    'その他住所': otherAddress,
-    'その他電話番号': otherPhone,
-    '在庫確認': stockCheckEl ? String(stockCheckEl.value || '').trim() : '',
-    'etc.': etcNoteEl ? String(etcNoteEl.value || '').trim() : ''
-  };
-
-  const cards = Array.from(itemsContainer.querySelectorAll('.item-card'));
-  const maxRows = typeof MAX_ITEMS !== 'undefined' ? MAX_ITEMS : 6;
-  const fields = typeof ITEM_FIELDS !== 'undefined'
-    ? ITEM_FIELDS
-    : ['メーカー', '品名', '詳細', '艶', '色', '容量', '数量', '単位', '摘要'];
-
-  for (let i = 1; i <= maxRows; i++) {
-    const card = cards[i - 1];
-    const rowVals = card ? readItemCardValues(card) : {};
-    fields.forEach((f) => {
-      payload[`${f}${i}`] = rowVals[f] ?? '';
-    });
-  }
-
-  return payload;
 }
 
 function buildPayload(orderId = '', mode = 'create') {
@@ -6129,70 +6092,6 @@ function getDestinationMode_(val) {
     return 'other';
   }
   return 'none';
-}
-
-function setBoxVisibility_(boxEl, visible) {
-  if (!boxEl) return;
-  if (visible) {
-    boxEl.style.display = 'block';
-    boxEl.hidden = false;
-    boxEl.classList.remove('is-hidden', 'hidden');
-    boxEl.setAttribute('aria-hidden', 'false');
-  } else {
-    boxEl.style.display = 'none';
-    boxEl.hidden = true;
-    boxEl.classList.add('is-hidden');
-    boxEl.setAttribute('aria-hidden', 'true');
-  }
-}
-
-function syncDirectDeliveryVisibility(options = {}) {
-  const clearWhenHidden = Boolean(options && options.clearWhenHidden);
-  const destEl = typeof destinationSelect !== 'undefined' ? destinationSelect : null;
-  const mode = getDestinationMode_(destEl ? destEl.value : '');
-  const isDirect = mode === 'direct';
-  const isOther = mode === 'other';
-
-  const directBox =
-    (typeof directDeliveryFieldsEl !== 'undefined' && directDeliveryFieldsEl) ||
-    document.getElementById('directDeliverySection') ||
-    document.getElementById('directDeliveryBox') ||
-    document.getElementById('directDeliveryFields') ||
-    null;
-
-  const otherBox =
-    (typeof otherDeliveryFieldsEl !== 'undefined' && otherDeliveryFieldsEl) ||
-    document.getElementById('otherDeliverySection') ||
-    document.getElementById('otherDeliveryBox') ||
-    document.getElementById('otherDeliveryFields') ||
-    null;
-
-  if (destEl && (isDirect || isOther)) {
-    const anchor = destEl.closest('.field') || destEl;
-    const targetBox = isDirect ? directBox : otherBox;
-    if (anchor && anchor.parentNode && targetBox) {
-      targetBox.style.gridColumn = '1 / -1';
-      if (anchor.nextElementSibling !== targetBox) {
-        anchor.parentNode.insertBefore(targetBox, anchor.nextElementSibling);
-      }
-    }
-  }
-
-  setBoxVisibility_(directBox, isDirect);
-  setBoxVisibility_(otherBox, isOther);
-
-  if (clearWhenHidden) {
-    if (!isDirect) {
-      if (typeof directNameInput !== 'undefined' && directNameInput) directNameInput.value = '';
-      if (typeof directAddressInput !== 'undefined' && directAddressInput) directAddressInput.value = '';
-      if (typeof directPhoneInput !== 'undefined' && directPhoneInput) directPhoneInput.value = '';
-    }
-    if (!isOther) {
-      if (typeof otherNameInput !== 'undefined' && otherNameInput) otherNameInput.value = '';
-      if (typeof otherAddressInput !== 'undefined' && otherAddressInput) otherAddressInput.value = '';
-      if (typeof otherPhoneInput !== 'undefined' && otherPhoneInput) otherPhoneInput.value = '';
-    }
-  }
 }
 
 if (typeof destinationSelect !== 'undefined' && destinationSelect) {
