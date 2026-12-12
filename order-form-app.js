@@ -5730,7 +5730,7 @@ if (origSyncBottomMemoSpacingForPerf_) {
 }
 
 /* =========================================================
- * 全履歴検索モーダル（#allHistoryModal / フリーズ回避版）
+ * 全履歴検索モーダル（#allHistoryModal / 全件検索・初期軽量版）
  * ========================================================= */
 const allHistoryModalEl = document.getElementById('allHistoryModal');
 const allHistoryModalTitleEl = document.getElementById('allHistoryModalTitle');
@@ -5741,14 +5741,13 @@ const allHistoryListEl = document.getElementById('allHistoryList');
 const allHistoryCloseBtnEl = document.getElementById('allHistoryCloseBtn');
 const reloadAllHistoryBtnEl = document.getElementById('reloadAllHistoryBtn');
 
-const ALL_HISTORY_PAGE_SIZE_ = 12;
-const ALL_HISTORY_MAX_RAW_ENTRIES_ = 400;
-const ALL_HISTORY_MAX_GROUPS_ = 60;
+const ALL_HISTORY_INITIAL_LIMIT_ = 20;
+const ALL_HISTORY_STEP_LIMIT_ = 30;
+const ALL_HISTORY_SEARCH_LIMIT_ = 80;
 
-let allHistoryVisibleLimit_ = ALL_HISTORY_PAGE_SIZE_;
+let allHistoryVisibleLimit_ = ALL_HISTORY_INITIAL_LIMIT_;
 let lastFilteredAllHistoryGroups_ = [];
 let lastFilteredAllHistoryKeywords_ = [];
-let allHistoryOpenTimer_ = null;
 let allHistoryLastCatalogRef_ = null;
 
 function buildDirectMetaLookup_(customerRows) {
@@ -5794,21 +5793,13 @@ function collectAllOrderGroups_(forceRebuild = false) {
     : [];
   const directLookup = buildDirectMetaLookup_(customerRows);
   const groupsMap = new Map();
-  let scannedCount = 0;
 
-  const productEntries = Object.entries(currentHistMap);
-  for (let pIdx = 0; pIdx < productEntries.length; pIdx++) {
-    if (scannedCount >= ALL_HISTORY_MAX_RAW_ENTRIES_) break;
-    const [prodName, hist] = productEntries[pIdx];
-    if (!hist || typeof hist !== 'object') continue;
+  Object.entries(currentHistMap).forEach(([prodName, hist]) => {
+    if (!hist || typeof hist !== 'object') return;
     const entries = Array.isArray(hist.recentEntries) ? hist.recentEntries : [];
 
-    for (let eIdx = 0; eIdx < entries.length; eIdx++) {
-      if (scannedCount >= ALL_HISTORY_MAX_RAW_ENTRIES_) break;
-      const entry = entries[eIdx];
-      if (!entry || typeof entry !== 'object') continue;
-      scannedCount++;
-
+    entries.forEach((entry, eIdx) => {
+      if (!entry || typeof entry !== 'object') return;
       const ts = String(entry.timestamp || '').trim();
       const userName = String(entry.userName || '').trim();
       const siteName = String(entry.siteName || '').trim();
@@ -5836,8 +5827,6 @@ function collectAllOrderGroups_(forceRebuild = false) {
       }
 
       const grp = groupsMap.get(groupKey);
-      if (grp.items.length >= 12) continue;
-
       const maker = String(entry.maker || (hist.latest && hist.latest.maker) || '').trim();
       const name = String(entry.name || prodName || '').trim();
       const detail = String(entry.detail || '').trim();
@@ -5845,7 +5834,7 @@ function collectAllOrderGroups_(forceRebuild = false) {
       const color = String(entry.color || '').trim();
       const size = String(entry.size || '').trim();
       const unit = String(entry.unit || hist.defaultUnit || '缶').trim();
-      const itemKey = `${maker}|${name}|${gloss}|${color}|${size}|${unit}`;
+      const itemKey = `${maker}|${name}|${detail}|${gloss}|${color}|${size}|${unit}`;
 
       if (!grp.items.some((it) => it._dedupKey === itemKey)) {
         grp.items.push({
@@ -5863,13 +5852,13 @@ function collectAllOrderGroups_(forceRebuild = false) {
           unit
         });
       }
-    }
-  }
+    });
+  });
 
   const groups = Array.from(groupsMap.values());
   groups.sort((a, b) => String(b.timestamp || '').localeCompare(String(a.timestamp || '')));
 
-  cachedAllOrderGroups_ = groups.slice(0, ALL_HISTORY_MAX_GROUPS_).map((grp) => {
+  cachedAllOrderGroups_ = groups.map((grp) => {
     const itemsText = (grp.items || [])
       .map((it) => [it.maker, it.name, it.detail, it.gloss, it.color, it.size, it.unit].filter(Boolean).join(' '))
       .join(' ');
@@ -6054,7 +6043,7 @@ function appendMoreHistoryButton_(fragment, remainingCount) {
   moreBtn.className = 'btn-ghost';
   moreBtn.textContent = `さらに表示（残り ${remainingCount} 件）`;
   moreBtn.addEventListener('click', () => {
-    allHistoryVisibleLimit_ += ALL_HISTORY_PAGE_SIZE_;
+    allHistoryVisibleLimit_ += ALL_HISTORY_STEP_LIMIT_;
     renderAllHistoryModalSlice_(lastFilteredAllHistoryGroups_, lastFilteredAllHistoryKeywords_);
   });
 
@@ -6065,7 +6054,11 @@ function appendMoreHistoryButton_(fragment, remainingCount) {
 function renderAllHistoryModalSlice_(filtered, keywords) {
   if (!allHistoryListEl) return;
   const allGroups = cachedAllOrderGroups_ || [];
-  const shown = filtered.slice(0, allHistoryVisibleLimit_);
+  const hasKeywords = Array.isArray(keywords) && keywords.length > 0;
+  const effectiveCap = hasKeywords
+    ? Math.max(allHistoryVisibleLimit_, ALL_HISTORY_SEARCH_LIMIT_)
+    : allHistoryVisibleLimit_;
+  const shown = filtered.slice(0, effectiveCap);
 
   if (allHistoryCountEl) {
     allHistoryCountEl.textContent = `${shown.length}件表示（該当${filtered.length} / 全${allGroups.length}注文）`;
@@ -6079,7 +6072,7 @@ function renderAllHistoryModalSlice_(filtered, keywords) {
   if (filtered.length === 0) {
     const emptyEl = document.createElement('div');
     emptyEl.className = 'history-modal-empty';
-    emptyEl.textContent = keywords.length > 0
+    emptyEl.textContent = hasKeywords
       ? '検索条件に一致する注文履歴が見つかりませんでした。'
       : '表示できる過去注文履歴がありません（マスター読込後に表示されます）。';
     allHistoryListEl.appendChild(emptyEl);
@@ -6101,7 +6094,7 @@ function renderAllHistoryModalSlice_(filtered, keywords) {
 function renderAllHistoryModalList_(forceRebuild = false, { resetPage = true } = {}) {
   if (!allHistoryListEl) return;
   if (resetPage) {
-    allHistoryVisibleLimit_ = ALL_HISTORY_PAGE_SIZE_;
+    allHistoryVisibleLimit_ = ALL_HISTORY_INITIAL_LIMIT_;
   }
 
   const rawQuery = allHistorySearchInputEl ? allHistorySearchInputEl.value : '';
@@ -6119,41 +6112,31 @@ function renderAllHistoryModalList_(forceRebuild = false, { resetPage = true } =
 
 function openAllHistoryModal_(initialQuery = '') {
   if (!allHistoryModalEl) return;
-  if (allHistoryOpenTimer_) {
-    clearTimeout(allHistoryOpenTimer_);
-    allHistoryOpenTimer_ = null;
-  }
 
   allHistoryModalEl.classList.add('is-open');
   allHistoryModalEl.setAttribute('aria-hidden', 'false');
 
   if (allHistorySearchInputEl) {
     allHistorySearchInputEl.value = initialQuery || '';
+    try {
+      allHistorySearchInputEl.focus({ preventScroll: true });
+    } catch (e) {
+      allHistorySearchInputEl.focus();
+    }
   }
+
   if (allHistoryListEl) {
     allHistoryListEl.innerHTML = '<div class="history-modal-empty">履歴を読み込み中...</div>';
   }
 
-  allHistoryOpenTimer_ = setTimeout(() => {
-    allHistoryOpenTimer_ = null;
+  setTimeout(() => {
     if (!allHistoryModalEl.classList.contains('is-open')) return;
     renderAllHistoryModalList_(false, { resetPage: true });
-    if (allHistorySearchInputEl) {
-      try {
-        allHistorySearchInputEl.focus({ preventScroll: true });
-      } catch (e) {
-        allHistorySearchInputEl.focus();
-      }
-    }
-  }, 16);
+  }, 10);
 }
 
 function closeAllHistoryModal_() {
   if (!allHistoryModalEl) return;
-  if (allHistoryOpenTimer_) {
-    clearTimeout(allHistoryOpenTimer_);
-    allHistoryOpenTimer_ = null;
-  }
   if (allHistorySearchTimer_) {
     clearTimeout(allHistorySearchTimer_);
     allHistorySearchTimer_ = null;
@@ -6203,7 +6186,7 @@ function initAllHistoryModalFeature_() {
       allHistorySearchTimer_ = setTimeout(() => {
         allHistorySearchTimer_ = null;
         renderAllHistoryModalList_(false, { resetPage: true });
-      }, 150);
+      }, 120);
     });
   }
 
