@@ -18,11 +18,13 @@ const STORAGE_KEY_LINE_MEMO = 'tsubame_line_memo_text_v1';
 const STORAGE_KEY_LINE_MEMO_KEEP = 'tsubame_line_memo_keep_v1';
 const STORAGE_KEY_LINE_MEMO_COLLAPSED = 'tsubame_line_memo_collapsed_v1';
 const STORAGE_KEY_HISTORY_AUTO_ADVANCE = 'tsubame_history_auto_advance_v1';
+const STORAGE_KEY_DRAFT_ORDERS = 'tsubame_draft_orders_v1';
 const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbzm90lWQziIqNVPqeThucWMkRm84HJ-hZCbjDXOyR8hxIWueGwEJViiPR28qNLm9Q/exec';
 const ZIPCLOUD_API_URL = 'https://zipcloud.ibsnet.co.jp/api/search';
 const GAS_SEND_TIMEOUT_MS = 45000;
 
 const FIELD_HELP_TEXTS = {
+  allHistory: '品名・色・現場名・現場住所・顧客名・発注先・発行者などで横断検索し、注文単位または明細単位でフォームへ反映できます。',
   recentOrder: '同じ発行者で最近送信した注文を呼び出せます。上部の絞り込み欄でスペース区切りの複数条件検索（ひらがな・カタカナ・半角カナ・全角半角対応）もできます。',
   editMode: '新規作成中か、過去送信データの編集中かを表示します。編集をやめる場合は「新規入力モードに戻す」を押してください。',
   issuer: 'この端末で入力した発行者を記憶します。送信後も維持され、同一発行者の送信履歴やよく使うユーザーチップに連動します。',
