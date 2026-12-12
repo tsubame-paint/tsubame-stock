@@ -1,5 +1,3 @@
-const STORAGE_KEY_DRAFT_ORDERS = 'tsubame_draft_orders_v1';
-
 const draftOrdersCardEl = document.getElementById('draftOrdersCard');
 const draftOrdersTitleEl = document.getElementById('draftOrdersTitle');
 const draftOrdersListEl = document.getElementById('draftOrdersList');
