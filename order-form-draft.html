@@ -99,7 +99,7 @@
 
           <div class="field">
             <div class="label-row">
-              <label for="userName">ユーザー名（カナ検索対応）</label>
+              <label for="userName">ユーザー名（カナ検索対応） <span class="req-badge" style="color:#dc2626; background:#fef2f2; border:1px solid #fecaca; border-radius:4px; padding:1px 5px; font-size:11px; font-weight:700; margin-left:4px;">*必須</span></label>
               <button type="button" class="help-btn" data-help-key="userName" aria-label="ユーザー名の説明">？</button>
             </div>
             <div class="input-clear-wrap">
@@ -358,9 +358,9 @@
           <div class="btn-group" style="align-items:center; gap:12px; flex-wrap:wrap;">
             <div class="card-title">受注明細（1〜6行）</div>
             <div class="field" style="margin:0; display:flex; align-items:center; gap:6px;">
-              <span style="margin:0; white-space:nowrap; font-size:12px; font-weight:600;">
-                在庫確認 <span style="color:#dc2626; font-size:11px;">*必須</span>
-              </span>
+              <span style="margin:0; white-space:nowrap; font-size:12px; font-weight:700; display:inline-flex; align-items:center; gap:4px;">
+  在庫確認 <span class="req-badge" style="color:#dc2626; background:#fef2f2; border:1px solid #fecaca; border-radius:4px; padding:1px 5px; font-size:11px; font-weight:700;">*必須</span>
+</span>
               <input type="hidden" id="stockCheck" name="在庫確認" value="" />
               <div class="stock-check-btn-group" id="stockCheckGroup" role="group" aria-label="在庫確認">
                 <button type="button" class="stock-choice-btn" data-stock-value="在庫あり">在庫あり</button>
