@@ -5730,7 +5730,7 @@ if (origSyncBottomMemoSpacingForPerf_) {
 }
 
 /* =========================================================
- * 全履歴検索モーダル（#allHistoryModal / 全件検索・初期軽量版）
+ * 全履歴検索モーダル（#allHistoryModal / 「受注履歴一覧」シート連動）
  * ========================================================= */
 const allHistoryModalEl = document.getElementById('allHistoryModal');
 const allHistoryModalTitleEl = document.getElementById('allHistoryModalTitle');
@@ -5741,143 +5741,121 @@ const allHistoryListEl = document.getElementById('allHistoryList');
 const allHistoryCloseBtnEl = document.getElementById('allHistoryCloseBtn');
 const reloadAllHistoryBtnEl = document.getElementById('reloadAllHistoryBtn');
 
-const ALL_HISTORY_INITIAL_LIMIT_ = 20;
-const ALL_HISTORY_STEP_LIMIT_ = 30;
-const ALL_HISTORY_SEARCH_LIMIT_ = 80;
+const ALL_HISTORY_SHEET_LIMIT_ = 300;
+let allHistorySheetCache_ = null;
+let allHistorySheetCacheQuery_ = null;
+let allHistoryFetchSeq_ = 0;
 
-let allHistoryVisibleLimit_ = ALL_HISTORY_INITIAL_LIMIT_;
-let lastFilteredAllHistoryGroups_ = [];
-let lastFilteredAllHistoryKeywords_ = [];
-let allHistoryLastCatalogRef_ = null;
-
-function buildDirectMetaLookup_(customerRows) {
-  const byUserSite = new Map();
-  const byUserOnly = new Map();
-
-  (Array.isArray(customerRows) ? customerRows : []).forEach((r) => {
-    if (!r) return;
-    const dName = String(r.directName || r['直送先名称'] || '').trim();
-    const dAddr = String(r.directAddress || r['直送住所'] || '').trim();
-    const dPhone = String(r.directPhone || r['直送先電話番号'] || '').trim();
-    if (!dName && !dAddr && !dPhone) return;
-
-    const uNorm = normalizeText(r.userName || '');
-    const sNorm = normalizeText(r.siteName || '');
-    const meta = {
-      directName: dName,
-      directAddress: dAddr,
-      directPhone: dPhone,
-      destination: String(r.destination || r['届け先'] || '').trim()
-    };
-
-    if (uNorm && !byUserOnly.has(uNorm)) {
-      byUserOnly.set(uNorm, meta);
-    }
-    const usKey = `${uNorm}||${sNorm}`;
-    if (!byUserSite.has(usKey)) {
-      byUserSite.set(usKey, meta);
-    }
-  });
-
-  return { byUserSite, byUserOnly };
+function getOrderHistoryGasUrl_() {
+  if (typeof getGasEndpointUrl === 'function') {
+    const u = String(getGasEndpointUrl() || '').trim();
+    if (u) return u;
+  }
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY_GAS_URL);
+    if (saved && saved.trim()) return saved.trim();
+  } catch (e) {}
+  return typeof DEFAULT_GAS_URL === 'string' ? DEFAULT_GAS_URL : '';
 }
 
-function collectAllOrderGroups_(forceRebuild = false) {
-  const currentHistMap = catalogState && catalogState.historyByProduct ? catalogState.historyByProduct : {};
-  if (!forceRebuild && Array.isArray(cachedAllOrderGroups_) && allHistoryLastCatalogRef_ === currentHistMap) {
-    return cachedAllOrderGroups_;
+function normalizeSheetHistoryRecord_(rawRec) {
+  const rec = (rawRec && typeof rawRec === 'object') ? rawRec : {};
+  const rawItems = Array.isArray(rec.items) ? rec.items : [];
+  const items = rawItems
+    .map((it, idx) => ({
+      slot: it.slot || (idx + 1),
+      maker: String(it.maker || '').trim(),
+      name: String(it.itemName || it.name || '').trim(),
+      detail: String(it.detail || '').trim(),
+      gloss: String(it.gloss || '').trim(),
+      color: String(it.color || '').trim(),
+      size: String(it.size || it.spec || '').trim(),
+      qty: String(it.qty || '').trim(),
+      unit: String(it.unit || '缶').trim(),
+      note: String(it.note || '').trim()
+    }))
+    .filter((it) => it.maker || it.name || it.detail || it.gloss || it.color || it.size || it.qty || it.note);
+
+  const group = {
+    orderId: String(rec.orderId || '').trim(),
+    timestamp: String(rec.timestamp || rec.shortDate || '').trim(),
+    issuer: String(rec.issuer || '').trim(),
+    userName: String(rec.userName || '').trim(),
+    contactPerson: String(rec.contactPerson || '').trim(),
+    phone: String(rec.phone || '').trim(),
+    siteName: String(rec.siteName || '').trim(),
+    siteAddress: String(rec.siteAddress || '').trim(),
+    directName: String(rec.directName || '').trim(),
+    directAddress: String(rec.directAddress || '').trim(),
+    directPhone: String(rec.directPhone || '').trim(),
+    deliveryDate: String(rec.deliveryDate || '').trim(),
+    deliveryTime: String(rec.deliveryTime || '').trim(),
+    destination: String(rec.destination || '').trim(),
+    deliveryRequest: String(rec.deliveryRequest || '').trim(),
+    orderSource: String(rec.orderSource || '').trim(),
+    note: String(rec.note || '').trim(),
+    stockStatus: String(rec.stockStatus || '').trim(),
+    items
+  };
+
+  const itemsText = items
+    .map((it) => [it.maker, it.name, it.detail, it.gloss, it.color, it.size, it.qty, it.unit, it.note].filter(Boolean).join(' '))
+    .join(' ');
+
+  group._searchHaystack = normalizeText([
+    group.orderId,
+    group.timestamp,
+    group.issuer,
+    group.userName,
+    group.contactPerson,
+    group.phone,
+    group.siteName,
+    group.siteAddress,
+    group.directName,
+    group.directAddress,
+    group.directPhone,
+    group.deliveryDate,
+    group.deliveryTime,
+    group.destination,
+    group.deliveryRequest,
+    group.orderSource,
+    group.note,
+    itemsText
+  ].filter(Boolean).join(' '));
+
+  return group;
+}
+
+async function fetchOrderHistoryFromSheet_({ query = '', force = false } = {}) {
+  const cleanQuery = String(query || '').trim();
+  if (!force && Array.isArray(allHistorySheetCache_) && allHistorySheetCacheQuery_ === cleanQuery) {
+    return allHistorySheetCache_;
   }
 
-  const customerRows = Array.isArray(catalogState && catalogState.customerOrders)
-    ? catalogState.customerOrders
-    : [];
-  const directLookup = buildDirectMetaLookup_(customerRows);
-  const groupsMap = new Map();
+  const endpoint = getOrderHistoryGasUrl_();
+  if (!endpoint) return [];
 
-  Object.entries(currentHistMap).forEach(([prodName, hist]) => {
-    if (!hist || typeof hist !== 'object') return;
-    const entries = Array.isArray(hist.recentEntries) ? hist.recentEntries : [];
+  const url = new URL(endpoint);
+  url.searchParams.set('action', 'historyList');
+  url.searchParams.set('limit', String(ALL_HISTORY_SHEET_LIMIT_));
+  if (cleanQuery) {
+    url.searchParams.set('q', cleanQuery);
+  }
+  url.searchParams.set('_t', String(Date.now()));
 
-    entries.forEach((entry, eIdx) => {
-      if (!entry || typeof entry !== 'object') return;
-      const ts = String(entry.timestamp || '').trim();
-      const userName = String(entry.userName || '').trim();
-      const siteName = String(entry.siteName || '').trim();
-      const uNorm = normalizeText(userName);
-      const sNorm = normalizeText(siteName);
-      const groupKey = `${ts || 'no-ts'}||${uNorm}||${sNorm}`;
+  const res = await fetch(url.toString(), { method: 'GET', cache: 'no-store' });
+  if (!res.ok) {
+    throw new Error(`HTTP ${res.status}`);
+  }
+  const json = await res.json();
+  if (!json || json.ok === false || !Array.isArray(json.orders)) {
+    throw new Error((json && json.error) || '受注履歴一覧の取得に失敗しました');
+  }
 
-      if (!groupsMap.has(groupKey)) {
-        const directMeta =
-          directLookup.byUserSite.get(`${uNorm}||${sNorm}`) ||
-          (uNorm ? directLookup.byUserOnly.get(uNorm) : null) ||
-          { directName: '', directAddress: '', directPhone: '', destination: '' };
-
-        groupsMap.set(groupKey, {
-          groupKey,
-          timestamp: ts,
-          userName,
-          siteName,
-          directName: directMeta.directName,
-          directAddress: directMeta.directAddress,
-          directPhone: directMeta.directPhone,
-          destination: directMeta.destination,
-          items: []
-        });
-      }
-
-      const grp = groupsMap.get(groupKey);
-      const maker = String(entry.maker || (hist.latest && hist.latest.maker) || '').trim();
-      const name = String(entry.name || prodName || '').trim();
-      const detail = String(entry.detail || '').trim();
-      const gloss = String(entry.gloss || '').trim();
-      const color = String(entry.color || '').trim();
-      const size = String(entry.size || '').trim();
-      const unit = String(entry.unit || hist.defaultUnit || '缶').trim();
-      const itemKey = `${maker}|${name}|${detail}|${gloss}|${color}|${size}|${unit}`;
-
-      if (!grp.items.some((it) => it._dedupKey === itemKey)) {
-        grp.items.push({
-          _dedupKey: itemKey,
-          _order: eIdx,
-          timestamp: ts,
-          userName,
-          siteName,
-          maker,
-          name,
-          detail,
-          gloss,
-          color,
-          size,
-          unit
-        });
-      }
-    });
-  });
-
-  const groups = Array.from(groupsMap.values());
-  groups.sort((a, b) => String(b.timestamp || '').localeCompare(String(a.timestamp || '')));
-
-  cachedAllOrderGroups_ = groups.map((grp) => {
-    const itemsText = (grp.items || [])
-      .map((it) => [it.maker, it.name, it.detail, it.gloss, it.color, it.size, it.unit].filter(Boolean).join(' '))
-      .join(' ');
-    return {
-      ...grp,
-      _searchHaystack: normalizeText([
-        grp.timestamp,
-        grp.userName,
-        grp.siteName,
-        grp.directName,
-        grp.directAddress,
-        grp.directPhone,
-        itemsText
-      ].filter(Boolean).join(' '))
-    };
-  });
-  allHistoryLastCatalogRef_ = currentHistMap;
-
-  return cachedAllOrderGroups_;
+  const normalized = json.orders.map(normalizeSheetHistoryRecord_);
+  allHistorySheetCache_ = normalized;
+  allHistorySheetCacheQuery_ = cleanQuery;
+  return normalized;
 }
 
 function setHistoryTextOrHighlight_(el, rawText, keywords) {
@@ -5889,45 +5867,56 @@ function setHistoryTextOrHighlight_(el, rawText, keywords) {
   renderHighlightedText(el, rawText, keywords);
 }
 
-function applyDirectMetaIfPresent_(grp) {
-  if (!grp) return;
-  const hasDirect = Boolean(grp.directName || grp.directAddress || grp.directPhone);
-  if (!hasDirect) return;
-
-  if (destinationSelect && grp.destination === '直送') {
-    destinationSelect.value = '直送';
-    syncDirectDeliveryVisibility({ clearWhenHidden: false });
-    flashAutoField(destinationSelect);
-  }
-  if (directNameInput && grp.directName && !directNameInput.value.trim()) {
-    directNameInput.value = grp.directName;
-    flashAutoField(directNameInput);
-  }
-  if (directAddressInput && grp.directAddress && !directAddressInput.value.trim()) {
-    directAddressInput.value = grp.directAddress;
-    flashAutoField(directAddressInput);
-  }
-  if (directPhoneInput && grp.directPhone && !directPhoneInput.value.trim()) {
-    directPhoneInput.value = grp.directPhone;
-    flashAutoField(directPhoneInput);
-  }
-}
-
 function applyOrderGroupToForm_(grp, { closeModal = true } = {}) {
   if (!grp) return;
 
-  if (grp.userName && userNameInput) {
-    userNameInput.value = grp.userName;
-    flashAutoField(userNameInput);
-  }
-  if (grp.siteName && siteNameInput) {
-    siteNameInput.value = grp.siteName;
-    flashAutoField(siteNameInput);
-  }
-  applyDirectMetaIfPresent_(grp);
-  renderCustomerHistoryLookup();
+  const setField = (el, val) => {
+    if (!el || !val) return;
+    el.value = val;
+    flashAutoField(el);
+  };
 
-  if (Array.isArray(grp.items) && grp.items.length > 0) {
+  setField(userNameInput, grp.userName);
+  if (typeof contactPersonInput !== 'undefined') setField(contactPersonInput, grp.contactPerson);
+  if (typeof phoneInput !== 'undefined') setField(phoneInput, grp.phone);
+  setField(siteNameInput, grp.siteName);
+  if (typeof siteAddressInput !== 'undefined') setField(siteAddressInput, grp.siteAddress);
+  if (typeof deliveryDateInput !== 'undefined' && grp.deliveryDate) {
+    const isoDate = String(grp.deliveryDate).replace(/\//g, '-').slice(0, 10);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) {
+      setField(deliveryDateInput, isoDate);
+    }
+  }
+  if (typeof deliveryTimeSelect !== 'undefined') setField(deliveryTimeSelect, grp.deliveryTime);
+  if (typeof destinationSelect !== 'undefined' && grp.destination) {
+    destinationSelect.value = grp.destination;
+    if (typeof syncDirectDeliveryVisibility === 'function') {
+      syncDirectDeliveryVisibility({ clearWhenHidden: false });
+    }
+    flashAutoField(destinationSelect);
+  }
+  if (typeof deliveryRequestSelect !== 'undefined') setField(deliveryRequestSelect, grp.deliveryRequest);
+  if (typeof orderSourceInput !== 'undefined') setField(orderSourceInput, grp.orderSource);
+  if (typeof etcNoteInput !== 'undefined') setField(etcNoteInput, grp.note);
+
+  if (grp.directName || grp.directAddress || grp.directPhone) {
+    if (destinationSelect && (!destinationSelect.value || destinationSelect.value === '貴社')) {
+      destinationSelect.value = '直送';
+      if (typeof syncDirectDeliveryVisibility === 'function') {
+        syncDirectDeliveryVisibility({ clearWhenHidden: false });
+      }
+      flashAutoField(destinationSelect);
+    }
+    if (typeof directNameInput !== 'undefined') setField(directNameInput, grp.directName);
+    if (typeof directAddressInput !== 'undefined') setField(directAddressInput, grp.directAddress);
+    if (typeof directPhoneInput !== 'undefined') setField(directPhoneInput, grp.directPhone);
+  }
+
+  if (typeof renderCustomerHistoryLookup === 'function') {
+    renderCustomerHistoryLookup();
+  }
+
+  if (Array.isArray(grp.items) && grp.items.length > 0 && typeof applyBatchHistoryRecords === 'function') {
     applyBatchHistoryRecords(grp.items);
   }
 
@@ -5936,16 +5925,16 @@ function applyOrderGroupToForm_(grp, { closeModal = true } = {}) {
   }
 }
 
-function buildHistoryCardEl_(grp, keywords) {
+function buildSheetHistoryCardEl_(grp, keywords) {
   const card = document.createElement('div');
   card.className = 'history-card';
 
   const topEl = document.createElement('div');
   topEl.className = 'history-card-top';
   const tsSpan = document.createElement('span');
-  tsSpan.textContent = grp.timestamp || '日時不明';
+  tsSpan.textContent = [grp.timestamp || '日時不明', grp.issuer ? `発行: ${grp.issuer}` : ''].filter(Boolean).join(' ／ ');
   const countSpan = document.createElement('span');
-  countSpan.textContent = `${(grp.items || []).length}明細`;
+  countSpan.textContent = `${(grp.items || []).length}明細${grp.destination ? `・${grp.destination}` : ''}`;
   topEl.appendChild(tsSpan);
   topEl.appendChild(countSpan);
 
@@ -5955,16 +5944,18 @@ function buildHistoryCardEl_(grp, keywords) {
   setHistoryTextOrHighlight_(mainEl, mainText, keywords);
 
   const subParts = [];
+  if (grp.siteAddress) subParts.push(`現場住所: ${grp.siteAddress}`);
   if (grp.directName) subParts.push(`直送先: ${grp.directName}`);
   if (grp.directAddress) subParts.push(`直送住所: ${grp.directAddress}`);
   if (grp.directPhone) subParts.push(`直送TEL: ${grp.directPhone}`);
+  if (grp.orderSource) subParts.push(`発注先: ${grp.orderSource}`);
 
   const subEl = document.createElement('div');
   subEl.className = 'history-card-sub';
   if (subParts.length > 0) {
     setHistoryTextOrHighlight_(subEl, subParts.join(' ／ '), keywords);
   } else {
-    subEl.textContent = '直送先控えなし';
+    subEl.textContent = '住所・直送先控えなし';
   }
 
   const itemsWrap = document.createElement('div');
@@ -5976,13 +5967,15 @@ function buildHistoryCardEl_(grp, keywords) {
 
     const textDiv = document.createElement('div');
     textDiv.className = 'history-item-text';
+    const qtyUnitStr = [it.qty, it.unit].filter(Boolean).join('');
     const specStr = [
       it.maker,
       it.detail && `詳細:${it.detail}`,
       it.gloss && `艶:${it.gloss}`,
       it.color && `色:${it.color}`,
       it.size && `容量:${it.size}`,
-      it.unit && `単位:${it.unit}`
+      qtyUnitStr && `数量:${qtyUnitStr}`,
+      it.note && `摘要:${it.note}`
     ]
       .filter(Boolean)
       .join(' / ');
@@ -6001,10 +5994,13 @@ function buildHistoryCardEl_(grp, keywords) {
         siteNameInput.value = grp.siteName;
         flashAutoField(siteNameInput);
       }
-      applyDirectMetaIfPresent_(grp);
-      renderCustomerHistoryLookup();
-      const targetCard = getTargetItemCardForAutofill();
-      applyHistoryRecordToCard(targetCard, it, { autoAdvance: true });
+      if (typeof renderCustomerHistoryLookup === 'function') {
+        renderCustomerHistoryLookup();
+      }
+      const targetCard = typeof getTargetItemCardForAutofill === 'function' ? getTargetItemCardForAutofill() : null;
+      if (targetCard && typeof applyHistoryRecordToCard === 'function') {
+        applyHistoryRecordToCard(targetCard, it, { autoAdvance: true });
+      }
       closeAllHistoryModal_();
     });
 
@@ -6034,80 +6030,59 @@ function buildHistoryCardEl_(grp, keywords) {
   return card;
 }
 
-function appendMoreHistoryButton_(fragment, remainingCount) {
-  const moreWrap = document.createElement('div');
-  moreWrap.style.cssText = 'display:flex; justify-content:center; padding:6px 0;';
-
-  const moreBtn = document.createElement('button');
-  moreBtn.type = 'button';
-  moreBtn.className = 'btn-ghost';
-  moreBtn.textContent = `さらに表示（残り ${remainingCount} 件）`;
-  moreBtn.addEventListener('click', () => {
-    allHistoryVisibleLimit_ += ALL_HISTORY_STEP_LIMIT_;
-    renderAllHistoryModalSlice_(lastFilteredAllHistoryGroups_, lastFilteredAllHistoryKeywords_);
-  });
-
-  moreWrap.appendChild(moreBtn);
-  fragment.appendChild(moreWrap);
-}
-
-function renderAllHistoryModalSlice_(filtered, keywords) {
+function renderSheetHistoryResults_(groups, keywords, { totalScanned = 0 } = {}) {
   if (!allHistoryListEl) return;
-  const allGroups = cachedAllOrderGroups_ || [];
-  const hasKeywords = Array.isArray(keywords) && keywords.length > 0;
-  const effectiveCap = hasKeywords
-    ? Math.max(allHistoryVisibleLimit_, ALL_HISTORY_SEARCH_LIMIT_)
-    : allHistoryVisibleLimit_;
-  const shown = filtered.slice(0, effectiveCap);
+  const shown = groups.slice(0, 60);
 
   if (allHistoryCountEl) {
-    allHistoryCountEl.textContent = `${shown.length}件表示（該当${filtered.length} / 全${allGroups.length}注文）`;
+    allHistoryCountEl.textContent = `${shown.length}件表示（該当${groups.length} / 読込${totalScanned}件）`;
   }
   if (allHistoryModalTitleEl) {
-    allHistoryModalTitleEl.textContent = `全注文履歴検索（${filtered.length}件）`;
+    allHistoryModalTitleEl.textContent = `受注履歴一覧（${groups.length}件）`;
   }
 
   allHistoryListEl.innerHTML = '';
 
-  if (filtered.length === 0) {
+  if (shown.length === 0) {
     const emptyEl = document.createElement('div');
     emptyEl.className = 'history-modal-empty';
-    emptyEl.textContent = hasKeywords
-      ? '検索条件に一致する注文履歴が見つかりませんでした。'
-      : '表示できる過去注文履歴がありません（マスター読込後に表示されます）。';
+    emptyEl.textContent = keywords.length > 0
+      ? '「受注履歴一覧」シート内に一致する履歴が見つかりませんでした。'
+      : '「受注履歴一覧」シートに履歴データがありません。';
     allHistoryListEl.appendChild(emptyEl);
     return;
   }
 
   const fragment = document.createDocumentFragment();
   shown.forEach((grp) => {
-    fragment.appendChild(buildHistoryCardEl_(grp, keywords));
+    fragment.appendChild(buildSheetHistoryCardEl_(grp, keywords));
   });
-
-  if (filtered.length > shown.length) {
-    appendMoreHistoryButton_(fragment, filtered.length - shown.length);
-  }
-
   allHistoryListEl.appendChild(fragment);
 }
 
-function renderAllHistoryModalList_(forceRebuild = false, { resetPage = true } = {}) {
+async function refreshAllHistoryFromSheet_({ force = false } = {}) {
   if (!allHistoryListEl) return;
-  if (resetPage) {
-    allHistoryVisibleLimit_ = ALL_HISTORY_INITIAL_LIMIT_;
-  }
-
+  const seq = ++allHistoryFetchSeq_;
   const rawQuery = allHistorySearchInputEl ? allHistorySearchInputEl.value : '';
   const keywords = splitSearchKeywords(rawQuery);
-  const allGroups = collectAllOrderGroups_(forceRebuild);
 
-  const filtered = keywords.length === 0
-    ? allGroups
-    : allGroups.filter((grp) => keywords.every((kw) => (grp._searchHaystack || '').includes(kw)));
+  if (allHistoryListEl.children.length === 0 || force) {
+    allHistoryListEl.innerHTML = '<div class="history-modal-empty">「受注履歴一覧」シートから取得中...</div>';
+  }
 
-  lastFilteredAllHistoryGroups_ = filtered;
-  lastFilteredAllHistoryKeywords_ = keywords;
-  renderAllHistoryModalSlice_(filtered, keywords);
+  try {
+    const rows = await fetchOrderHistoryFromSheet_({ query: '', force });
+    if (seq !== allHistoryFetchSeq_) return;
+
+    const filtered = keywords.length === 0
+      ? rows
+      : rows.filter((grp) => keywords.every((kw) => (grp._searchHaystack || '').includes(kw)));
+
+    renderSheetHistoryResults_(filtered, keywords, { totalScanned: rows.length });
+  } catch (err) {
+    if (seq !== allHistoryFetchSeq_) return;
+    allHistoryListEl.innerHTML = `<div class="history-modal-empty">履歴の取得に失敗しました: ${String(err && err.message ? err.message : err)}</div>`;
+  }
 }
 
 function openAllHistoryModal_(initialQuery = '') {
@@ -6125,14 +6100,7 @@ function openAllHistoryModal_(initialQuery = '') {
     }
   }
 
-  if (allHistoryListEl) {
-    allHistoryListEl.innerHTML = '<div class="history-modal-empty">履歴を読み込み中...</div>';
-  }
-
-  setTimeout(() => {
-    if (!allHistoryModalEl.classList.contains('is-open')) return;
-    renderAllHistoryModalList_(false, { resetPage: true });
-  }, 10);
+  refreshAllHistoryFromSheet_({ force: false });
 }
 
 function closeAllHistoryModal_() {
@@ -6165,10 +6133,7 @@ function initAllHistoryModalFeature_() {
 
   if (reloadAllHistoryBtnEl) {
     reloadAllHistoryBtnEl.addEventListener('click', async () => {
-      if (typeof loadCatalogFromGas === 'function') {
-        await loadCatalogFromGas({ force: true });
-      }
-      renderAllHistoryModalList_(true, { resetPage: true });
+      await refreshAllHistoryFromSheet_({ force: true });
     });
   }
 
@@ -6185,8 +6150,8 @@ function initAllHistoryModalFeature_() {
       }
       allHistorySearchTimer_ = setTimeout(() => {
         allHistorySearchTimer_ = null;
-        renderAllHistoryModalList_(false, { resetPage: true });
-      }, 120);
+        refreshAllHistoryFromSheet_({ force: false });
+      }, 150);
     });
   }
 
@@ -6194,7 +6159,7 @@ function initAllHistoryModalFeature_() {
     allHistoryClearBtnEl.addEventListener('click', () => {
       if (allHistorySearchInputEl) {
         allHistorySearchInputEl.value = '';
-        renderAllHistoryModalList_(false, { resetPage: true });
+        refreshAllHistoryFromSheet_({ force: false });
         try {
           allHistorySearchInputEl.focus({ preventScroll: true });
         } catch (e) {
