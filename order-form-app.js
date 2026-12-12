@@ -5730,7 +5730,7 @@ if (origSyncBottomMemoSpacingForPerf_) {
 }
 
 /* =========================================================
- * 全履歴検索モーダル（#allHistoryModal）
+ * 全履歴検索モーダル（#allHistoryModal / 高速・段階表示版）
  * ========================================================= */
 const allHistoryModalEl = document.getElementById('allHistoryModal');
 const allHistoryModalTitleEl = document.getElementById('allHistoryModalTitle');
@@ -5741,6 +5741,43 @@ const allHistoryListEl = document.getElementById('allHistoryList');
 const allHistoryCloseBtnEl = document.getElementById('allHistoryCloseBtn');
 const reloadAllHistoryBtnEl = document.getElementById('reloadAllHistoryBtn');
 
+const ALL_HISTORY_PAGE_SIZE_ = 15;
+let allHistoryVisibleLimit_ = ALL_HISTORY_PAGE_SIZE_;
+let lastFilteredAllHistoryGroups_ = [];
+let lastFilteredAllHistoryKeywords_ = [];
+
+function buildDirectMetaLookup_(customerRows) {
+  const byUserSite = new Map();
+  const byUserOnly = new Map();
+
+  (Array.isArray(customerRows) ? customerRows : []).forEach((r) => {
+    if (!r) return;
+    const dName = String(r.directName || r['直送先名称'] || '').trim();
+    const dAddr = String(r.directAddress || r['直送住所'] || '').trim();
+    const dPhone = String(r.directPhone || r['直送先電話番号'] || '').trim();
+    if (!dName && !dAddr && !dPhone) return;
+
+    const uNorm = normalizeText(resolveCanonicalUserName(r.userName || ''));
+    const sNorm = normalizeText(r.siteName || '');
+    const meta = {
+      directName: dName,
+      directAddress: dAddr,
+      directPhone: dPhone,
+      destination: String(r.destination || r['届け先'] || '').trim()
+    };
+
+    if (uNorm && !byUserOnly.has(uNorm)) {
+      byUserOnly.set(uNorm, meta);
+    }
+    const usKey = `${uNorm}||${sNorm}`;
+    if (!byUserSite.has(usKey)) {
+      byUserSite.set(usKey, meta);
+    }
+  });
+
+  return { byUserSite, byUserOnly };
+}
+
 function collectAllOrderGroups_(forceRebuild = false) {
   if (!forceRebuild && Array.isArray(cachedAllOrderGroups_)) {
     return cachedAllOrderGroups_;
@@ -5750,36 +5787,16 @@ function collectAllOrderGroups_(forceRebuild = false) {
   const customerRows = Array.isArray(catalogState && catalogState.customerOrders)
     ? catalogState.customerOrders
     : [];
+  const directLookup = buildDirectMetaLookup_(customerRows);
+  const canonicalCache = new Map();
 
-  const findDirectMetaForEntry_ = (entry) => {
-    const uNorm = normalizeText(resolveCanonicalUserName(entry.userName || ''));
-    const sNorm = normalizeText(entry.siteName || '');
-    const hit =
-      customerRows.find((r) => {
-        if (!r) return false;
-        const rUNorm = normalizeText(resolveCanonicalUserName(r.userName || ''));
-        const rSNorm = normalizeText(r.siteName || '');
-        const hasDirect = Boolean(r.directName || r['直送先名称'] || r.directAddress || r['直送住所']);
-        if (!hasDirect) return false;
-        return (!uNorm || rUNorm === uNorm) && (!sNorm || rSNorm === sNorm);
-      }) ||
-      customerRows.find((r) => {
-        if (!r) return false;
-        const rUNorm = normalizeText(resolveCanonicalUserName(r.userName || ''));
-        const hasDirect = Boolean(r.directName || r['直送先名称'] || r.directAddress || r['直送住所']);
-        return hasDirect && (!uNorm || rUNorm === uNorm);
-      }) ||
-      null;
-
-    if (!hit) {
-      return { directName: '', directAddress: '', directPhone: '', destination: '' };
-    }
-    return {
-      directName: String(hit.directName || hit['直送先名称'] || '').trim(),
-      directAddress: String(hit.directAddress || hit['直送住所'] || '').trim(),
-      directPhone: String(hit.directPhone || hit['直送先電話番号'] || '').trim(),
-      destination: String(hit.destination || hit['届け先'] || '').trim()
-    };
+  const getCanonNorm_ = (rawName) => {
+    const key = String(rawName || '').trim();
+    if (!key) return '';
+    if (canonicalCache.has(key)) return canonicalCache.get(key);
+    const val = normalizeText(resolveCanonicalUserName(key));
+    canonicalCache.set(key, val);
+    return val;
   };
 
   const groupsMap = new Map();
@@ -5793,17 +5810,16 @@ function collectAllOrderGroups_(forceRebuild = false) {
       const ts = String(entry.timestamp || '').trim();
       const userName = String(entry.userName || '').trim();
       const siteName = String(entry.siteName || '').trim();
-      const maker = String(entry.maker || (hist.latest && hist.latest.maker) || '').trim();
-      const name = String(entry.name || prodName || '').trim();
-      const detail = String(entry.detail || '').trim();
-      const gloss = String(entry.gloss || '').trim();
-      const color = String(entry.color || '').trim();
-      const size = String(entry.size || '').trim();
-      const unit = String(entry.unit || hist.defaultUnit || '缶').trim();
+      const uNorm = getCanonNorm_(userName);
+      const sNorm = normalizeText(siteName);
+      const groupKey = `${ts || 'no-ts'}||${uNorm}||${sNorm}`;
 
-      const groupKey = `${ts || 'no-ts'}||${normalizeText(userName)}||${normalizeText(siteName)}`;
       if (!groupsMap.has(groupKey)) {
-        const directMeta = findDirectMetaForEntry_(entry);
+        const directMeta =
+          directLookup.byUserSite.get(`${uNorm}||${sNorm}`) ||
+          (uNorm ? directLookup.byUserOnly.get(uNorm) : null) ||
+          { directName: '', directAddress: '', directPhone: '', destination: '' };
+
         groupsMap.set(groupKey, {
           groupKey,
           timestamp: ts,
@@ -5818,6 +5834,14 @@ function collectAllOrderGroups_(forceRebuild = false) {
       }
 
       const grp = groupsMap.get(groupKey);
+      const maker = String(entry.maker || (hist.latest && hist.latest.maker) || '').trim();
+      const name = String(entry.name || prodName || '').trim();
+      const detail = String(entry.detail || '').trim();
+      const gloss = String(entry.gloss || '').trim();
+      const color = String(entry.color || '').trim();
+      const size = String(entry.size || '').trim();
+      const unit = String(entry.unit || hist.defaultUnit || '缶').trim();
+
       const itemKey = `${normalizeText(maker)}|${normalizeText(name)}|${normalizeText(detail)}|${normalizeText(gloss)}|${normalizeText(color)}|${normalizeText(size)}|${normalizeText(unit)}`;
       if (!grp.items.some((it) => it._dedupKey === itemKey)) {
         grp.items.push({
@@ -5848,7 +5872,7 @@ function collectAllOrderGroups_(forceRebuild = false) {
     return String(b.timestamp || '').localeCompare(String(a.timestamp || ''));
   });
 
-  cachedAllOrderGroups_ = groups.slice(0, 120).map((grp) => {
+  cachedAllOrderGroups_ = groups.slice(0, 90).map((grp) => {
     const kanaHay = getUserSearchHaystack(grp.userName);
     const itemsText = (grp.items || [])
       .map((it) => [it.maker, it.name, it.detail, it.gloss, it.color, it.size, it.unit].filter(Boolean).join(' '))
@@ -5869,6 +5893,15 @@ function collectAllOrderGroups_(forceRebuild = false) {
   });
 
   return cachedAllOrderGroups_;
+}
+
+function setHistoryTextOrHighlight_(el, rawText, keywords) {
+  if (!el) return;
+  if (!Array.isArray(keywords) || keywords.length === 0) {
+    el.textContent = String(rawText || '');
+    return;
+  }
+  renderHighlightedText(el, rawText, keywords);
 }
 
 function applyDirectMetaIfPresent_(grp) {
@@ -5918,18 +5951,128 @@ function applyOrderGroupToForm_(grp, { closeModal = true } = {}) {
   }
 }
 
-function renderAllHistoryModalList_(forceRebuild = false) {
-  if (!allHistoryListEl) return;
-  const rawQuery = allHistorySearchInputEl ? allHistorySearchInputEl.value : '';
-  const keywords = splitSearchKeywords(rawQuery);
-  const allGroups = collectAllOrderGroups_(forceRebuild);
+function buildHistoryCardEl_(grp, keywords) {
+  const card = document.createElement('div');
+  card.className = 'history-card';
 
-  const filtered = keywords.length === 0
-    ? allGroups
-    : allGroups.filter((grp) => keywords.every((kw) => (grp._searchHaystack || '').includes(kw)));
+  const topEl = document.createElement('div');
+  topEl.className = 'history-card-top';
+  const tsSpan = document.createElement('span');
+  tsSpan.textContent = grp.timestamp || '日時不明';
+  const countSpan = document.createElement('span');
+  countSpan.textContent = `${(grp.items || []).length}明細`;
+  topEl.appendChild(tsSpan);
+  topEl.appendChild(countSpan);
+
+  const mainEl = document.createElement('div');
+  mainEl.className = 'history-card-main';
+  const mainText = [grp.userName || 'ユーザー未記載', grp.siteName || '現場未記載'].join(' ／ ');
+  setHistoryTextOrHighlight_(mainEl, mainText, keywords);
+
+  const subParts = [];
+  if (grp.directName) subParts.push(`直送先: ${grp.directName}`);
+  if (grp.directAddress) subParts.push(`直送住所: ${grp.directAddress}`);
+  if (grp.directPhone) subParts.push(`直送TEL: ${grp.directPhone}`);
+
+  const subEl = document.createElement('div');
+  subEl.className = 'history-card-sub';
+  if (subParts.length > 0) {
+    setHistoryTextOrHighlight_(subEl, subParts.join(' ／ '), keywords);
+  } else {
+    subEl.textContent = '直送先控えなし';
+  }
+
+  const itemsWrap = document.createElement('div');
+  itemsWrap.className = 'history-card-items';
+
+  (grp.items || []).forEach((it) => {
+    const row = document.createElement('div');
+    row.className = 'history-item-row';
+
+    const textDiv = document.createElement('div');
+    textDiv.className = 'history-item-text';
+    const specStr = [
+      it.maker,
+      it.detail && `詳細:${it.detail}`,
+      it.gloss && `艶:${it.gloss}`,
+      it.color && `色:${it.color}`,
+      it.size && `容量:${it.size}`,
+      it.unit && `単位:${it.unit}`
+    ]
+      .filter(Boolean)
+      .join(' / ');
+    setHistoryTextOrHighlight_(textDiv, `${it.name || '品名なし'}${specStr ? `（${specStr}）` : ''}`, keywords);
+
+    const oneBtn = document.createElement('button');
+    oneBtn.type = 'button';
+    oneBtn.className = 'btn-ghost';
+    oneBtn.textContent = 'この1件を反映';
+    oneBtn.addEventListener('click', () => {
+      if (grp.userName && userNameInput && !userNameInput.value.trim()) {
+        userNameInput.value = grp.userName;
+        flashAutoField(userNameInput);
+      }
+      if (grp.siteName && siteNameInput && !siteNameInput.value.trim()) {
+        siteNameInput.value = grp.siteName;
+        flashAutoField(siteNameInput);
+      }
+      applyDirectMetaIfPresent_(grp);
+      renderCustomerHistoryLookup();
+      const targetCard = getTargetItemCardForAutofill();
+      applyHistoryRecordToCard(targetCard, it, { autoAdvance: true });
+      closeAllHistoryModal_();
+    });
+
+    row.appendChild(textDiv);
+    row.appendChild(oneBtn);
+    itemsWrap.appendChild(row);
+  });
+
+  const actionsEl = document.createElement('div');
+  actionsEl.className = 'history-card-actions';
+
+  const applyAllBtn = document.createElement('button');
+  applyAllBtn.type = 'button';
+  applyAllBtn.className = 'btn-primary';
+  applyAllBtn.textContent = 'この注文をまとめて反映';
+  applyAllBtn.addEventListener('click', () => {
+    applyOrderGroupToForm_(grp, { closeModal: true });
+  });
+
+  actionsEl.appendChild(applyAllBtn);
+
+  card.appendChild(topEl);
+  card.appendChild(mainEl);
+  card.appendChild(subEl);
+  card.appendChild(itemsWrap);
+  card.appendChild(actionsEl);
+  return card;
+}
+
+function appendMoreHistoryButton_(fragment, remainingCount) {
+  const moreWrap = document.createElement('div');
+  moreWrap.style.cssText = 'display:flex; justify-content:center; padding:6px 0;';
+
+  const moreBtn = document.createElement('button');
+  moreBtn.type = 'button';
+  moreBtn.className = 'btn-ghost';
+  moreBtn.textContent = `さらに表示（残り ${remainingCount} 件）`;
+  moreBtn.addEventListener('click', () => {
+    allHistoryVisibleLimit_ += ALL_HISTORY_PAGE_SIZE_;
+    renderAllHistoryModalSlice_(lastFilteredAllHistoryGroups_, lastFilteredAllHistoryKeywords_);
+  });
+
+  moreWrap.appendChild(moreBtn);
+  fragment.appendChild(moreWrap);
+}
+
+function renderAllHistoryModalSlice_(filtered, keywords) {
+  if (!allHistoryListEl) return;
+  const allGroups = cachedAllOrderGroups_ || [];
+  const shown = filtered.slice(0, allHistoryVisibleLimit_);
 
   if (allHistoryCountEl) {
-    allHistoryCountEl.textContent = `${Math.min(filtered.length, 30)}件表示（該当${filtered.length} / 全${allGroups.length}注文）`;
+    allHistoryCountEl.textContent = `${shown.length}件表示（該当${filtered.length} / 全${allGroups.length}注文）`;
   }
   if (allHistoryModalTitleEl) {
     allHistoryModalTitleEl.textContent = `全注文履歴検索（${filtered.length}件）`;
@@ -5948,106 +6091,34 @@ function renderAllHistoryModalList_(forceRebuild = false) {
   }
 
   const fragment = document.createDocumentFragment();
-
-  filtered.slice(0, 30).forEach((grp) => {
-    const card = document.createElement('div');
-    card.className = 'history-card';
-
-    const topEl = document.createElement('div');
-    topEl.className = 'history-card-top';
-    const tsSpan = document.createElement('span');
-    tsSpan.textContent = grp.timestamp || '日時不明';
-    const countSpan = document.createElement('span');
-    countSpan.textContent = `${(grp.items || []).length}明細`;
-    topEl.appendChild(tsSpan);
-    topEl.appendChild(countSpan);
-
-    const mainEl = document.createElement('div');
-    mainEl.className = 'history-card-main';
-    const mainText = [grp.userName || 'ユーザー未記載', grp.siteName || '現場未記載'].join(' ／ ');
-    renderHighlightedText(mainEl, mainText, keywords);
-
-    const subParts = [];
-    if (grp.directName) subParts.push(`直送先: ${grp.directName}`);
-    if (grp.directAddress) subParts.push(`直送住所: ${grp.directAddress}`);
-    if (grp.directPhone) subParts.push(`直送TEL: ${grp.directPhone}`);
-
-    const subEl = document.createElement('div');
-    subEl.className = 'history-card-sub';
-    if (subParts.length > 0) {
-      renderHighlightedText(subEl, subParts.join(' ／ '), keywords);
-    } else {
-      subEl.textContent = '直送先控えなし';
-    }
-
-    const itemsWrap = document.createElement('div');
-    itemsWrap.className = 'history-card-items';
-
-    (grp.items || []).forEach((it) => {
-      const row = document.createElement('div');
-      row.className = 'history-item-row';
-
-      const textDiv = document.createElement('div');
-      textDiv.className = 'history-item-text';
-      const specStr = [
-        it.maker,
-        it.detail && `詳細:${it.detail}`,
-        it.gloss && `艶:${it.gloss}`,
-        it.color && `色:${it.color}`,
-        it.size && `容量:${it.size}`,
-        it.unit && `単位:${it.unit}`
-      ]
-        .filter(Boolean)
-        .join(' / ');
-      renderHighlightedText(textDiv, `${it.name || '品名なし'}${specStr ? `（${specStr}）` : ''}`, keywords);
-
-      const oneBtn = document.createElement('button');
-      oneBtn.type = 'button';
-      oneBtn.className = 'btn-ghost';
-      oneBtn.textContent = 'この1件を反映';
-      oneBtn.addEventListener('click', () => {
-        if (grp.userName && userNameInput && !userNameInput.value.trim()) {
-          userNameInput.value = grp.userName;
-          flashAutoField(userNameInput);
-        }
-        if (grp.siteName && siteNameInput && !siteNameInput.value.trim()) {
-          siteNameInput.value = grp.siteName;
-          flashAutoField(siteNameInput);
-        }
-        applyDirectMetaIfPresent_(grp);
-        renderCustomerHistoryLookup();
-        const targetCard = getTargetItemCardForAutofill();
-        applyHistoryRecordToCard(targetCard, it, { autoAdvance: true });
-        closeAllHistoryModal_();
-      });
-
-      row.appendChild(textDiv);
-      row.appendChild(oneBtn);
-      itemsWrap.appendChild(row);
-    });
-
-    const actionsEl = document.createElement('div');
-    actionsEl.className = 'history-card-actions';
-
-    const applyAllBtn = document.createElement('button');
-    applyAllBtn.type = 'button';
-    applyAllBtn.className = 'btn-primary';
-    applyAllBtn.textContent = 'この注文をまとめて反映';
-    applyAllBtn.addEventListener('click', () => {
-      applyOrderGroupToForm_(grp, { closeModal: true });
-    });
-
-    actionsEl.appendChild(applyAllBtn);
-
-    card.appendChild(topEl);
-    card.appendChild(mainEl);
-    card.appendChild(subEl);
-    card.appendChild(itemsWrap);
-    card.appendChild(actionsEl);
-    fragment.appendChild(card);
+  shown.forEach((grp) => {
+    fragment.appendChild(buildHistoryCardEl_(grp, keywords));
   });
 
+  if (filtered.length > shown.length) {
+    appendMoreHistoryButton_(fragment, filtered.length - shown.length);
+  }
+
   allHistoryListEl.appendChild(fragment);
+}
+
+function renderAllHistoryModalList_(forceRebuild = false, { resetPage = true } = {}) {
+  if (!allHistoryListEl) return;
+  if (resetPage) {
+    allHistoryVisibleLimit_ = ALL_HISTORY_PAGE_SIZE_;
+  }
+
+  const rawQuery = allHistorySearchInputEl ? allHistorySearchInputEl.value : '';
+  const keywords = splitSearchKeywords(rawQuery);
+  const allGroups = collectAllOrderGroups_(forceRebuild);
+
+  const filtered = keywords.length === 0
+    ? allGroups
+    : allGroups.filter((grp) => keywords.every((kw) => (grp._searchHaystack || '').includes(kw)));
+
+  lastFilteredAllHistoryGroups_ = filtered;
+  lastFilteredAllHistoryKeywords_ = keywords;
+  renderAllHistoryModalSlice_(filtered, keywords);
 }
 
 function openAllHistoryModal_(initialQuery = '') {
@@ -6057,21 +6128,22 @@ function openAllHistoryModal_(initialQuery = '') {
   allHistoryModalEl.classList.add('is-open');
   allHistoryModalEl.setAttribute('aria-hidden', 'false');
 
-  if (allHistorySearchInputEl) {
-    if (initialQuery) {
-      allHistorySearchInputEl.value = initialQuery;
-    }
-    renderAllHistoryModalList_(false);
-    setTimeout(() => {
-      try {
-        allHistorySearchInputEl.focus({ preventScroll: true });
-      } catch (e) {
-        allHistorySearchInputEl.focus();
-      }
-    }, 30);
-  } else {
-    renderAllHistoryModalList_(false);
+  if (allHistorySearchInputEl && initialQuery) {
+    allHistorySearchInputEl.value = initialQuery;
   }
+
+  requestAnimationFrame(() => {
+    renderAllHistoryModalList_(false, { resetPage: true });
+    if (allHistorySearchInputEl) {
+      setTimeout(() => {
+        try {
+          allHistorySearchInputEl.focus({ preventScroll: true });
+        } catch (e) {
+          allHistorySearchInputEl.focus();
+        }
+      }, 60);
+    }
+  });
 }
 
 function closeAllHistoryModal_() {
@@ -6108,7 +6180,7 @@ function initAllHistoryModalFeature_() {
       if (typeof loadCatalogFromGas === 'function') {
         await loadCatalogFromGas({ force: true });
       }
-      renderAllHistoryModalList_(true);
+      renderAllHistoryModalList_(true, { resetPage: true });
     });
   }
 
@@ -6125,8 +6197,8 @@ function initAllHistoryModalFeature_() {
       }
       allHistorySearchTimer_ = setTimeout(() => {
         allHistorySearchTimer_ = null;
-        renderAllHistoryModalList_(false);
-      }, 120);
+        renderAllHistoryModalList_(false, { resetPage: true });
+      }, 150);
     });
   }
 
@@ -6134,7 +6206,7 @@ function initAllHistoryModalFeature_() {
     allHistoryClearBtnEl.addEventListener('click', () => {
       if (allHistorySearchInputEl) {
         allHistorySearchInputEl.value = '';
-        renderAllHistoryModalList_(false);
+        renderAllHistoryModalList_(false, { resetPage: true });
         try {
           allHistorySearchInputEl.focus({ preventScroll: true });
         } catch (e) {
