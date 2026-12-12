@@ -5171,6 +5171,92 @@ function buildPayload(orderId = '', mode = 'create') {
   return payload;
 }
 
+function buildPayload(orderId = '', mode = 'create') {
+  const deliveryDateEl = document.getElementById('deliveryDate');
+  const deliveryTimeEl = document.getElementById('deliveryTime');
+  const etcNoteEl = document.getElementById('etcNote');
+  const stockCheckEl =
+    typeof stockCheckSelect !== 'undefined' && stockCheckSelect
+      ? stockCheckSelect
+      : document.getElementById('stockCheck') || document.querySelector('[name="在庫確認"]');
+
+  const destVal = destinationSelect ? String(destinationSelect.value || '').trim() : '貴社';
+  const modeType = typeof getDestinationMode_ === 'function' ? getDestinationMode_(destVal) : 'none';
+
+  const directName =
+    modeType === 'direct'
+      ? String((directNameInput && directNameInput.value) || '').trim()
+      : '';
+  const directAddress =
+    modeType === 'direct'
+      ? String((directAddressInput && directAddressInput.value) || '').trim()
+      : '';
+  const directPhone =
+    modeType === 'direct'
+      ? String((directPhoneInput && directPhoneInput.value) || '').trim()
+      : '';
+
+  const otherName =
+    modeType === 'other'
+      ? String((otherNameInput && otherNameInput.value) || '').trim()
+      : '';
+  const otherAddress =
+    modeType === 'other'
+      ? String((otherAddressInput && otherAddressInput.value) || '').trim()
+      : '';
+  const otherPhone =
+    modeType === 'other'
+      ? String((otherPhoneInput && otherPhoneInput.value) || '').trim()
+      : '';
+
+  const payload = {
+    formVersion: typeof FORM_VERSION !== 'undefined' ? FORM_VERSION : '5.6',
+    mode,
+    orderId: String(orderId || '').trim(),
+    deviceId: String(typeof deviceId !== 'undefined' ? deviceId : '').trim(),
+    '発行者': issuerInput ? String(issuerInput.value || '').trim() : '',
+    'ユーザー名': userNameInput ? String(userNameInput.value || '').trim() : '',
+    '担当者': contactPersonInput ? String(contactPersonInput.value || '').trim() : '',
+    '電話番号': phoneInput ? String(phoneInput.value || '').trim() : '',
+    '現場名': siteNameInput ? String(siteNameInput.value || '').trim() : '',
+    '現場住所': siteAddressInput ? String(siteAddressInput.value || '').trim() : '',
+    '希望納期': deliveryDateEl ? String(deliveryDateEl.value || '').trim() : '',
+    '納期時間帯': deliveryTimeEl ? String(deliveryTimeEl.value || '').trim() : '',
+    '届け先': destVal || '貴社',
+    '配達依頼': deliveryRequestSelect ? String(deliveryRequestSelect.value || '').trim() : '',
+    '発注先': orderSourceInput ? String(orderSourceInput.value || '').trim() : '',
+    '直送先名称': directName,
+    '直送住所': directAddress,
+    '直送先電話番号': directPhone,
+    '直送先名': directName,
+    '直送名称': directName,
+    '直送先住所': directAddress,
+    '直送住所控え': directAddress,
+    '直送電話番号': directPhone,
+    'その他名称': otherName,
+    'その他住所': otherAddress,
+    'その他電話番号': otherPhone,
+    '在庫確認': stockCheckEl ? String(stockCheckEl.value || '').trim() : '',
+    'etc.': etcNoteEl ? String(etcNoteEl.value || '').trim() : ''
+  };
+
+  const cards = Array.from(itemsContainer.querySelectorAll('.item-card'));
+  const maxRows = typeof MAX_ITEMS !== 'undefined' ? MAX_ITEMS : 6;
+  const fields = typeof ITEM_FIELDS !== 'undefined'
+    ? ITEM_FIELDS
+    : ['メーカー', '品名', '詳細', '艶', '色', '容量', '数量', '単位', '摘要'];
+
+  for (let i = 1; i <= maxRows; i++) {
+    const card = cards[i - 1];
+    const rowVals = card ? readItemCardValues(card) : {};
+    fields.forEach((f) => {
+      payload[`${f}${i}`] = rowVals[f] ?? '';
+    });
+  }
+
+  return payload;
+}
+
 function openSubmitConfirmModal_({ keepCustomer = false } = {}) {
   closeAllSuggestDropdowns();
   closeAllHelpBoxes();
