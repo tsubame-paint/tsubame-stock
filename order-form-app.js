@@ -57,6 +57,11 @@ const directDeliveryFieldsEl = document.getElementById('directDeliveryFields');
 const directNameInput = document.getElementById('directName');
 const directAddressInput = document.getElementById('directAddress');
 const directPhoneInput = document.getElementById('directPhone');
+
+const otherDeliveryFieldsEl = document.getElementById('otherDeliveryFields');
+const otherNameInput = document.getElementById('otherName');
+const otherAddressInput = document.getElementById('otherAddress');
+const otherPhoneInput = document.getElementById('otherPhone');
 const savedDirectPresetSelect = document.getElementById('savedDirectPresetSelect');
 const copyFromSiteBtn = document.getElementById('copyFromSiteBtn');
 
@@ -3192,95 +3197,6 @@ function placeDirectDeliveryBelowDestination_() {
   }
 }
 
-function getDestinationMode_(val) {
-  const s = String(val || '').trim();
-  if (!s) return 'none';
-  if (s === '直送' || (s.includes('直送') && !s.includes('貴社') && !s.includes('現場'))) {
-    return 'direct';
-  }
-  if (s === 'その他' || s.includes('その他')) {
-    return 'other';
-  }
-  return 'none';
-}
-
-function setBoxVisibility_(boxEl, visible) {
-  if (!boxEl) return;
-  if (visible) {
-    boxEl.style.display = 'block';
-    boxEl.hidden = false;
-    boxEl.classList.remove('is-hidden', 'hidden');
-    boxEl.setAttribute('aria-hidden', 'false');
-  } else {
-    boxEl.style.display = 'none';
-    boxEl.hidden = true;
-    boxEl.classList.add('is-hidden');
-    boxEl.setAttribute('aria-hidden', 'true');
-  }
-}
-
-function clearDeliveryBoxInputs_(boxEl) {
-  if (!boxEl) return;
-  boxEl.querySelectorAll('input, textarea, select').forEach((el) => {
-    if (el.tagName === 'SELECT') {
-      el.selectedIndex = 0;
-    } else {
-      el.value = '';
-    }
-  });
-}
-
-function syncDirectDeliveryVisibility({ clearWhenHidden = true } = {}) {
-  if (!destinationSelect) return;
-  const mode = getDestinationMode_(destinationSelect.value);
-  const showDirectOrOther = mode === 'direct' || mode === 'other';
-
-  const directBox =
-    (typeof directDeliveryFieldsEl !== 'undefined' && directDeliveryFieldsEl) ||
-    document.getElementById('directDeliveryFields') ||
-    document.getElementById('directDeliveryBox') ||
-    document.getElementById('directDeliverySection') ||
-    null;
-
-  const otherBox =
-    document.getElementById('otherDeliveryFields') ||
-    document.getElementById('otherDeliveryBox') ||
-    document.getElementById('otherDeliverySection') ||
-    null;
-
-  if (showDirectOrOther && typeof placeDirectDeliveryBelowDestination_ === 'function') {
-    placeDirectDeliveryBelowDestination_();
-  }
-
-  if (directBox) {
-    const visibleDirect = mode === 'direct';
-    setBoxVisibility_(directBox, visibleDirect);
-    if (!visibleDirect && clearWhenHidden) {
-      if (directBox === directDeliveryFieldsEl) {
-        if (directNameInput) directNameInput.value = '';
-        if (directAddressInput) directAddressInput.value = '';
-        if (directPhoneInput) directPhoneInput.value = '';
-      } else {
-        clearDeliveryBoxInputs_(directBox);
-      }
-    }
-  }
-
-  if (otherBox) {
-    const visibleOther = mode === 'other';
-    if (visibleOther && directBox && directBox.parentNode) {
-      const anchor = destinationSelect.closest('.field') || destinationSelect;
-      if (anchor.parentNode && anchor.nextElementSibling !== otherBox) {
-        anchor.parentNode.insertBefore(otherBox, anchor.nextElementSibling);
-      }
-    }
-    setBoxVisibility_(otherBox, visibleOther);
-    if (!visibleOther && clearWhenHidden) {
-      clearDeliveryBoxInputs_(otherBox);
-    }
-  }
-}
-
 function setDeliveryRequestSelectValue(value) {
   if (!deliveryRequestSelect) return;
   const target = String(value || '').trim();
@@ -3702,9 +3618,12 @@ function populateFormFromPayload(p) {
   destinationSelect.value = p['届け先'] || '貴社';
   setDeliveryRequestSelectValue(p['配達依頼'] || '');
   orderSourceInput.value = p['発注先'] || '';
-  if (directNameInput) directNameInput.value = p['直送先名称'] || '';
-  if (directAddressInput) directAddressInput.value = p['直送住所'] || '';
-  if (directPhoneInput) directPhoneInput.value = p['直送先電話番号'] || '';
+  if (directNameInput) directNameInput.value = p['直送先名'] || p['直送名称'] || '';
+if (directAddressInput) directAddressInput.value = p['直送先住所'] || p['直送住所'] || '';
+if (directPhoneInput) directPhoneInput.value = p['直送先電話番号'] || p['直送電話番号'] || '';
+if (otherNameInput) otherNameInput.value = p['その他名称'] || '';
+if (otherAddressInput) otherAddressInput.value = p['その他住所'] || '';
+if (otherPhoneInput) otherPhoneInput.value = p['その他電話番号'] || '';
   syncDirectDeliveryVisibility({ clearWhenHidden: false });
   document.getElementById('etcNote').value = p['etc.'] || '';
   const stockCheckEl =
@@ -4787,71 +4706,86 @@ function resetAllItemsToSingleRow() {
   setActiveItemCard(firstCard, { scrollIntoView: false });
 }
 
-function buildPayload(orderId = '', mode = 'create') {
-  const resolvedOrderId = orderId || (editingOrderId || generateClientOrderId());
-  const resolvedMode = mode || (editingOrderId ? 'update' : 'create');
+/* =========================================================
+ * 「届け先＝直送／その他」専用枠の表示制御（一本化・安全化）
+ * ========================================================= */
+function setBoxVisibility_(boxEl, visible) {
+  if (!boxEl) return;
+  if (visible) {
+    boxEl.style.display = 'block';
+    boxEl.hidden = false;
+    boxEl.classList.remove('is-hidden', 'hidden');
+    boxEl.setAttribute('aria-hidden', 'false');
+  } else {
+    boxEl.style.display = 'none';
+    boxEl.hidden = true;
+    boxEl.classList.add('is-hidden');
+    boxEl.setAttribute('aria-hidden', 'true');
+  }
+}
 
-  const rawUserInputVal = userNameInput.value.trim();
-  const canonicalUserVal = resolveCanonicalUserName(rawUserInputVal);
-  const contactVal = contactPersonInput.value.trim();
-  const siteVal = siteNameInput.value.trim();
-  const matchedCustomer = findBestCustomerRow(canonicalUserVal, contactVal, siteVal);
-  const destVal = destinationSelect.value.trim();
-  const isDirect = destVal === '直送';
-
-  const payload = {
-    formVersion: FORM_VERSION,
-    mode: resolvedMode,
-    orderId: resolvedOrderId,
-    deviceId,
-    '発行者': issuerInput.value.trim(),
-    'ユーザー名': canonicalUserVal,
-    '担当者': contactVal,
-    '電話番号': phoneInput.value.trim(),
-    '現場名': siteVal,
-    '現場住所': siteAddressInput.value.trim(),
-    '希望納期': document.getElementById('deliveryDate').value,
-    '納期時間帯': document.getElementById('deliveryTime').value,
-    '届け先': destVal,
-    '配達依頼': deliveryRequestSelect ? deliveryRequestSelect.value.trim() : '',
-    '発注先': orderSourceInput.value.trim(),
-    '直送先名称': isDirect && directNameInput ? directNameInput.value.trim() : '',
-    '直送住所': isDirect && directAddressInput ? directAddressInput.value.trim() : '',
-    '直送先電話番号': isDirect && directPhoneInput ? directPhoneInput.value.trim() : '',
-    'etc.': document.getElementById('etcNote').value.trim(),
-    '在庫確認': (() => {
-      const el =
-        typeof stockCheckSelect !== 'undefined' && stockCheckSelect
-          ? stockCheckSelect
-          : document.getElementById('stockCheck') || document.querySelector('[name="在庫確認"]');
-      return el ? String(el.value || '').trim() : '';
-    })(),
-    '登録番号': matchedCustomer && matchedCustomer.registrationNo ? String(matchedCustomer.registrationNo).trim() : ''
-  };
-
-  const validRows = [];
-  itemsContainer.querySelectorAll('.item-card').forEach((card) => {
-    const rowValues = readItemCardValues(card);
-    const makerVal = String(rowValues['メーカー'] ?? '').trim();
-    const productVal = String(rowValues['品名'] ?? '').trim();
-    if (!makerVal && !productVal) {
-      return;
+function clearDeliveryBoxInputs_(boxEl) {
+  if (!boxEl) return;
+  boxEl.querySelectorAll('input, textarea, select').forEach((el) => {
+    if (el.tagName === 'SELECT') {
+      const hasEmpty = Array.from(el.options).some((opt) => opt.value === '');
+      el.value = hasEmpty ? '' : (el.options[0] ? el.options[0].value : '');
+    } else {
+      el.value = '';
     }
-    validRows.push(rowValues);
   });
+}
 
-  for (let i = 1; i <= MAX_ITEMS; i++) {
-    const rowValues = validRows[i - 1] || {};
-    ITEM_FIELDS.forEach((field) => {
-      if (i <= validRows.length) {
-        payload[`${field}${i}`] = rowValues[field] ?? '';
-      } else {
-        payload[`${field}${i}`] = '';
+function syncDirectDeliveryVisibility({ clearWhenHidden = true } = {}) {
+  if (!destinationSelect) return;
+  const mode = getDestinationMode_(destinationSelect.value);
+
+  const directBox =
+    directDeliveryFieldsEl ||
+    document.getElementById('directDeliverySection') ||
+    document.getElementById('directDeliveryBox') ||
+    document.getElementById('directDeliveryFields') ||
+    null;
+
+  const otherBox =
+    otherDeliveryFieldsEl ||
+    document.getElementById('otherDeliverySection') ||
+    document.getElementById('otherDeliveryBox') ||
+    document.getElementById('otherDeliveryFields') ||
+    null;
+
+  const anchor = destinationSelect.closest('.field') || destinationSelect;
+  if ((mode === 'direct' || mode === 'other') && anchor && anchor.parentNode) {
+    const targetBox = mode === 'direct' ? directBox : otherBox;
+    if (targetBox) {
+      targetBox.style.gridColumn = '1 / -1';
+      if (anchor.nextElementSibling !== targetBox) {
+        anchor.parentNode.insertBefore(targetBox, anchor.nextElementSibling);
       }
-    });
+    }
   }
 
-  return payload;
+  if (directBox) {
+    const isDirect = mode === 'direct';
+    setBoxVisibility_(directBox, isDirect);
+    if (!isDirect && clearWhenHidden) {
+      if (directNameInput) directNameInput.value = '';
+      if (directAddressInput) directAddressInput.value = '';
+      if (directPhoneInput) directPhoneInput.value = '';
+      clearDeliveryBoxInputs_(directBox);
+    }
+  }
+
+  if (otherBox) {
+    const isOther = mode === 'other';
+    setBoxVisibility_(otherBox, isOther);
+    if (!isOther && clearWhenHidden) {
+      if (otherNameInput) otherNameInput.value = '';
+      if (otherAddressInput) otherAddressInput.value = '';
+      if (otherPhoneInput) otherPhoneInput.value = '';
+      clearDeliveryBoxInputs_(otherBox);
+    }
+  }
 }
 
 function buildSubmissionFingerprint(payload) {
@@ -5941,31 +5875,48 @@ function applyOrderGroupToForm_(grp, { closeModal = true } = {}) {
     flashAutoField(el);
   };
 
-  setField(userNameInput, grp.userName);
+  const dateEl = typeof deliveryDateInput !== 'undefined'
+    ? deliveryDateInput
+    : document.getElementById('deliveryDate');
+  const timeEl = typeof deliveryTimeSelect !== 'undefined'
+    ? deliveryTimeSelect
+    : document.getElementById('deliveryTime');
+  const noteEl = typeof etcNoteInput !== 'undefined'
+    ? etcNoteInput
+    : document.getElementById('etcNote');
+
+  if (typeof userNameInput !== 'undefined') setField(userNameInput, grp.userName);
   if (typeof contactPersonInput !== 'undefined') setField(contactPersonInput, grp.contactPerson);
   if (typeof phoneInput !== 'undefined') setField(phoneInput, grp.phone);
-  setField(siteNameInput, grp.siteName);
+  if (typeof siteNameInput !== 'undefined') setField(siteNameInput, grp.siteName);
   if (typeof siteAddressInput !== 'undefined') setField(siteAddressInput, grp.siteAddress);
-  if (typeof deliveryDateInput !== 'undefined' && grp.deliveryDate) {
+
+  if (dateEl && grp.deliveryDate) {
     const isoDate = String(grp.deliveryDate).replace(/\//g, '-').slice(0, 10);
     if (/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) {
-      setField(deliveryDateInput, isoDate);
+      setField(dateEl, isoDate);
     }
   }
-  if (typeof deliveryTimeSelect !== 'undefined') setField(deliveryTimeSelect, grp.deliveryTime);
-  if (typeof destinationSelect !== 'undefined' && grp.destination) {
+  if (timeEl) setField(timeEl, grp.deliveryTime);
+
+  if (typeof destinationSelect !== 'undefined' && destinationSelect && grp.destination) {
     destinationSelect.value = grp.destination;
     if (typeof syncDirectDeliveryVisibility === 'function') {
       syncDirectDeliveryVisibility({ clearWhenHidden: false });
     }
     flashAutoField(destinationSelect);
   }
+
   if (typeof deliveryRequestSelect !== 'undefined') setField(deliveryRequestSelect, grp.deliveryRequest);
   if (typeof orderSourceInput !== 'undefined') setField(orderSourceInput, grp.orderSource);
-  if (typeof etcNoteInput !== 'undefined') setField(etcNoteInput, grp.note);
+  if (noteEl) setField(noteEl, grp.note);
 
   if (grp.directName || grp.directAddress || grp.directPhone) {
-    if (destinationSelect && (!destinationSelect.value || destinationSelect.value === '貴社')) {
+    if (
+      typeof destinationSelect !== 'undefined' &&
+      destinationSelect &&
+      (!destinationSelect.value || destinationSelect.value === '貴社')
+    ) {
       destinationSelect.value = '直送';
       if (typeof syncDirectDeliveryVisibility === 'function') {
         syncDirectDeliveryVisibility({ clearWhenHidden: false });
@@ -5985,18 +5936,21 @@ function applyOrderGroupToForm_(grp, { closeModal = true } = {}) {
     applyBatchHistoryRecords(grp.items);
   }
 
-  if (closeModal) {
+  if (closeModal && typeof closeAllHistoryModal_ === 'function') {
     closeAllHistoryModal_();
   }
 }
 
 /* =========================================================
- * 「届け先＝直送／その他」専用枠の表示制御（非表示時クリアは温存）
+ * 「届け先＝直送／その他」専用枠の表示制御（一本化・安全化）
  * ========================================================= */
 function getDestinationMode_(val) {
-  const s = String(val || '').trim();
+  const raw = val !== undefined
+    ? val
+    : (typeof destinationSelect !== 'undefined' && destinationSelect ? destinationSelect.value : '');
+  const s = String(raw || '').trim();
   if (!s) return 'none';
-  if (s === '直送' || s.includes('直送') && !s.includes('貴社') && !s.includes('現場')) {
+  if (s === '直送' || (s.includes('直送') && !s.includes('貴社') && !s.includes('現場'))) {
     return 'direct';
   }
   if (s === 'その他' || s.includes('その他')) {
@@ -6008,56 +5962,70 @@ function getDestinationMode_(val) {
 function setBoxVisibility_(boxEl, visible) {
   if (!boxEl) return;
   if (visible) {
-    boxEl.style.display = '';
+    boxEl.style.display = 'block';
     boxEl.hidden = false;
     boxEl.classList.remove('is-hidden', 'hidden');
+    boxEl.setAttribute('aria-hidden', 'false');
   } else {
     boxEl.style.display = 'none';
     boxEl.hidden = true;
     boxEl.classList.add('is-hidden');
+    boxEl.setAttribute('aria-hidden', 'true');
   }
 }
 
-const origSyncDirectDeliveryVisibility_ =
-  typeof syncDirectDeliveryVisibility === 'function' ? syncDirectDeliveryVisibility : null;
+function syncDirectDeliveryVisibility(options = {}) {
+  const clearWhenHidden = Boolean(options && options.clearWhenHidden);
+  const destEl = typeof destinationSelect !== 'undefined' ? destinationSelect : null;
+  const mode = getDestinationMode_(destEl ? destEl.value : '');
+  const isDirect = mode === 'direct';
+  const isOther = mode === 'other';
 
-if (origSyncDirectDeliveryVisibility_) {
-  syncDirectDeliveryVisibility = function patchedSyncDirectDeliveryVisibility(opts = {}) {
-    const res = origSyncDirectDeliveryVisibility_.call(this, opts);
+  const directBox =
+    (typeof directDeliveryFieldsEl !== 'undefined' && directDeliveryFieldsEl) ||
+    document.getElementById('directDeliverySection') ||
+    document.getElementById('directDeliveryBox') ||
+    document.getElementById('directDeliveryFields') ||
+    null;
 
-    const destVal = typeof destinationSelect !== 'undefined' && destinationSelect
-      ? String(destinationSelect.value || '').trim()
-      : '';
-    const mode = getDestinationMode_(destVal);
+  const otherBox =
+    (typeof otherDeliveryFieldsEl !== 'undefined' && otherDeliveryFieldsEl) ||
+    document.getElementById('otherDeliverySection') ||
+    document.getElementById('otherDeliveryBox') ||
+    document.getElementById('otherDeliveryFields') ||
+    null;
 
-    const directBox =
-      document.getElementById('directDeliverySection') ||
-      document.getElementById('directDeliveryBox') ||
-      document.getElementById('directDeliveryFields') ||
-      null;
-
-    const otherBox =
-      document.getElementById('otherDeliverySection') ||
-      document.getElementById('otherDeliveryBox') ||
-      document.getElementById('otherDeliveryFields') ||
-      null;
-
-    if (directBox) {
-      setBoxVisibility_(directBox, mode === 'direct');
+  if (destEl && (isDirect || isOther)) {
+    const anchor = destEl.closest('.field') || destEl;
+    const targetBox = isDirect ? directBox : otherBox;
+    if (anchor && anchor.parentNode && targetBox) {
+      targetBox.style.gridColumn = '1 / -1';
+      if (anchor.nextElementSibling !== targetBox) {
+        anchor.parentNode.insertBefore(targetBox, anchor.nextElementSibling);
+      }
     }
-    if (otherBox) {
-      setBoxVisibility_(otherBox, mode === 'other');
-    }
+  }
 
-    return res;
-  };
+  setBoxVisibility_(directBox, isDirect);
+  setBoxVisibility_(otherBox, isOther);
+
+  if (clearWhenHidden) {
+    if (!isDirect) {
+      if (typeof directNameInput !== 'undefined' && directNameInput) directNameInput.value = '';
+      if (typeof directAddressInput !== 'undefined' && directAddressInput) directAddressInput.value = '';
+      if (typeof directPhoneInput !== 'undefined' && directPhoneInput) directPhoneInput.value = '';
+    }
+    if (!isOther) {
+      if (typeof otherNameInput !== 'undefined' && otherNameInput) otherNameInput.value = '';
+      if (typeof otherAddressInput !== 'undefined' && otherAddressInput) otherAddressInput.value = '';
+      if (typeof otherPhoneInput !== 'undefined' && otherPhoneInput) otherPhoneInput.value = '';
+    }
+  }
 }
 
 if (typeof destinationSelect !== 'undefined' && destinationSelect) {
   destinationSelect.addEventListener('change', () => {
-    if (typeof syncDirectDeliveryVisibility === 'function') {
-      syncDirectDeliveryVisibility();
-    }
+    syncDirectDeliveryVisibility({ clearWhenHidden: true });
   });
 }
 
