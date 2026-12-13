@@ -1004,17 +1004,30 @@ function getSavedDirectHistory() {
   }
 }
 
+function pickFirstNonEmpty_(obj, keys = []) {
+  if (!obj || typeof obj !== 'object') return '';
+  for (const k of keys) {
+    const val = obj[k];
+    if (val !== undefined && val !== null) {
+      const str = String(val).trim();
+      if (str !== '') return str;
+    }
+  }
+  return '';
+}
+
 function saveDirectHistoryEntry(entry = {}) {
   const name = String(entry.name || (directNameInput && directNameInput.value) || '').trim();
   const address = String(entry.address || (directAddressInput && directAddressInput.value) || '').trim();
   const phone = String(entry.phone || (directPhoneInput && directPhoneInput.value) || '').trim();
   if (!name && !address && !phone) return;
 
-  const userName = String(entry.userName || (userNameInput && userNameInput.value) || '').trim();
+  const rawUser = String(entry.userName || (userNameInput && userNameInput.value) || '').trim();
+  const userName = resolveCanonicalUserName(rawUser) || rawUser;
   const siteName = String(entry.siteName || (siteNameInput && siteNameInput.value) || '').trim();
-  const key = `${normalizeText(userName)}::${normalizeText(siteName)}::${normalizeText(name)}::${normalizeText(address)}::${normalizeText(phone)}`;
+  const key = `${normalizeText(userName)}::${normalizeText(name)}::${normalizeText(address)}::${normalizeText(phone)}`;
 
-  const list = getSavedDirectHistory().filter((item) => item.key !== key);
+  const list = getSavedDirectHistory().filter((item) => item && item.key !== key);
   list.unshift({
     key,
     userName,
@@ -1026,24 +1039,99 @@ function saveDirectHistoryEntry(entry = {}) {
   });
 
   try {
-    localStorage.setItem(STORAGE_KEY_DIRECT_HISTORY, JSON.stringify(list.slice(0, 30)));
+    localStorage.setItem(STORAGE_KEY_DIRECT_HISTORY, JSON.stringify(list.slice(0, 50)));
   } catch (e) {}
+}
+
+function getDirectRecordsForUser(userName = '') {
+  const rawUser = String(userName || '').trim();
+  const targetUser = normalizeText(resolveCanonicalUserName(rawUser) || rawUser);
+  const records = [];
+  const seen = new Set();
+
+  const pushRecord = (rec) => {
+    if (!rec) return;
+    const rawU = String(rec.userName || '').trim();
+    const uName = resolveCanonicalUserName(rawU) || rawU;
+    const sName = String(rec.siteName || '').trim();
+    const dName = String(rec.name || '').trim();
+    const dAddr = String(rec.address || '').trim();
+    const dPhone = String(rec.phone || '').trim();
+    if (!dName && !dAddr && !dPhone) return;
+
+    const dedupKey = `${normalizeText(uName)}::${normalizeText(dName)}::${normalizeText(dAddr)}::${normalizeText(dPhone)}`;
+    if (seen.has(dedupKey)) return;
+    seen.add(dedupKey);
+
+    records.push({
+      userName: uName,
+      siteName: sName,
+      name: dName,
+      address: dAddr,
+      phone: dPhone,
+      updatedAt: String(rec.updatedAt || '').trim()
+    });
+  };
+
+  // 1. 端末内の直送先控え（直近順）
+  getSavedDirectHistory().forEach((item) => {
+    if (!item) return;
+    pushRecord({
+      userName: item.userName || '',
+      siteName: item.siteName || '',
+      name: item.name || '',
+      address: item.address || '',
+      phone: item.phone || '',
+      updatedAt: item.updatedAt || ''
+    });
+  });
+
+  // 2. 送信済み履歴（ローカル＋発行者別リモート）
+  getCombinedRecentOrders().forEach((entry) => {
+    const p = entry && entry.payload;
+    if (!p) return;
+    pushRecord({
+      userName: pickFirstNonEmpty_(p, ['ユーザー名', '得意先名', '顧客名']) || entry.userName || '',
+      siteName: pickFirstNonEmpty_(p, ['現場名']) || entry.siteName || '',
+      name: pickFirstNonEmpty_(p, ['直送先名称', '直送先名', '直送先']),
+      address: pickFirstNonEmpty_(p, ['直送住所', '直送先住所']),
+      phone: pickFirstNonEmpty_(p, ['直送先電話番号', '直送電話番号', '直送TEL']),
+      updatedAt: formatShortMonthDay(p['タイムスタンプ'] || p['送信日時'] || '') || entry.savedAt || ''
+    });
+  });
+
+  // 3. マスターの顧客注文データ
+  (catalogState.customerOrders || []).forEach((row) => {
+    if (!row) return;
+    pushRecord({
+      userName: pickFirstNonEmpty_(row, ['userName', 'ユーザー名', '得意先名', '顧客名']),
+      siteName: pickFirstNonEmpty_(row, ['siteName', '現場名']),
+      name: pickFirstNonEmpty_(row, ['directName', '直送先名称', '直送先名', '直送先']),
+      address: pickFirstNonEmpty_(row, ['directAddress', '直送住所', '直送先住所']),
+      phone: pickFirstNonEmpty_(row, ['directPhone', '直送先電話番号', '直送電話番号', '直送TEL']),
+      updatedAt: formatShortMonthDay(row.timestamp || row['タイムスタンプ'] || '')
+    });
+  });
+
+  if (!targetUser) {
+    return records;
+  }
+
+  return records.filter((rec) => {
+    const recUserNorm = normalizeText(resolveCanonicalUserName(rec.userName) || rec.userName);
+    return recUserNorm === targetUser;
+  });
 }
 
 function renderSavedDirectPresetSelect() {
   if (!savedDirectPresetSelect) return;
   const activeUser = userNameInput ? userNameInput.value.trim() : '';
-  const targetUserNorm = normalizeText(resolveCanonicalUserName(activeUser));
-  const allRecords = getDirectRecordsForUser(activeUser);
-
-  const userScoped = targetUserNorm
-    ? allRecords.filter((r) => normalizeText(resolveCanonicalUserName(r.userName)) === targetUserNorm)
-    : allRecords;
-
-  const list = userScoped.length > 0 ? userScoped : allRecords;
+  const canonicalUser = resolveCanonicalUserName(activeUser) || activeUser;
+  const targetUserNorm = normalizeText(canonicalUser);
+  const list = getDirectRecordsForUser(activeUser);
 
   savedDirectPresetSelect.innerHTML = targetUserNorm
-    ? `<option value="">-- ${escapeHtml(activeUser)} の直送先履歴（${userScoped.length}件） --</option>`
+    ? `<option value="">-- ${escapeHtml(activeUser)} の直送先履歴（${list.length}件） --</option>`
     : '<option value="">-- 直送先履歴から呼出 --</option>';
 
   const trimLabel = (txt, maxLen = 16) => {
@@ -1080,73 +1168,6 @@ function renderSavedDirectPresetSelect() {
       .join(' / ');
     savedDirectPresetSelect.appendChild(opt);
   });
-}
-
-function getDirectRecordsForUser(userName = '') {
-  const targetUser = normalizeText(resolveCanonicalUserName(userName));
-  const records = [];
-  const seen = new Set();
-
-  const pushRecord = (rec) => {
-    if (!rec) return;
-    const uName = String(rec.userName || '').trim();
-    const sName = String(rec.siteName || '').trim();
-    const dName = String(rec.name || rec.directName || '').trim();
-    const dAddr = String(rec.address || rec.directAddress || '').trim();
-    const dPhone = String(rec.phone || rec.directPhone || '').trim();
-    if (!dName && !dAddr && !dPhone) return;
-
-    const dedupKey = `${normalizeText(uName)}::${normalizeText(dName)}::${normalizeText(dAddr)}::${normalizeText(dPhone)}`;
-    if (seen.has(dedupKey)) return;
-    seen.add(dedupKey);
-
-    records.push({
-      userName: uName,
-      siteName: sName,
-      name: dName,
-      address: dAddr,
-      phone: dPhone,
-      updatedAt: String(rec.updatedAt || '').trim()
-    });
-  };
-
-  // 1. 端末内の直送先控え（直近順）
-  getSavedDirectHistory().forEach(pushRecord);
-
-  // 2. 送信済み履歴（ローカル＋発行者別リモート）
-  getCombinedRecentOrders().forEach((entry) => {
-    const p = entry && entry.payload;
-    if (!p) return;
-    pushRecord({
-      userName: p['ユーザー名'] || entry.userName || '',
-      siteName: p['現場名'] || entry.siteName || '',
-      name: p['直送先名称'] || '',
-      address: p['直送住所'] || '',
-      phone: p['直送先電話番号'] || '',
-      updatedAt: entry.savedAt || ''
-    });
-  });
-
-  // 3. マスターの顧客注文データ
-  (catalogState.customerOrders || []).forEach((row) => {
-    if (!row) return;
-    pushRecord({
-      userName: row.userName || '',
-      siteName: row.siteName || '',
-      name: row.directName || row['直送先名称'] || '',
-      address: row.directAddress || row['直送住所'] || '',
-      phone: row.directPhone || row['直送先電話番号'] || '',
-      updatedAt: ''
-    });
-  });
-
-  if (!targetUser) {
-    return records;
-  }
-
-  return records.filter(
-    (rec) => normalizeText(resolveCanonicalUserName(rec.userName)) === targetUser
-  );
 }
 
 function getDirectColumnCandidates(columnName) {
@@ -1378,21 +1399,6 @@ function generateClientOrderId() {
   const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
   const rand = Math.floor(100 + Math.random() * 900);
   return `ORD-${stamp}-${rand}`;
-}
-
-function syncBottomMemoSpacing() {
-  if (!lineMemoCardEl) return;
-  requestAnimationFrame(() => {
-    const memoRect = lineMemoCardEl.getBoundingClientRect();
-    const navVisible = thumbNavBarEl && getComputedStyle(thumbNavBarEl).display !== 'none';
-    const navRect = navVisible ? thumbNavBarEl.getBoundingClientRect() : { height: 0 };
-    const memoHeight = Math.max(40, Math.ceil(memoRect.height));
-    const navHeight = navVisible ? Math.max(36, Math.ceil(navRect.height)) : 0;
-
-    document.documentElement.style.setProperty('--thumb-nav-bottom', `${memoHeight + 6}px`);
-    const space = Math.max(64, memoHeight + navHeight + 22);
-    document.documentElement.style.setProperty('--bottom-memo-space', `${space}px`);
-  });
 }
 
 function setEditHistoryCollapsed(collapsed) {
@@ -4805,6 +4811,9 @@ function buildSubmissionFingerprint(payload) {
     payload['直送先名称'] || '',
     payload['直送住所'] || '',
     payload['直送先電話番号'] || '',
+    payload['その他名称'] || '',
+    payload['その他住所'] || '',
+    payload['その他電話番号'] || '',
     payload['在庫確認'] || '',
     payload['etc.'] || ''
   ].join('|');
@@ -4928,6 +4937,9 @@ function clearBasicFields({ keepIssuer = true, keepCustomer = false } = {}) {
     if (directNameInput) directNameInput.value = '';
     if (directAddressInput) directAddressInput.value = '';
     if (directPhoneInput) directPhoneInput.value = '';
+    if (otherNameInput) otherNameInput.value = '';
+    if (otherAddressInput) otherAddressInput.value = '';
+    if (otherPhoneInput) otherPhoneInput.value = '';
     if (destinationSelect) destinationSelect.value = '貴社';
     if (deliveryRequestSelect) deliveryRequestSelect.value = '';
     if (orderSourceInput) orderSourceInput.value = '';
@@ -5293,13 +5305,25 @@ function executeConfirmedPayloadFromPage_(result) {
       recordIssuerUserUsage(payload['発行者'], payload['ユーザー名']);
     }
   }
-  if (payload['届け先'] === '直送' && (payload['直送先名称'] || payload['直送住所'] || payload['直送先電話番号'])) {
+  const destMode = typeof getDestinationMode_ === 'function'
+    ? getDestinationMode_(payload['届け先'])
+    : (payload['届け先'] === '直送' ? 'direct' : (payload['届け先'] === 'その他' ? 'other' : 'none'));
+
+  if (destMode === 'direct' && (payload['直送先名称'] || payload['直送住所'] || payload['直送先電話番号'])) {
     saveDirectHistoryEntry({
       userName: payload['ユーザー名'],
       siteName: payload['現場名'],
       name: payload['直送先名称'],
       address: payload['直送住所'],
       phone: payload['直送先電話番号']
+    });
+  } else if (destMode === 'other' && (payload['その他名称'] || payload['その他住所'] || payload['その他電話番号'])) {
+    saveDirectHistoryEntry({
+      userName: payload['ユーザー名'],
+      siteName: payload['現場名'],
+      name: payload['その他名称'],
+      address: payload['その他住所'],
+      phone: payload['その他電話番号']
     });
   }
 
@@ -5835,32 +5859,29 @@ if (origApplyCatalogDataForPerf_) {
   };
 }
 
-const origSyncBottomMemoSpacingForPerf_ = typeof syncBottomMemoSpacing === 'function' ? syncBottomMemoSpacing : null;
-if (origSyncBottomMemoSpacingForPerf_) {
-  syncBottomMemoSpacing = function patchedSyncBottomMemoSpacing() {
-    if (!lineMemoCardEl) return;
-    if (bottomMemoRafId_) return;
-    bottomMemoRafId_ = requestAnimationFrame(() => {
-      bottomMemoRafId_ = 0;
-      const memoRect = lineMemoCardEl.getBoundingClientRect();
-      const navVisible = thumbNavBarEl && getComputedStyle(thumbNavBarEl).display !== 'none';
-      const navRect = navVisible ? thumbNavBarEl.getBoundingClientRect() : { height: 0 };
-      const memoHeight = Math.max(40, Math.ceil(memoRect.height));
-      const navHeight = navVisible ? Math.max(36, Math.ceil(navRect.height)) : 0;
+function syncBottomMemoSpacing() {
+  if (!lineMemoCardEl) return;
+  if (bottomMemoRafId_) return;
+  bottomMemoRafId_ = requestAnimationFrame(() => {
+    bottomMemoRafId_ = 0;
+    const memoRect = lineMemoCardEl.getBoundingClientRect();
+    const navVisible = thumbNavBarEl && getComputedStyle(thumbNavBarEl).display !== 'none';
+    const navRect = navVisible ? thumbNavBarEl.getBoundingClientRect() : { height: 0 };
+    const memoHeight = Math.max(40, Math.ceil(memoRect.height));
+    const navHeight = navVisible ? Math.max(36, Math.ceil(navRect.height)) : 0;
 
-      const nextThumbBottom = `${memoHeight + 6}px`;
-      const nextBottomSpace = `${Math.max(64, memoHeight + navHeight + 22)}px`;
+    const nextThumbBottom = `${memoHeight + 6}px`;
+    const nextBottomSpace = `${Math.max(64, memoHeight + navHeight + 22)}px`;
 
-      if (nextThumbBottom !== lastAppliedThumbBottom_) {
-        lastAppliedThumbBottom_ = nextThumbBottom;
-        document.documentElement.style.setProperty('--thumb-nav-bottom', nextThumbBottom);
-      }
-      if (nextBottomSpace !== lastAppliedBottomSpace_) {
-        lastAppliedBottomSpace_ = nextBottomSpace;
-        document.documentElement.style.setProperty('--bottom-memo-space', nextBottomSpace);
-      }
-    });
-  };
+    if (nextThumbBottom !== lastAppliedThumbBottom_) {
+      lastAppliedThumbBottom_ = nextThumbBottom;
+      document.documentElement.style.setProperty('--thumb-nav-bottom', nextThumbBottom);
+    }
+    if (nextBottomSpace !== lastAppliedBottomSpace_) {
+      lastAppliedBottomSpace_ = nextBottomSpace;
+      document.documentElement.style.setProperty('--bottom-memo-space', nextBottomSpace);
+    }
+  });
 }
 
 /* =========================================================
@@ -5881,15 +5902,10 @@ let allHistorySheetCacheQuery_ = null;
 let allHistoryFetchSeq_ = 0;
 
 function getOrderHistoryGasUrl_() {
-  if (typeof getGasEndpointUrl === 'function') {
-    const u = String(getGasEndpointUrl() || '').trim();
-    if (u) return u;
+  if (typeof getGasUrl === 'function') {
+    return String(getGasUrl() || '').trim();
   }
-  try {
-    const saved = localStorage.getItem(STORAGE_KEY_GAS_URL);
-    if (saved && saved.trim()) return saved.trim();
-  } catch (e) {}
-  return typeof DEFAULT_GAS_URL === 'string' ? DEFAULT_GAS_URL : '';
+  return typeof DEFAULT_GAS_URL === 'string' ? DEFAULT_GAS_URL.trim() : '';
 }
 
 function normalizeSheetHistoryRecord_(rawRec) {
@@ -5910,6 +5926,10 @@ function normalizeSheetHistoryRecord_(rawRec) {
     }))
     .filter((it) => it.maker || it.name || it.detail || it.gloss || it.color || it.size || it.qty || it.note);
 
+  const otherName = String(rec.otherName || rec['その他名称'] || rec['その他名'] || '').trim();
+  const otherAddress = String(rec.otherAddress || rec['その他住所'] || '').trim();
+  const otherPhone = String(rec.otherPhone || rec['その他電話番号'] || rec['その他TEL'] || '').trim();
+
   const group = {
     orderId: String(rec.orderId || '').trim(),
     timestamp: String(rec.timestamp || rec.shortDate || '').trim(),
@@ -5922,6 +5942,9 @@ function normalizeSheetHistoryRecord_(rawRec) {
     directName: String(rec.directName || '').trim(),
     directAddress: String(rec.directAddress || '').trim(),
     directPhone: String(rec.directPhone || '').trim(),
+    otherName,
+    otherAddress,
+    otherPhone,
     deliveryDate: String(rec.deliveryDate || '').trim(),
     deliveryTime: String(rec.deliveryTime || '').trim(),
     destination: String(rec.destination || '').trim(),
@@ -5948,6 +5971,9 @@ function normalizeSheetHistoryRecord_(rawRec) {
     group.directName,
     group.directAddress,
     group.directPhone,
+    group.otherName,
+    group.otherAddress,
+    group.otherPhone,
     group.deliveryDate,
     group.deliveryTime,
     group.destination,
@@ -6063,12 +6089,37 @@ function applyOrderGroupToForm_(grp, { closeModal = true } = {}) {
     if (typeof directPhoneInput !== 'undefined') setField(directPhoneInput, grp.directPhone);
   }
 
+  if (grp.otherName || grp.otherAddress || grp.otherPhone) {
+    if (typeof destinationSelect !== 'undefined' && destinationSelect) {
+      const currentDest = String(destinationSelect.value || '').trim();
+      if (!currentDest || currentDest === '貴社' || currentDest === 'その他') {
+        destinationSelect.value = 'その他';
+        flashAutoField(destinationSelect);
+      }
+      if (typeof syncDirectDeliveryVisibility === 'function') {
+        syncDirectDeliveryVisibility({ clearWhenHidden: false });
+      }
+    }
+    if (typeof otherNameInput !== 'undefined') setField(otherNameInput, grp.otherName);
+    if (typeof otherAddressInput !== 'undefined') setField(otherAddressInput, grp.otherAddress);
+    if (typeof otherPhoneInput !== 'undefined') setField(otherPhoneInput, grp.otherPhone);
+  }
+
   if (typeof renderCustomerHistoryLookup === 'function') {
     renderCustomerHistoryLookup();
   }
 
   if (Array.isArray(grp.items) && grp.items.length > 0 && typeof applyBatchHistoryRecords === 'function') {
-    applyBatchHistoryRecords(grp.items);
+    const mappedItems = grp.items.map((it) => ({
+      ...it,
+      detail: it.detail || '',
+      gloss: it.gloss || '',
+      color: it.color || '',
+      size: it.size || '',
+      unit: it.unit || '缶',
+      remark: it.remark || it.note || ''
+    }));
+    applyBatchHistoryRecords(mappedItems);
   }
 
   if (closeModal && typeof closeAllHistoryModal_ === 'function') {
@@ -6123,6 +6174,9 @@ function buildSheetHistoryCardEl_(grp, keywords) {
   if (grp.directName) subParts.push(`直送先: ${grp.directName}`);
   if (grp.directAddress) subParts.push(`直送住所: ${grp.directAddress}`);
   if (grp.directPhone) subParts.push(`直送TEL: ${grp.directPhone}`);
+  if (grp.otherName) subParts.push(`その他: ${grp.otherName}`);
+  if (grp.otherAddress) subParts.push(`その他住所: ${grp.otherAddress}`);
+  if (grp.otherPhone) subParts.push(`その他TEL: ${grp.otherPhone}`);
   if (grp.orderSource) subParts.push(`発注先: ${grp.orderSource}`);
 
   const subEl = document.createElement('div');
@@ -6256,7 +6310,8 @@ async function refreshAllHistoryFromSheet_({ force = false } = {}) {
     renderSheetHistoryResults_(filtered, keywords, { totalScanned: rows.length });
   } catch (err) {
     if (seq !== allHistoryFetchSeq_) return;
-    allHistoryListEl.innerHTML = `<div class="history-modal-empty">履歴の取得に失敗しました: ${String(err && err.message ? err.message : err)}</div>`;
+    const errMsg = escapeHtml(String(err && err.message ? err.message : err));
+    allHistoryListEl.innerHTML = `<div class="history-modal-empty">履歴の取得に失敗しました: ${errMsg}</div>`;
   }
 }
 
