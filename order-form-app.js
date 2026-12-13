@@ -4,6 +4,9 @@ const draftOrdersListEl = document.getElementById('draftOrdersList');
 const clearDraftOrdersBtn = document.getElementById('clearDraftOrdersBtn');
 
 let activeDraftId = '';
+let bottomMemoRafId_ = 0;
+let lastAppliedThumbBottom_ = '';
+let lastAppliedBottomSpace_ = '';
 
 const toastContainer = document.getElementById('toastContainer');
 const reloadCatalogBtn = document.getElementById('reloadCatalogBtn');
@@ -5843,9 +5846,6 @@ renderDraftOrders();
  * ========================================================= */
 let cachedAllOrderGroups_ = null;
 let allHistorySearchTimer_ = null;
-let bottomMemoRafId_ = 0;
-let lastAppliedThumbBottom_ = '';
-let lastAppliedBottomSpace_ = '';
 
 function invalidateAllOrderGroupsCache_() {
   cachedAllOrderGroups_ = null;
