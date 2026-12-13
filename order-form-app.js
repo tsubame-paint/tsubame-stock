@@ -5896,7 +5896,8 @@ const allHistoryListEl = document.getElementById('allHistoryList');
 const allHistoryCloseBtnEl = document.getElementById('allHistoryCloseBtn');
 const reloadAllHistoryBtnEl = document.getElementById('reloadAllHistoryBtn');
 
-const ALL_HISTORY_SHEET_LIMIT_ = 300;
+const ALL_HISTORY_SHEET_FETCH_LIMIT_ = 5000; // 検索対象として読み込む全件側の上限（必要に応じて調整）
+const ALL_HISTORY_DISPLAY_LIMIT_ = 300;    // 一覧表示する件数上限
 let allHistorySheetCache_ = null;
 let allHistorySheetCacheQuery_ = null;
 let allHistoryFetchSeq_ = 0;
@@ -5997,7 +5998,7 @@ async function fetchOrderHistoryFromSheet_({ query = '', force = false } = {}) {
 
   const url = new URL(endpoint);
   url.searchParams.set('action', 'historyList');
-  url.searchParams.set('limit', String(ALL_HISTORY_SHEET_LIMIT_));
+  url.searchParams.set('limit', String(ALL_HISTORY_SHEET_FETCH_LIMIT_));
   if (cleanQuery) {
     url.searchParams.set('q', cleanQuery);
   }
@@ -6261,7 +6262,7 @@ function buildSheetHistoryCardEl_(grp, keywords) {
 
 function renderSheetHistoryResults_(groups, keywords, { totalScanned = 0 } = {}) {
   if (!allHistoryListEl) return;
-  const shown = groups.slice(0, 60);
+  const shown = groups.slice(0, ALL_HISTORY_DISPLAY_LIMIT_);
 
   if (allHistoryCountEl) {
     allHistoryCountEl.textContent = `${shown.length}件表示（該当${groups.length} / 読込${totalScanned}件）`;
