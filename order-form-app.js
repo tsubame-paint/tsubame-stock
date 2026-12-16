@@ -1173,38 +1173,36 @@ function renderSavedDirectPresetSelect() {
   });
 }
 
+function applyOtherPresetItem_(item) {
+  if (!item) return;
+  if (destinationSelect && getDestinationMode_(destinationSelect.value) !== 'other') {
+    destinationSelect.value = 'その他';
+    syncDirectDeliveryVisibility({ clearWhenHidden: false });
+  }
+  if (otherNameInput && item.name) {
+    otherNameInput.value = item.name;
+    flashAutoField(otherNameInput);
+  }
+  if (otherAddressInput && item.address) {
+    otherAddressInput.value = item.address;
+    flashAutoField(otherAddressInput);
+  }
+  if (otherPhoneInput && item.phone) {
+    otherPhoneInput.value = item.phone;
+    flashAutoField(otherPhoneInput);
+  }
+  setStatus('端末のその他履歴を呼び出しました', 'success');
+}
+
 if (savedOtherPresetSelect) {
   savedOtherPresetSelect.addEventListener('change', () => {
     const rawVal = savedOtherPresetSelect.value;
     if (rawVal === '') return;
     const idx = Number(rawVal);
     const activeUser = userNameInput ? userNameInput.value.trim() : '';
-    const targetUserNorm = normalizeText(resolveCanonicalUserName(activeUser));
-    const allRecords = getOtherRecordsForUser_(activeUser);
-    const userScoped = targetUserNorm
-      ? allRecords.filter((r) => normalizeText(resolveCanonicalUserName(r.userName)) === targetUserNorm)
-      : allRecords;
-    const list = userScoped.length > 0 ? userScoped : allRecords;
+    const list = getOtherRecordsForUser_(activeUser);
     if (Number.isNaN(idx) || !list[idx]) return;
-    const item = list[idx];
-
-    if (destinationSelect && destinationSelect.value.trim() !== 'その他') {
-      destinationSelect.value = 'その他';
-      syncDirectDeliveryVisibility({ clearWhenHidden: false });
-    }
-    if (otherNameInput && item.name) {
-      otherNameInput.value = item.name;
-      flashAutoField(otherNameInput);
-    }
-    if (otherAddressInput && item.address) {
-      otherAddressInput.value = item.address;
-      flashAutoField(otherAddressInput);
-    }
-    if (otherPhoneInput && item.phone) {
-      otherPhoneInput.value = item.phone;
-      flashAutoField(otherPhoneInput);
-    }
-    setStatus('端末のその他履歴を呼び出しました', 'success');
+    applyOtherPresetItem_(list[idx]);
   });
 }
 
@@ -1233,6 +1231,43 @@ function getDirectColumnCandidates(columnName) {
   return out;
 }
 
+function getSavedOtherHistory_() {
+  try {
+    const raw = localStorage.getItem(`${STORAGE_KEY_DIRECT_HISTORY}_other_v1`);
+    const list = raw ? JSON.parse(raw) : [];
+    return Array.isArray(list) ? list : [];
+  } catch (e) {
+    return [];
+  }
+}
+
+function saveOtherHistoryEntry_(entry = {}) {
+  const name = String(entry.name || (otherNameInput && otherNameInput.value) || '').trim();
+  const address = String(entry.address || (otherAddressInput && otherAddressInput.value) || '').trim();
+  const phone = String(entry.phone || (otherPhoneInput && otherPhoneInput.value) || '').trim();
+  if (!name && !address && !phone) return;
+
+  const rawUser = String(entry.userName || (userNameInput && userNameInput.value) || '').trim();
+  const userName = resolveCanonicalUserName(rawUser) || rawUser;
+  const siteName = String(entry.siteName || (siteNameInput && siteNameInput.value) || '').trim();
+  const key = `${normalizeText(userName)}::${normalizeText(name)}::${normalizeText(address)}::${normalizeText(phone)}`;
+
+  const list = getSavedOtherHistory_().filter((item) => item && item.key !== key);
+  list.unshift({
+    key,
+    userName,
+    siteName,
+    name,
+    address,
+    phone,
+    updatedAt: new Date().toLocaleDateString('ja-JP', { month: 'numeric', day: 'numeric' })
+  });
+
+  try {
+    localStorage.setItem(`${STORAGE_KEY_DIRECT_HISTORY}_other_v1`, JSON.stringify(list.slice(0, 50)));
+  } catch (e) {}
+}
+
 function getOtherRecordsForUser_(userName = '') {
   const rawUser = String(userName || '').trim();
   const targetUser = normalizeText(resolveCanonicalUserName(rawUser) || rawUser);
@@ -1243,6 +1278,7 @@ function getOtherRecordsForUser_(userName = '') {
     if (!rec) return;
     const rawU = String(rec.userName || '').trim();
     const uName = resolveCanonicalUserName(rawU) || rawU;
+    const sName = String(rec.siteName || '').trim();
     const oName = String(rec.name || '').trim();
     const oAddr = String(rec.address || '').trim();
     const oPhone = String(rec.phone || '').trim();
@@ -1254,30 +1290,51 @@ function getOtherRecordsForUser_(userName = '') {
 
     records.push({
       userName: uName,
+      siteName: sName,
       name: oName,
       address: oAddr,
-      phone: oPhone
+      phone: oPhone,
+      updatedAt: String(rec.updatedAt || '').trim()
     });
   };
 
+  // 1. 端末内のその他控え（直近順）
+  getSavedOtherHistory_().forEach((item) => {
+    if (!item) return;
+    pushRecord({
+      userName: item.userName || '',
+      siteName: item.siteName || '',
+      name: item.name || '',
+      address: item.address || '',
+      phone: item.phone || '',
+      updatedAt: item.updatedAt || ''
+    });
+  });
+
+  // 2. 送信済み履歴
   getCombinedRecentOrders().forEach((entry) => {
     const p = entry && entry.payload;
     if (!p) return;
     pushRecord({
       userName: pickFirstNonEmpty_(p, ['ユーザー名', '得意先名', '顧客名']) || entry.userName || '',
+      siteName: pickFirstNonEmpty_(p, ['現場名']) || entry.siteName || '',
       name: pickFirstNonEmpty_(p, ['その他名称', 'その他名']),
       address: pickFirstNonEmpty_(p, ['その他住所']),
-      phone: pickFirstNonEmpty_(p, ['その他電話番号', 'その他TEL'])
+      phone: pickFirstNonEmpty_(p, ['その他電話番号', 'その他TEL']),
+      updatedAt: formatShortMonthDay(p['タイムスタンプ'] || p['送信日時'] || '') || entry.savedAt || ''
     });
   });
 
+  // 3. マスターの顧客注文データ
   (catalogState.customerOrders || []).forEach((row) => {
     if (!row) return;
     pushRecord({
       userName: pickFirstNonEmpty_(row, ['userName', 'ユーザー名', '得意先名', '顧客名']),
+      siteName: pickFirstNonEmpty_(row, ['siteName', '現場名']),
       name: pickFirstNonEmpty_(row, ['otherName', 'その他名称', 'その他名']),
       address: pickFirstNonEmpty_(row, ['otherAddress', 'その他住所']),
-      phone: pickFirstNonEmpty_(row, ['otherPhone', 'その他電話番号', 'その他TEL'])
+      phone: pickFirstNonEmpty_(row, ['otherPhone', 'その他電話番号', 'その他TEL']),
+      updatedAt: formatShortMonthDay(row.timestamp || row['タイムスタンプ'] || '')
     });
   });
 
@@ -1288,76 +1345,6 @@ function getOtherRecordsForUser_(userName = '') {
   return records.filter((rec) => {
     const recUserNorm = normalizeText(resolveCanonicalUserName(rec.userName) || rec.userName);
     return recUserNorm === targetUser;
-  });
-}
-
-function getOtherColumnCandidates_(columnName) {
-  const activeUser = userNameInput ? userNameInput.value.trim() : '';
-  const scopedRecords = getOtherRecordsForUser_(activeUser);
-  const fieldKeyMap = {
-    'その他名称': 'name',
-    'その他住所': 'address',
-    'その他電話番号': 'phone'
-  };
-  const key = fieldKeyMap[columnName];
-  if (!key) return [];
-
-  const out = [];
-  const seenNorm = new Set();
-  scopedRecords.forEach((rec) => {
-    const clean = String(rec[key] || '').trim();
-    if (!clean) return;
-    const normKey = normalizeText(clean);
-    if (seenNorm.has(normKey)) return;
-    seenNorm.add(normKey);
-    out.push(clean);
-  });
-
-  return out;
-}
-
-function renderSavedOtherPresetSelect() {
-  if (!savedOtherPresetSelect) return;
-  const activeUser = userNameInput ? userNameInput.value.trim() : '';
-  const canonicalUser = resolveCanonicalUserName(activeUser) || activeUser;
-  const targetUserNorm = normalizeText(canonicalUser);
-  const list = getOtherRecordsForUser_(activeUser);
-
-  savedOtherPresetSelect.innerHTML = targetUserNorm
-    ? `<option value="">-- ${escapeHtml(activeUser)} のその他履歴（${list.length}件） --</option>`
-    : '<option value="">-- その他履歴から呼出 --</option>';
-
-  const trimLabel = (txt, maxLen = 16) => {
-    const s = String(txt || '').trim();
-    if (!s) return '';
-    return s.length > maxLen ? `${s.slice(0, maxLen)}…` : s;
-  };
-
-  list.forEach((item, idx) => {
-    const opt = document.createElement('option');
-    opt.value = String(idx);
-    opt.dataset.otherName = item.name || '';
-    opt.dataset.otherAddress = item.address || '';
-    opt.dataset.otherPhone = item.phone || '';
-
-    const mainName = trimLabel(item.name || item.userName, 16);
-    const shortAddr = trimLabel(
-      String(item.address || '').replace(/^〒?\s*\d{3}-?\d{4}\s*/, ''),
-      14
-    );
-    const userPrefix = !targetUserNorm && item.userName ? `[${trimLabel(item.userName, 8)}] ` : '';
-    const compactText = [mainName, shortAddr].filter(Boolean).join(' / ');
-
-    opt.textContent = `${userPrefix}${compactText || 'その他履歴'}`;
-    opt.title = [
-      item.userName && `ユーザー: ${item.userName}`,
-      item.name && `その他名称: ${item.name}`,
-      item.address && `その他住所: ${item.address}`,
-      item.phone && `その他TEL: ${item.phone}`
-    ]
-      .filter(Boolean)
-      .join(' / ');
-    savedOtherPresetSelect.appendChild(opt);
   });
 }
 
@@ -5652,7 +5639,7 @@ function executeConfirmedPayloadFromPage_(result) {
       phone: payload['直送先電話番号']
     });
   } else if (destMode === 'other' && (payload['その他名称'] || payload['その他住所'] || payload['その他電話番号'])) {
-    saveDirectHistoryEntry({
+    saveOtherHistoryEntry_({
       userName: payload['ユーザー名'],
       siteName: payload['現場名'],
       name: payload['その他名称'],
@@ -5955,6 +5942,18 @@ if (savedDirectPresetSelect) {
   });
 }
 
+function syncDeliveryInputsWithActiveUser_() {
+  renderSavedDirectPresetSelect();
+  renderSavedOtherPresetSelect();
+
+  ['directName', 'directAddress', 'directPhone', 'otherName', 'otherAddress', 'otherPhone'].forEach((key) => {
+    const ctrl = dropdownControllers.get(key);
+    if (ctrl && typeof ctrl.refresh === 'function') {
+      ctrl.refresh();
+    }
+  });
+}
+
 userNameInput.addEventListener('change', () => {
   const raw = userNameInput.value.trim();
   const canonical = resolveCanonicalUserName(raw);
@@ -5962,6 +5961,11 @@ userNameInput.addEventListener('change', () => {
     userNameInput.value = canonical;
   }
   applyCustomerHistoryAutofill();
+  syncDeliveryInputsWithActiveUser_();
+});
+
+userNameInput.addEventListener('input', () => {
+  syncDeliveryInputsWithActiveUser_();
 });
 contactPersonInput.addEventListener('change', applyContactAutofill);
 siteNameInput.addEventListener('change', applyAddressBySiteAutofill);
