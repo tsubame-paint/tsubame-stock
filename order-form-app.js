@@ -658,11 +658,12 @@ async function sendPayloadToGas(gasUrl, payload, { timeoutMs = GAS_SEND_TIMEOUT_
     throw new Error('オフライン状態のため送信できません');
   }
 
+  const effectiveTimeoutMs = Math.max(Number(timeoutMs) || 0, 20000);
   const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
   const timerId = controller
     ? setTimeout(
-        () => controller.abort(new Error(`送信がタイムアウトしました（${Math.round(timeoutMs / 1000)}秒）`)),
-        timeoutMs
+        () => controller.abort(new Error(`送信がタイムアウトしました（${Math.round(effectiveTimeoutMs / 1000)}秒）`)),
+        effectiveTimeoutMs
       )
     : null;
 
@@ -680,7 +681,7 @@ async function sendPayloadToGas(gasUrl, payload, { timeoutMs = GAS_SEND_TIMEOUT_
     };
   } catch (err) {
     if (err && err.name === 'AbortError') {
-      throw new Error(`送信がタイムアウトしました（${Math.round(timeoutMs / 1000)}秒）`);
+      throw new Error(`送信がタイムアウトしました（${Math.round(effectiveTimeoutMs / 1000)}秒）`);
     }
     throw err;
   } finally {
@@ -697,7 +698,6 @@ async function retrySingleQueueItem(orderId) {
   const target = getPendingQueue().find((item) => item.orderId === orderId);
   if (!target || !target.payload) return;
 
-  upsertPendingQueueItem(target.payload, 'sending', '');
   setStatus(`キュー再送中（${target.payload['ユーザー名'] || ''} ${target.payload['品名1'] || ''}）...`, 'sending');
 
   try {
@@ -768,7 +768,6 @@ async function retryAllPendingQueue() {
         orderId: activeOrderId
       };
 
-      upsertPendingQueueItem(payload, 'sending', '', { render: false });
       try {
         await sendPayloadToGas(gasUrl, payload);
         removePendingQueueItem(activeOrderId, { render: false });
@@ -5352,7 +5351,6 @@ function executeConfirmedPayloadFromPage_(result) {
   }
 
   saveBackupPayload(payload, asDraft ? 'before-draft-submit' : 'before-submit');
-  upsertPendingQueueItem(payload, 'sending', '');
   setStatus(
     asDraft
       ? `バックグラウンドで仮作成送信中（ID: ${targetOrderId}）`
@@ -6045,15 +6043,9 @@ function applyOrderGroupToForm_(grp, { closeModal = true } = {}) {
     flashAutoField(el);
   };
 
-  const dateEl = typeof deliveryDateInput !== 'undefined'
-    ? deliveryDateInput
-    : document.getElementById('deliveryDate');
-  const timeEl = typeof deliveryTimeSelect !== 'undefined'
-    ? deliveryTimeSelect
-    : document.getElementById('deliveryTime');
-  const noteEl = typeof etcNoteInput !== 'undefined'
-    ? etcNoteInput
-    : document.getElementById('etcNote');
+  const dateEl = document.getElementById('deliveryDate');
+  const timeEl = document.getElementById('deliveryTime');
+  const noteEl = document.getElementById('etcNote');
 
   if (typeof userNameInput !== 'undefined') setField(userNameInput, grp.userName);
   if (typeof contactPersonInput !== 'undefined') setField(contactPersonInput, grp.contactPerson);
