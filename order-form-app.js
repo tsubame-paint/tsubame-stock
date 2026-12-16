@@ -4930,6 +4930,14 @@ function clearBasicFields({ keepIssuer = true, keepCustomer = false } = {}) {
     issuerInput.value = '';
   }
 
+  const deliveryDateEl = document.getElementById('deliveryDate');
+  const deliveryTimeEl = document.getElementById('deliveryTime');
+  const etcNoteEl = document.getElementById('etcNote');
+  const stockCheckEl =
+    typeof stockCheckSelect !== 'undefined' && stockCheckSelect
+      ? stockCheckSelect
+      : document.getElementById('stockCheck') || document.querySelector('[name="在庫確認"]');
+
   if (!keepCustomer) {
     if (userNameInput) userNameInput.value = '';
     if (contactPersonInput) contactPersonInput.value = '';
@@ -4945,23 +4953,16 @@ function clearBasicFields({ keepIssuer = true, keepCustomer = false } = {}) {
     if (destinationSelect) destinationSelect.value = '貴社';
     if (deliveryRequestSelect) deliveryRequestSelect.value = '';
     if (orderSourceInput) orderSourceInput.value = '';
+    if (deliveryDateEl) deliveryDateEl.value = '';
+    if (deliveryTimeEl) deliveryTimeEl.value = '';
+    if (etcNoteEl) etcNoteEl.value = '';
     syncDirectDeliveryVisibility({ clearWhenHidden: true });
   } else {
-    if (deliveryRequestSelect) deliveryRequestSelect.value = '';
-    if (orderSourceInput) orderSourceInput.value = '';
+    // 「同じ顧客で次へ」の場合は基本情報（顧客・現場・納期・届け先・備考など）を維持し、
+    // 届け先に応じた専用欄の表示状態だけ整合させる
     syncDirectDeliveryVisibility({ clearWhenHidden: false });
   }
 
-  const deliveryDateEl = document.getElementById('deliveryDate');
-  const deliveryTimeEl = document.getElementById('deliveryTime');
-  const etcNoteEl = document.getElementById('etcNote');
-  if (deliveryDateEl) deliveryDateEl.value = '';
-  if (deliveryTimeEl) deliveryTimeEl.value = '';
-  if (!keepCustomer && etcNoteEl) etcNoteEl.value = '';
-  const stockCheckEl =
-    typeof stockCheckSelect !== 'undefined' && stockCheckSelect
-      ? stockCheckSelect
-      : document.getElementById('stockCheck') || document.querySelector('[name="在庫確認"]');
   if (stockCheckEl && !keepCustomer) {
     stockCheckEl.value = '';
     if (typeof syncStockCheckButtons === 'function') {
@@ -4970,15 +4971,76 @@ function clearBasicFields({ keepIssuer = true, keepCustomer = false } = {}) {
   }
 }
 
-function resetFormAfterSubmit({ keepCustomer = false } = {}) {
+function resetFormAfterSubmit({ keepCustomer = false, preservedPayload = null } = {}) {
   const shouldKeepCustomer = Boolean(keepCustomer);
+
+  // 万が一、復帰直前に値が欠けている項目があれば payload から補完する
+  if (shouldKeepCustomer && preservedPayload && typeof preservedPayload === 'object') {
+    if (userNameInput && !userNameInput.value.trim() && preservedPayload['ユーザー名']) {
+      userNameInput.value = preservedPayload['ユーザー名'];
+    }
+    if (contactPersonInput && !contactPersonInput.value.trim() && preservedPayload['担当者']) {
+      contactPersonInput.value = preservedPayload['担当者'];
+    }
+    if (phoneInput && !phoneInput.value.trim() && preservedPayload['電話番号']) {
+      phoneInput.value = preservedPayload['電話番号'];
+    }
+    if (siteNameInput && !siteNameInput.value.trim() && preservedPayload['現場名']) {
+      siteNameInput.value = preservedPayload['現場名'];
+    }
+    if (siteAddressInput && !siteAddressInput.value.trim() && preservedPayload['現場住所']) {
+      siteAddressInput.value = preservedPayload['現場住所'];
+    }
+    if (destinationSelect && preservedPayload['届け先']) {
+      destinationSelect.value = preservedPayload['届け先'];
+    }
+    if (deliveryRequestSelect && preservedPayload['配達依頼']) {
+      setDeliveryRequestSelectValue(preservedPayload['配達依頼']);
+    }
+    if (orderSourceInput && !orderSourceInput.value.trim() && preservedPayload['発注先']) {
+      orderSourceInput.value = preservedPayload['発注先'];
+    }
+    const deliveryDateEl = document.getElementById('deliveryDate');
+    const deliveryTimeEl = document.getElementById('deliveryTime');
+    const etcNoteEl = document.getElementById('etcNote');
+    if (deliveryDateEl && !deliveryDateEl.value && preservedPayload['希望納期']) {
+      deliveryDateEl.value = String(preservedPayload['希望納期']).replace(/\//g, '-');
+    }
+    if (deliveryTimeEl && !deliveryTimeEl.value && preservedPayload['納期時間帯']) {
+      deliveryTimeEl.value = preservedPayload['納期時間帯'];
+    }
+    if (etcNoteEl && !etcNoteEl.value && preservedPayload['etc.']) {
+      etcNoteEl.value = preservedPayload['etc.'];
+    }
+    if (directNameInput && !directNameInput.value.trim()) {
+      directNameInput.value = preservedPayload['直送先名称'] || preservedPayload['直送先名'] || '';
+    }
+    if (directAddressInput && !directAddressInput.value.trim()) {
+      directAddressInput.value = preservedPayload['直送住所'] || preservedPayload['直送先住所'] || '';
+    }
+    if (directPhoneInput && !directPhoneInput.value.trim()) {
+      directPhoneInput.value = preservedPayload['直送先電話番号'] || preservedPayload['直送電話番号'] || '';
+    }
+    if (otherNameInput && !otherNameInput.value.trim()) {
+      otherNameInput.value = preservedPayload['その他名称'] || '';
+    }
+    if (otherAddressInput && !otherAddressInput.value.trim()) {
+      otherAddressInput.value = preservedPayload['その他住所'] || '';
+    }
+    if (otherPhoneInput && !otherPhoneInput.value.trim()) {
+      otherPhoneInput.value = preservedPayload['その他電話番号'] || '';
+    }
+  }
+
   clearBasicFields({ keepIssuer: true, keepCustomer: shouldKeepCustomer });
   resetAllItemsToSingleRow();
   setEditMode('');
+
   if (shouldKeepCustomer) {
     refreshGlobalSuggestions();
     renderCustomerHistoryLookup();
   }
+
   if (keepLineMemoOnSubmitCheck && !keepLineMemoOnSubmitCheck.checked && lineMemoAreaEl) {
     lineMemoAreaEl.value = '';
     saveLineMemoState();
@@ -5331,7 +5393,7 @@ function executeConfirmedPayloadFromPage_(result) {
     });
   }
 
-  resetFormAfterSubmit({ keepCustomer });
+  resetFormAfterSubmit({ keepCustomer, preservedPayload: payload });
   const draftIdToRemove = String(
     (result && result.sourceDraftId) ||
     (payload && payload.draftId) ||
