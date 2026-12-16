@@ -760,7 +760,8 @@ textarea {
   max-width: 100%;
 }
 
-#savedDirectPresetSelect {
+#savedDirectPresetSelect,
+#savedOtherPresetSelect {
   flex: 1 1 220px;
   width: 100%;
   min-width: 0;
@@ -771,7 +772,6 @@ textarea {
 }
 
 @media (max-width: 640px) {
-  /* 既存の記述はそのまま */
   .direct-delivery-box {
     padding: 9px 10px;
   }
@@ -782,7 +782,8 @@ textarea {
     align-items: center;
     gap: 6px;
   }
-  #savedDirectPresetSelect {
+  #savedDirectPresetSelect,
+  #savedOtherPresetSelect {
     flex: 1 1 auto;
     width: auto;
     min-width: 0;
@@ -793,7 +794,8 @@ textarea {
     font-size: 12px;
     line-height: 1.2;
   }
-  #copyFromSiteBtn {
+  #copyFromSiteBtn,
+  #copyFromSiteToOtherBtn {
     flex: 0 0 auto;
     width: auto;
     height: 30px;
