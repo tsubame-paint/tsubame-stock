@@ -4972,10 +4972,12 @@ function clearBasicFields({ keepIssuer = true, keepCustomer = false } = {}) {
 }
 
 function resetFormAfterSubmit({ keepCustomer = false } = {}) {
-  clearBasicFields({ keepIssuer: true, keepCustomer });
+  const shouldKeepCustomer = Boolean(keepCustomer);
+  clearBasicFields({ keepIssuer: true, keepCustomer: shouldKeepCustomer });
   resetAllItemsToSingleRow();
   setEditMode('');
-  if (keepCustomer) {
+  if (shouldKeepCustomer) {
+    refreshGlobalSuggestions();
     renderCustomerHistoryLookup();
   }
   if (keepLineMemoOnSubmitCheck && !keepLineMemoOnSubmitCheck.checked && lineMemoAreaEl) {
@@ -5425,6 +5427,8 @@ function consumeConfirmPageResultIfAny_() {
     const result = JSON.parse(raw);
     if (!result || !result.action) return;
 
+    const keepCustomerFlag = Boolean(result.keepCustomer);
+
     if (result.action === 'save_draft' && result.payload) {
       const targetDraftId = String(result.draftId || result.payload.draftId || activeDraftId || '').trim();
       const draftPayload = normalizePayloadForConfirm_(result.payload, {
@@ -5434,7 +5438,7 @@ function consumeConfirmPageResultIfAny_() {
       const savedDraftId = upsertDraftOrder(draftPayload, targetDraftId);
       try { localStorage.removeItem(STORAGE_KEY_CONFIRM_SESSION); } catch (e) {}
       clearBackupPayload();
-      resetFormAfterSubmit({ keepCustomer: Boolean(result.keepCustomer) });
+      resetFormAfterSubmit({ keepCustomer: keepCustomerFlag });
       activeDraftId = '';
       renderDraftOrders();
       setStatus(`仮作成として端末に保存しました（シート未送信・ID: ${savedDraftId}）`, 'info');
@@ -5446,6 +5450,7 @@ function consumeConfirmPageResultIfAny_() {
       const targetDraftId = String(result.sourceDraftId || result.payload.draftId || activeDraftId || '').trim();
       const normalizedResult = {
         ...result,
+        keepCustomer: keepCustomerFlag,
         sourceDraftId: targetDraftId,
         payload: normalizePayloadForConfirm_(result.payload, {
           isDraft: Boolean(result.asDraft),
@@ -5476,7 +5481,10 @@ function consumeConfirmPageResultIfAny_() {
       }
       setStatus('確認画面から戻りました。内容を修正できます。', 'info');
     }
-  } catch (e) {}
+  } catch (e) {
+    console.error('consumeConfirmPageResultIfAny_ failed:', e);
+    setStatus(`確認画面からの復帰処理でエラーが発生しました: ${e && e.message ? e.message : e}`, 'error');
+  }
 }
 
 orderForm.addEventListener('submit', (e) => {
