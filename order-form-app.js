@@ -1975,7 +1975,7 @@ function initZipAddressFeature() {
     });
   });
 
-  ['siteAddress', 'directAddress'].forEach((id) => {
+  ['siteAddress', 'directAddress', 'otherAddress'].forEach((id) => {
     const el = document.getElementById(id);
     if (!el) return;
     el.addEventListener('blur', () => {
