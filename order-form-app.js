@@ -1197,6 +1197,114 @@ function getDirectColumnCandidates(columnName) {
   return out;
 }
 
+function getOtherRecordsForUser_(userName = '') {
+  const rawUser = String(userName || '').trim();
+  const targetUser = normalizeText(resolveCanonicalUserName(rawUser) || rawUser);
+  const records = [];
+  const seen = new Set();
+
+  const pushRecord = (rec) => {
+    if (!rec) return;
+    const rawU = String(rec.userName || '').trim();
+    const uName = resolveCanonicalUserName(rawU) || rawU;
+    const oName = String(rec.name || '').trim();
+    const oAddr = String(rec.address || '').trim();
+    const oPhone = String(rec.phone || '').trim();
+    if (!oName && !oAddr && !oPhone) return;
+
+    const dedupKey = `${normalizeText(uName)}::${normalizeText(oName)}::${normalizeText(oAddr)}::${normalizeText(oPhone)}`;
+    if (seen.has(dedupKey)) return;
+    seen.add(dedupKey);
+
+    records.push({
+      userName: uName,
+      name: oName,
+      address: oAddr,
+      phone: oPhone
+    });
+  };
+
+  getCombinedRecentOrders().forEach((entry) => {
+    const p = entry && entry.payload;
+    if (!p) return;
+    pushRecord({
+      userName: pickFirstNonEmpty_(p, ['ユーザー名', '得意先名', '顧客名']) || entry.userName || '',
+      name: pickFirstNonEmpty_(p, ['その他名称', 'その他名']),
+      address: pickFirstNonEmpty_(p, ['その他住所']),
+      phone: pickFirstNonEmpty_(p, ['その他電話番号', 'その他TEL'])
+    });
+  });
+
+  (catalogState.customerOrders || []).forEach((row) => {
+    if (!row) return;
+    pushRecord({
+      userName: pickFirstNonEmpty_(row, ['userName', 'ユーザー名', '得意先名', '顧客名']),
+      name: pickFirstNonEmpty_(row, ['otherName', 'その他名称', 'その他名']),
+      address: pickFirstNonEmpty_(row, ['otherAddress', 'その他住所']),
+      phone: pickFirstNonEmpty_(row, ['otherPhone', 'その他電話番号', 'その他TEL'])
+    });
+  });
+
+  if (!targetUser) {
+    return records;
+  }
+
+  return records.filter((rec) => {
+    const recUserNorm = normalizeText(resolveCanonicalUserName(rec.userName) || rec.userName);
+    return recUserNorm === targetUser;
+  });
+}
+
+function getOtherColumnCandidates_(columnName) {
+  const activeUser = userNameInput ? userNameInput.value.trim() : '';
+  const scopedRecords = getOtherRecordsForUser_(activeUser);
+  const fieldKeyMap = {
+    'その他名称': 'name',
+    'その他住所': 'address',
+    'その他電話番号': 'phone'
+  };
+  const key = fieldKeyMap[columnName];
+  if (!key) return [];
+
+  const out = [];
+  const seenNorm = new Set();
+  scopedRecords.forEach((rec) => {
+    const clean = String(rec[key] || '').trim();
+    if (!clean) return;
+    const normKey = normalizeText(clean);
+    if (seenNorm.has(normKey)) return;
+    seenNorm.add(normKey);
+    out.push(clean);
+  });
+
+  return out;
+}
+
+function findMatchingOtherRecord_(userName, otherName, currentAddress = '') {
+  const cleanUser = String(userName || '').trim();
+  const cleanName = String(otherName || '').trim();
+  const normUser = normalizeText(resolveCanonicalUserName(cleanUser));
+  const normName = normalizeText(cleanName);
+  const normAddr = normalizeText(currentAddress);
+
+  if (!normName) return null;
+
+  const candidates = getOtherRecordsForUser_(cleanUser).filter((rec) => {
+    if (!rec || normalizeText(rec.name) !== normName) return false;
+    if (!normUser) return true;
+    return normalizeText(resolveCanonicalUserName(rec.userName)) === normUser;
+  });
+
+  if (candidates.length === 0) return null;
+
+  if (normAddr) {
+    const exactAddrMatch = candidates.find((rec) => normalizeText(rec.address) === normAddr);
+    if (exactAddrMatch) return exactAddrMatch;
+  }
+
+  return candidates[0];
+}
+
 function findMatchingDirectRecord_(userName, directName, currentAddress = '') {
   const cleanUser = String(userName || '').trim();
   const cleanName = String(directName || '').trim();
@@ -1984,6 +2092,29 @@ function initZipAddressFeature() {
         handleZipAddressAction_(el, null, { silentOnNoMatch: true });
       }
     });
+  });
+}
+
+const copyFromSiteToOtherBtn = document.getElementById('copyFromSiteToOtherBtn');
+if (copyFromSiteToOtherBtn) {
+  copyFromSiteToOtherBtn.addEventListener('click', () => {
+    if (destinationSelect && destinationSelect.value.trim() !== 'その他') {
+      destinationSelect.value = 'その他';
+      syncDirectDeliveryVisibility({ clearWhenHidden: false });
+    }
+    if (otherNameInput && siteNameInput && siteNameInput.value.trim()) {
+      otherNameInput.value = siteNameInput.value.trim();
+      flashAutoField(otherNameInput);
+    }
+    if (otherAddressInput && siteAddressInput && siteAddressInput.value.trim()) {
+      otherAddressInput.value = siteAddressInput.value.trim();
+      flashAutoField(otherAddressInput);
+    }
+    if (otherPhoneInput && phoneInput && phoneInput.value.trim()) {
+      otherPhoneInput.value = phoneInput.value.trim();
+      flashAutoField(otherPhoneInput);
+    }
+    setStatus('現場名・現場住所・電話番号をその他欄へ反映しました', 'success');
   });
 }
 
@@ -4051,6 +4182,92 @@ function refreshGlobalSuggestions() {
       sheetTitle: '直送先電話番号',
       sheetPlaceholder: '直送先電話番号で検索...',
       getItems: () => getDirectColumnCandidates('直送先電話番号').map((p) => ({ label: p, value: p }))
+    });
+  }
+
+  const otherNameSuggestEl = document.getElementById('otherNameSuggestList');
+  if (otherNameInput && otherNameSuggestEl) {
+    registerDropdown('otherName', {
+      inputEl: otherNameInput,
+      dropdownEl: otherNameSuggestEl,
+      maxItems: 25,
+      sheetTitle: 'その他名称',
+      sheetPlaceholder: 'その他名称で検索...',
+      getItems: () => getDirectColumnCandidates('直送先名称').map((n) => ({ label: n, value: n })),
+      onSelect: (item) => {
+        const chosen = String((item && (item.value !== undefined ? item.value : item.label)) || otherNameInput.value || '').trim();
+        otherNameInput.value = chosen;
+
+        const activeUser = userNameInput ? userNameInput.value.trim() : '';
+        const currentAddr = otherAddressInput ? otherAddressInput.value.trim() : '';
+        const historyMatch = findMatchingDirectRecord_(activeUser, chosen, currentAddr);
+
+        if (historyMatch) {
+          if (historyMatch.address && otherAddressInput) {
+            otherAddressInput.value = historyMatch.address;
+            flashAutoField(otherAddressInput);
+          }
+          if (historyMatch.phone && otherPhoneInput) {
+            otherPhoneInput.value = historyMatch.phone;
+            flashAutoField(otherPhoneInput);
+          }
+        }
+      }
+    });
+  }
+
+  const otherNameSuggestEl = document.getElementById('otherNameSuggestList');
+  if (otherNameInput && otherNameSuggestEl) {
+    registerDropdown('otherName', {
+      inputEl: otherNameInput,
+      dropdownEl: otherNameSuggestEl,
+      maxItems: 25,
+      sheetTitle: 'その他名称',
+      sheetPlaceholder: 'その他名称で検索...',
+      getItems: () => getOtherColumnCandidates_('その他名称').map((n) => ({ label: n, value: n })),
+      onSelect: (item) => {
+        const chosen = String((item && (item.value !== undefined ? item.value : item.label)) || otherNameInput.value || '').trim();
+        otherNameInput.value = chosen;
+
+        const activeUser = userNameInput ? userNameInput.value.trim() : '';
+        const currentAddr = otherAddressInput ? otherAddressInput.value.trim() : '';
+        const historyMatch = findMatchingOtherRecord_(activeUser, chosen, currentAddr);
+
+        if (historyMatch) {
+          if (historyMatch.address && otherAddressInput) {
+            otherAddressInput.value = historyMatch.address;
+            flashAutoField(otherAddressInput);
+          }
+          if (historyMatch.phone && otherPhoneInput) {
+            otherPhoneInput.value = historyMatch.phone;
+            flashAutoField(otherPhoneInput);
+          }
+        }
+      }
+    });
+  }
+
+  const otherAddressSuggestEl = document.getElementById('otherAddressSuggestList');
+  if (otherAddressInput && otherAddressSuggestEl) {
+    registerDropdown('otherAddress', {
+      inputEl: otherAddressInput,
+      dropdownEl: otherAddressSuggestEl,
+      maxItems: 25,
+      sheetTitle: 'その他住所',
+      sheetPlaceholder: 'その他住所・郵便番号で検索...',
+      getItems: () => getOtherColumnCandidates_('その他住所').map((a) => ({ label: a, value: a }))
+    });
+  }
+
+  const otherPhoneSuggestEl = document.getElementById('otherPhoneSuggestList');
+  if (otherPhoneInput && otherPhoneSuggestEl) {
+    registerDropdown('otherPhone', {
+      inputEl: otherPhoneInput,
+      dropdownEl: otherPhoneSuggestEl,
+      maxItems: 25,
+      sheetTitle: 'その他電話番号',
+      sheetPlaceholder: 'その他電話番号で検索...',
+      getItems: () => getOtherColumnCandidates_('その他電話番号').map((p) => ({ label: p, value: p }))
     });
   }
 }
