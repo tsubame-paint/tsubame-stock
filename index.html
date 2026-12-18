@@ -15,6 +15,8 @@
       --text: #1f2328;
       --muted: #57606a;
       --danger: #cf222e;
+      --warn-bg: #fff8c5;
+      --warn-border: #d4a72c;
     }
 
     * {
@@ -219,6 +221,39 @@
       background: #fafbfc;
     }
 
+    .location-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 6px;
+    }
+
+    .btn-restore-master-addr {
+      padding: 4px 10px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--primary);
+      background: var(--primary-soft);
+      border: 1px solid #9ec5e5;
+      border-radius: 6px;
+      cursor: pointer;
+      display: none;
+    }
+
+    .address-missing-alert {
+      display: none;
+      margin-top: 6px;
+      padding: 8px 10px;
+      border-radius: 6px;
+      background: var(--warn-bg);
+      border: 1px solid var(--warn-border);
+      color: #7d4e00;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
     .history-select {
       margin-bottom: 8px;
       font-size: 14px;
@@ -302,6 +337,12 @@
       font-size: 13px;
     }
 
+    .order-history-card.is-welcome {
+      background: #f4f9fd;
+      border-color: #c5dcf0;
+      color: var(--muted);
+    }
+
     .order-history-meta {
       font-size: 12px;
       font-weight: 700;
@@ -316,7 +357,18 @@
     }
 
     .order-history-items li {
-      margin-bottom: 2px;
+      margin-bottom: 4px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .history-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
     }
 
     .btn-apply-history {
@@ -334,6 +386,22 @@
 
     .btn-apply-history:hover {
       background: #d6e7f5;
+    }
+
+    .btn-add-single-item {
+      padding: 3px 8px;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--primary);
+      background: #fff;
+      border: 1px solid #9ec5e5;
+      border-radius: 999px;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .btn-add-single-item:hover {
+      background: var(--primary-soft);
     }
 
     .item-row {
@@ -391,6 +459,31 @@
 
     .btn-duplicate-bottom:hover {
       background: var(--primary-soft);
+    }
+
+    /* 色クイックチップ */
+    .color-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-top: 6px;
+    }
+
+    .color-chip {
+      padding: 3px 8px;
+      font-size: 11px;
+      font-weight: 600;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      cursor: pointer;
+    }
+
+    .color-chip:hover {
+      background: var(--primary-soft);
+      border-color: #9ec5e5;
+      color: var(--primary);
     }
 
     .gloss-tabs-wrap {
@@ -583,6 +676,24 @@
       white-space: pre-wrap;
     }
 
+    .receipt-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 10px;
+    }
+
+    .btn-copy-receipt {
+      padding: 8px 12px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--primary);
+      background: #fff;
+      border: 1px solid #9ec5e5;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
     .line-return-wrap {
       margin-top: 12px;
     }
@@ -657,6 +768,17 @@
       font-size: 14px;
     }
 
+    .confirm-summary-badge {
+      display: inline-block;
+      background: var(--primary-soft);
+      color: var(--primary);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 3px 10px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+
     .confirm-block {
       margin-bottom: 14px;
     }
@@ -728,7 +850,6 @@
           <button type="button" id="clearSavedBtn" class="btn btn-link-sm">前回入力を消去</button>
         </div>
 
-        <!-- 顧客ID（URL ?id=... または手入力で自動呼び出し） -->
         <div class="customer-id-box">
           <label for="customerId">お客様ID（専用URL・QRコードから自動入力）</label>
           <div class="customer-id-row">
@@ -766,13 +887,18 @@
           </div>
 
           <div class="location-box">
+            <div class="location-toolbar">
+              <span class="sub-label" style="margin:0;">履歴・登録住所</span>
+              <button type="button" id="restoreMasterAddrBtn" class="btn-restore-master-addr">貴社の登録住所を反映</button>
+            </div>
+
             <select id="locationHistorySelect" class="history-select" aria-label="過去の履歴から選択" style="display:none;">
               <option value="">過去の履歴から選ぶ...</option>
             </select>
 
             <div id="singleAddressWrap">
               <label id="singleAddressLabel" for="singleAddress" class="sub-label">貴社住所</label>
-              <input type="text" id="singleAddress" placeholder="例：埼玉県熊谷市〇〇 1-2-3" />
+              <input type="text" id="singleAddress" placeholder="例：埼玉県熊谷市〇〇 1-2-3（貴社）" />
             </div>
 
             <div id="otherAddressWrap" style="display:none;">
@@ -784,6 +910,10 @@
                 <label for="otherAddress" class="sub-label">住所</label>
                 <input type="text" id="otherAddress" placeholder="例：群馬県前橋市〇〇 1-2-3" />
               </div>
+            </div>
+
+            <div id="addressMissingAlert" class="address-missing-alert">
+              ※顧客マスタに住所が未登録のため、ご入力のうえ送信してください。
             </div>
 
             <div class="notice-bar">※送信した内容は区分ごとの履歴に保存され、次回から選べます。</div>
@@ -862,8 +992,9 @@
 
     const MAX_HISTORY_PER_TYPE = 15;
     const LOCATION_TYPES = ["貴社", "現場", "倉庫", "その他"];
-    const UNIT_OPTIONS = ["15kg", "16kg", "4kg", "3kg", "1缶", "1箱", "その他"];
+    const UNIT_OPTIONS = ["15kg", "16kg", "1缶", "4kg", "3kg", "1箱", "その他"];
     const GLOSS_OPTIONS = ["指定なし", "艶有", "7分艶", "5分艶", "3分艶", "艶消"];
+    const DEFAULT_COLOR_CHIPS = ["白", "N-90", "ND-172", "ND-104", "クールマルーン"];
 
     const form = document.getElementById("orderForm");
     const itemsContainer = document.getElementById("itemsContainer");
@@ -883,6 +1014,8 @@
 
     const locTabEls = document.querySelectorAll(".loc-tab");
     const locationHistorySelect = document.getElementById("locationHistorySelect");
+    const restoreMasterAddrBtn = document.getElementById("restoreMasterAddrBtn");
+    const addressMissingAlert = document.getElementById("addressMissingAlert");
     const singleAddressWrap = document.getElementById("singleAddressWrap");
     const singleAddressLabel = document.getElementById("singleAddressLabel");
     const singleAddressInput = document.getElementById("singleAddress");
@@ -896,14 +1029,11 @@
     const finalSendBtn = document.getElementById("finalSendBtn");
 
     let currentLocationType = "貴社";
-    let historyByType = {
-      "貴社": [],
-      "現場": [],
-      "倉庫": [],
-      "その他": []
-    };
+    let historyByType = { "貴社": [], "現場": [], "倉庫": [], "その他": [] };
+    let masterCustomerCache = null;
     let pendingPayload = null;
     let loadedHistoryOrders = [];
+    let recentColors = [...DEFAULT_COLOR_CHIPS];
     let verifiedCustomerId = "";
 
     function escapeHtml(str) {
@@ -924,6 +1054,14 @@
       customerIdStatus.textContent = text;
     }
 
+    function refreshAddressAlert() {
+      const hasMasterAddr = Boolean(masterCustomerCache && masterCustomerCache.address);
+      restoreMasterAddrBtn.style.display = (currentLocationType === "貴社" && hasMasterAddr) ? "inline-flex" : "none";
+
+      const isMissing = Boolean(verifiedCustomerId && currentLocationType === "貴社" && !hasMasterAddr && !singleAddressInput.value.trim());
+      addressMissingAlert.style.display = isMissing ? "block" : "none";
+    }
+
     function showBanner(type, message, receiptText = "", showLineReturn = false) {
       statusBanner.className = "status-banner " + (type === "success" ? "status-success" : "status-error");
       statusBanner.innerHTML = "";
@@ -937,6 +1075,23 @@
         pre.className = "receipt-box";
         pre.textContent = receiptText;
         statusBanner.appendChild(pre);
+
+        const actions = document.createElement("div");
+        actions.className = "receipt-actions";
+        const copyBtn = document.createElement("button");
+        copyBtn.type = "button";
+        copyBtn.className = "btn-copy-receipt";
+        copyBtn.textContent = "注文控えをコピー";
+        copyBtn.addEventListener("click", async () => {
+          try {
+            await navigator.clipboard.writeText(receiptText);
+            copyBtn.textContent = "コピーしました";
+          } catch (e) {
+            copyBtn.textContent = "コピーできませんでした";
+          }
+        });
+        actions.appendChild(copyBtn);
+        statusBanner.appendChild(actions);
       }
 
       if (type === "success" && showLineReturn && LINE_OFFICIAL_URL) {
@@ -997,13 +1152,22 @@
       if (applyLatestHistory && list.length > 0) {
         applyHistoryEntry(list[0]);
       }
+      refreshAddressAlert();
     }
+
+    restoreMasterAddrBtn.addEventListener("click", () => {
+      if (!masterCustomerCache || !masterCustomerCache.address) return;
+      updateLocationUI("貴社", false);
+      singleAddressInput.value = masterCustomerCache.address;
+      refreshAddressAlert();
+    });
+
+    singleAddressInput.addEventListener("input", refreshAddressAlert);
 
     function formatHistoryOptionText(entry) {
       if (typeof entry === "string") return entry;
       if (entry.type === "その他") {
-        const parts = [entry.description, entry.address].filter(Boolean);
-        return parts.join(" ／ ");
+        return [entry.description, entry.address].filter(Boolean).join(" ／ ");
       }
       return entry.address || "";
     }
@@ -1020,6 +1184,7 @@
       } else {
         singleAddressInput.value = entry.address || "";
       }
+      refreshAddressAlert();
     }
 
     function renderLocationHistorySelect(list) {
@@ -1028,7 +1193,6 @@
         locationHistorySelect.style.display = "none";
         return;
       }
-
       list.forEach((entry, idx) => {
         const opt = document.createElement("option");
         opt.value = String(idx);
@@ -1059,21 +1223,10 @@
         const combined = [description ? `説明：${description}` : "", address ? `住所：${address}` : ""]
           .filter(Boolean)
           .join(" ／ ");
-        return {
-          locationType: "その他",
-          description,
-          address,
-          formattedAddress: combined
-        };
+        return { locationType: "その他", description, address, formattedAddress: combined };
       }
-
       const address = singleAddressInput.value.trim();
-      return {
-        locationType: currentLocationType,
-        description: "",
-        address,
-        formattedAddress: address
-      };
+      return { locationType: currentLocationType, description: "", address, formattedAddress: address };
     }
 
     function mapUnitToFields(rawUnit) {
@@ -1083,6 +1236,41 @@
         return { unitSelect: u, unitCustom: "" };
       }
       return { unitSelect: "その他", unitCustom: u };
+    }
+
+    function rebuildAllColorChips() {
+      document.querySelectorAll(".item-row").forEach((row) => {
+        const chipsWrap = row.querySelector(".color-chips");
+        const colorEl = row.querySelector(".item-color");
+        if (!chipsWrap || !colorEl) return;
+        chipsWrap.innerHTML = "";
+        recentColors.slice(0, 8).forEach((col) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "color-chip";
+          btn.textContent = col;
+          btn.addEventListener("click", () => {
+            colorEl.value = col;
+            colorEl.focus();
+          });
+          chipsWrap.appendChild(btn);
+        });
+      });
+    }
+
+    function recordRecentColorsFromOrders(orders) {
+      const found = [];
+      (orders || []).forEach((ord) => {
+        (ord.items || []).forEach((it) => {
+          const c = String(it.color || "").trim();
+          if (c && !found.includes(c)) found.push(c);
+        });
+      });
+      DEFAULT_COLOR_CHIPS.forEach((c) => {
+        if (!found.includes(c)) found.push(c);
+      });
+      recentColors = found.slice(0, 8);
+      rebuildAllColorChips();
     }
 
     function createItemRow(initial = {}) {
@@ -1122,13 +1310,12 @@
           <div>
             <label class="sub-label">色・色番</label>
             <input type="text" class="item-color" value="${escapeHtml(initColor)}" placeholder="例：ND-172、白、N-90" />
+            <div class="color-chips" aria-label="よく使う色候補"></div>
           </div>
         </div>
         <div class="gloss-tabs-wrap">
           <span class="gloss-tabs-label">艶指定</span>
-          <div class="gloss-tabs" role="tablist" aria-label="艶指定">
-            ${glossTabsHtml}
-          </div>
+          <div class="gloss-tabs" role="tablist" aria-label="艶指定">${glossTabsHtml}</div>
         </div>
         <div class="item-bottom-grid">
           <div>
@@ -1166,17 +1353,10 @@
 
       let selectedGloss = initGloss;
 
-      qtyEl.addEventListener("focus", () => {
-        setTimeout(() => {
-          qtyEl.select();
-        }, 0);
-      });
-
+      qtyEl.addEventListener("focus", () => setTimeout(() => qtyEl.select(), 0));
       qtyEl.addEventListener("blur", () => {
         const val = parseInt(qtyEl.value, 10);
-        if (!Number.isFinite(val) || val < 1) {
-          qtyEl.value = "1";
-        }
+        if (!Number.isFinite(val) || val < 1) qtyEl.value = "1";
       });
 
       glossTabEls.forEach((tabBtn) => {
@@ -1198,14 +1378,12 @@
 
       minusBtn.addEventListener("click", () => {
         const current = parseInt(qtyEl.value, 10);
-        const next = Number.isFinite(current) && current > 1 ? current - 1 : 1;
-        qtyEl.value = String(next);
+        qtyEl.value = String(Number.isFinite(current) && current > 1 ? current - 1 : 1);
       });
 
       plusBtn.addEventListener("click", () => {
         const current = parseInt(qtyEl.value, 10);
-        const next = Number.isFinite(current) && current >= 1 ? current + 1 : 2;
-        qtyEl.value = String(next);
+        qtyEl.value = String(Number.isFinite(current) && current >= 1 ? current + 1 : 2);
       });
 
       dupBtn.addEventListener("click", () => {
@@ -1221,6 +1399,7 @@
         });
         row.insertAdjacentElement("afterend", copiedRow);
         refreshRowNumbers();
+        rebuildAllColorChips();
         copiedRow.scrollIntoView({ behavior: "smooth", block: "nearest" });
         copiedRow.querySelector(".item-name").focus({ preventScroll: true });
       });
@@ -1250,33 +1429,17 @@
         const qty = Number.isFinite(qtyRaw) && qtyRaw > 0 ? qtyRaw : 1;
         const unit = unitSelect === "その他" ? unitCustom : unitSelect;
 
-        return {
-          name,
-          color,
-          gloss: selectedGloss,
-          unit,
-          qty,
-          _raw: {
-            name,
-            color,
-            gloss: selectedGloss,
-            unitSelect,
-            unitCustom,
-            qty
-          }
-        };
+        return { name, color, gloss: selectedGloss, unit, qty, _raw: { name, color, gloss: selectedGloss, unitSelect, unitCustom, qty } };
       };
 
-      if (!initial.insertAfter) {
-        itemsContainer.appendChild(row);
-      }
+      if (!initial.insertAfter) itemsContainer.appendChild(row);
       refreshRowNumbers();
+      rebuildAllColorChips();
       return row;
     }
 
     function refreshRowNumbers() {
-      const rows = itemsContainer.querySelectorAll(".item-row");
-      rows.forEach((row, idx) => {
+      itemsContainer.querySelectorAll(".item-row").forEach((row, idx) => {
         const labelEl = row.querySelector(".row-label");
         if (labelEl) labelEl.textContent = `商品 ${idx + 1}`;
       });
@@ -1284,18 +1447,11 @@
 
     function collectItems() {
       const items = [];
-      const rows = itemsContainer.querySelectorAll(".item-row");
-      rows.forEach((row) => {
+      itemsContainer.querySelectorAll(".item-row").forEach((row) => {
         if (typeof row.getItemData === "function") {
           const item = row.getItemData();
           if (item.name || item.color || item.unit || item.gloss !== "指定なし") {
-            items.push({
-              name: item.name,
-              color: item.color,
-              gloss: item.gloss,
-              unit: item.unit,
-              qty: item.qty
-            });
+            items.push({ name: item.name, color: item.color, gloss: item.gloss, unit: item.unit, qty: item.qty });
           }
         }
       });
@@ -1319,6 +1475,28 @@
       const colorPart = item.color ? ` ／ 色：${item.color}` : "";
       const glossPart = item.gloss && item.gloss !== "指定なし" ? ` [${item.gloss}]` : "";
       return `${item.name}${colorPart}${glossPart} ／ ${item.unit} × ${item.qty}`;
+    }
+
+    function addSingleHistoryItemToRows(it) {
+      const mapped = mapUnitToFields(it.unit);
+      const currentItems = collectItems();
+      const firstRow = itemsContainer.firstElementChild;
+      const firstData = firstRow && typeof firstRow.getItemData === "function" ? firstRow.getItemData() : null;
+
+      if (currentItems.length === 0 && firstData && !firstData.name && !firstData.color && !firstData.unit) {
+        itemsContainer.innerHTML = "";
+      }
+
+      const newRow = createItemRow({
+        name: it.name || "",
+        color: it.color || "",
+        gloss: GLOSS_OPTIONS.includes(it.gloss) ? it.gloss : "指定なし",
+        unitSelect: mapped.unitSelect,
+        unitCustom: mapped.unitCustom,
+        qty: Number.isFinite(Number(it.qty)) && Number(it.qty) > 0 ? Number(it.qty) : 1
+      });
+      showBanner("success", `「${it.name || "商品"}」を注文行に追加しました。`);
+      newRow.scrollIntoView({ behavior: "smooth", block: "nearest" });
     }
 
     function applyHistoryOrderToRows(orderRecord) {
@@ -1348,6 +1526,7 @@
         }
       }
 
+      refreshAddressAlert();
       showBanner("success", "過去の注文内容を商品行に反映しました。数量や色・艶をご確認ください。");
       itemsContainer.scrollIntoView({ behavior: "smooth", block: "nearest" });
     }
@@ -1355,40 +1534,28 @@
     function orderMatchesKeyword(ord, rawKeyword) {
       const kw = String(rawKeyword || "").trim().toLowerCase();
       if (!kw) return true;
-
-      const itemTexts = (ord.items || []).map((it) =>
-        [it.name, it.color, it.gloss, it.unit, it.qty].filter(Boolean).join(" ")
-      );
-
-      const haystack = [
-        ord.submittedAt,
-        ord.locationType,
-        ord.address,
-        ord.notes,
-        ...itemTexts
-      ]
-        .filter(Boolean)
-        .join(" ")
-        .toLowerCase();
-
+      const itemTexts = (ord.items || []).map((it) => [it.name, it.color, it.gloss, it.unit, it.qty].filter(Boolean).join(" "));
+      const haystack = [ord.submittedAt, ord.locationType, ord.address, ord.notes, ...itemTexts].filter(Boolean).join(" ").toLowerCase();
       return haystack.includes(kw);
     }
 
     function refreshFilteredOrderHistory() {
       const kw = orderHistoryKeyword ? orderHistoryKeyword.value : "";
       const filtered = loadedHistoryOrders.filter((ord) => orderMatchesKeyword(ord, kw));
-      renderOrderHistoryCards(filtered, Boolean(kw.trim()));
+      renderOrderHistoryCards(filtered, Boolean(kw.trim()), false);
     }
 
-    function renderOrderHistoryCards(orders, isFiltered = false) {
+    function renderOrderHistoryCards(orders, isFiltered = false, isAutoInitial = false) {
       orderHistoryResult.innerHTML = "";
 
       if (!Array.isArray(orders) || orders.length === 0) {
         const emptyDiv = document.createElement("div");
-        emptyDiv.className = "order-history-card";
+        emptyDiv.className = "order-history-card" + (!isFiltered && isAutoInitial ? " is-welcome" : "");
         emptyDiv.textContent = isFiltered
           ? "キーワードに一致する過去の注文履歴がありません。"
-          : "一致する過去の注文履歴が見つかりませんでした。";
+          : isAutoInitial
+            ? "初回ご利用ありがとうございます。ご注文後、次回からこちらから再注文できます。"
+            : "一致する過去の注文履歴が見つかりませんでした。";
         orderHistoryResult.appendChild(emptyDiv);
         return;
       }
@@ -1397,9 +1564,7 @@
         const card = document.createElement("div");
         card.className = "order-history-card";
 
-        const dateLabel = ord.submittedAt
-          ? String(ord.submittedAt).replace("T", " ").slice(0, 16)
-          : "日時不明";
+        const dateLabel = ord.submittedAt ? String(ord.submittedAt).replace("T", " ").slice(0, 16) : "日時不明";
         const locLabel = ord.address ? ` ／ 納品：${ord.address}` : "";
 
         const metaDiv = document.createElement("div");
@@ -1411,27 +1576,38 @@
         ul.className = "order-history-items";
         (ord.items || []).forEach((it) => {
           const li = document.createElement("li");
-          li.textContent = formatItemLabel(it);
+          const span = document.createElement("span");
+          span.textContent = formatItemLabel(it);
+          li.appendChild(span);
+
+          const addBtn = document.createElement("button");
+          addBtn.type = "button";
+          addBtn.className = "btn-add-single-item";
+          addBtn.textContent = "＋ この1品を追加";
+          addBtn.addEventListener("click", () => addSingleHistoryItemToRows(it));
+          li.appendChild(addBtn);
+
           ul.appendChild(li);
         });
         card.appendChild(ul);
 
+        const actions = document.createElement("div");
+        actions.className = "history-actions";
         const applyBtn = document.createElement("button");
         applyBtn.type = "button";
         applyBtn.className = "btn-apply-history";
-        applyBtn.textContent = "この注文内容を行に反映";
+        applyBtn.textContent = "この注文を丸ごと反映";
         applyBtn.addEventListener("click", () => applyHistoryOrderToRows(ord));
-        card.appendChild(applyBtn);
+        actions.appendChild(applyBtn);
+        card.appendChild(actions);
 
         orderHistoryResult.appendChild(card);
       });
     }
 
-    orderHistoryKeyword.addEventListener("input", () => {
-      refreshFilteredOrderHistory();
-    });
+    orderHistoryKeyword.addEventListener("input", refreshFilteredOrderHistory);
 
-    async function searchOrderHistory(company, telDigits) {
+    async function searchOrderHistory(company, telDigits, isAutoInitial = false) {
       if (!company || !telDigits || !GAS_ENDPOINT_URL) return;
 
       fetchOrderHistoryBtn.disabled = true;
@@ -1449,16 +1625,14 @@
 
         const res = await fetch(url.toString(), { method: "GET" });
         const data = await res.json();
-
-        if (!data || data.ok === false) {
-          throw new Error(data && data.message ? data.message : "履歴取得に失敗しました");
-        }
+        if (!data || data.ok === false) throw new Error(data && data.message ? data.message : "履歴取得に失敗しました");
 
         loadedHistoryOrders = Array.isArray(data.orders) ? data.orders : [];
-        if (loadedHistoryOrders.length > 0 && historyFilterWrap) {
-          historyFilterWrap.style.display = "block";
+        if (loadedHistoryOrders.length > 0) {
+          if (historyFilterWrap) historyFilterWrap.style.display = "block";
+          recordRecentColorsFromOrders(loadedHistoryOrders);
         }
-        renderOrderHistoryCards(loadedHistoryOrders, false);
+        renderOrderHistoryCards(loadedHistoryOrders, false, isAutoInitial);
       } catch (err) {
         showBanner("error", "履歴の取得中にエラーが発生しました。GAS側の履歴検索対応をご確認ください。");
       } finally {
@@ -1469,7 +1643,6 @@
 
     fetchOrderHistoryBtn.addEventListener("click", async () => {
       hideBanner();
-
       const company = document.getElementById("company").value.trim();
       const tel = document.getElementById("tel").value.trim();
       const telDigits = normalizeTel(tel);
@@ -1478,13 +1651,7 @@
         showBanner("error", "履歴を検索するには、「貴社名・お名前」と「電話番号」の両方を入力してください。");
         return;
       }
-
-      if (!GAS_ENDPOINT_URL) {
-        showBanner("error", "GAS_ENDPOINT_URL が設定されていません。");
-        return;
-      }
-
-      await searchOrderHistory(company, telDigits);
+      await searchOrderHistory(company, telDigits, false);
     });
 
     async function lookupCustomerById(rawId, options = {}) {
@@ -1495,7 +1662,6 @@
         setCustomerIdStatus("err", "お客様IDを入力してください。");
         return false;
       }
-
       if (!GAS_ENDPOINT_URL) {
         setCustomerIdStatus("err", "GAS_ENDPOINT_URL が設定されていません。");
         return false;
@@ -1515,20 +1681,22 @@
 
         if (!data || data.ok === false || !data.customer) {
           verifiedCustomerId = "";
+          masterCustomerCache = null;
           setCustomerIdStatus("err", `ID「${customerId}」に一致する顧客情報が見つかりませんでした。`);
           if (!silentError) {
             showBanner("error", "入力されたお客様IDは登録されていません。手入力でもご注文いただけます。");
           }
+          refreshAddressAlert();
           return false;
         }
 
         const c = data.customer;
+        masterCustomerCache = c;
         verifiedCustomerId = String(c.id || customerId).trim();
         customerIdInput.value = verifiedCustomerId;
 
         const companyEl = document.getElementById("company");
         const telEl = document.getElementById("tel");
-
         if (c.company) companyEl.value = c.company;
         if (c.tel) telEl.value = c.tel;
 
@@ -1542,20 +1710,14 @@
           singleAddressInput.value = c.address;
         }
 
-        saveCustomerAndLocation(
-          companyEl.value.trim(),
-          telEl.value.trim(),
-          getLocationInputData(),
-          verifiedCustomerId
-        );
-
+        saveCustomerAndLocation(companyEl.value.trim(), telEl.value.trim(), getLocationInputData(), verifiedCustomerId);
         setCustomerIdStatus("ok", `登録情報を反映しました：${c.company || verifiedCustomerId}`);
+        refreshAddressAlert();
 
         const telDigits = normalizeTel(telEl.value);
         if (autoSearchHistory && companyEl.value.trim() && telDigits) {
-          await searchOrderHistory(companyEl.value.trim(), telDigits);
+          await searchOrderHistory(companyEl.value.trim(), telDigits, true);
         }
-
         return true;
       } catch (err) {
         setCustomerIdStatus("err", "ID照合中にエラーが発生しました。時間をおいて再度お試しください。");
@@ -1580,45 +1742,29 @@
     });
 
     function buildReceiptText(payload) {
+      const totalQty = payload.items.reduce((sum, it) => sum + (Number(it.qty) || 1), 0);
       const lines = [
         `【WEB注文控え】`,
         ...(payload.customerId ? [`お客様ID：${payload.customerId}`] : []),
         `貴社名・お名前：${payload.company}`,
         `電話番号：${payload.tel}`,
         `納品場所（${payload.locationType}）：${payload.address}`,
-        `--- ご注文商品 ---`,
+        `--- ご注文商品（${payload.items.length}行／合計${totalQty}点） ---`,
         ...payload.items.map((it, i) => `${i + 1}. ${formatItemLabel(it)}`)
       ];
-      if (payload.notes) {
-        lines.push(`--- 備考 ---`, payload.notes);
-      }
+      if (payload.notes) lines.push(`--- 備考 ---`, payload.notes);
       return lines.join("\n");
     }
 
     function saveCustomerAndLocation(company, tel, locData, customerId = "") {
       try {
-        const entry =
-          locData.locationType === "その他"
-            ? {
-                type: "その他",
-                description: locData.description,
-                address: locData.address
-              }
-            : {
-                type: locData.locationType,
-                address: locData.address
-              };
+        const entry = locData.locationType === "その他"
+          ? { type: "その他", description: locData.description, address: locData.address }
+          : { type: locData.locationType, address: locData.address };
 
         const entryKey = JSON.stringify(entry);
-        const prevList = Array.isArray(historyByType[locData.locationType])
-          ? historyByType[locData.locationType]
-          : [];
-
-        const nextList = [
-          entry,
-          ...prevList.filter((item) => JSON.stringify(item) !== entryKey)
-        ].slice(0, MAX_HISTORY_PER_TYPE);
-
+        const prevList = Array.isArray(historyByType[locData.locationType]) ? historyByType[locData.locationType] : [];
+        const nextList = [entry, ...prevList.filter((item) => JSON.stringify(item) !== entryKey)].slice(0, MAX_HISTORY_PER_TYPE);
         historyByType[locData.locationType] = nextList;
 
         localStorage.setItem(
@@ -1631,7 +1777,6 @@
             historyByType
           })
         );
-
         renderLocationHistorySelect(nextList);
       } catch (e) {}
     }
@@ -1656,16 +1801,10 @@
 
         if (saved.historyByType && typeof saved.historyByType === "object") {
           LOCATION_TYPES.forEach((t) => {
-            if (Array.isArray(saved.historyByType[t])) {
-              historyByType[t] = saved.historyByType[t];
-            }
+            if (Array.isArray(saved.historyByType[t])) historyByType[t] = saved.historyByType[t];
           });
         }
-
-        const initialType = LOCATION_TYPES.includes(saved.lastLocationType)
-          ? saved.lastLocationType
-          : "貴社";
-        updateLocationUI(initialType, true);
+        updateLocationUI(LOCATION_TYPES.includes(saved.lastLocationType) ? saved.lastLocationType : "貴社", true);
       } catch (e) {
         updateLocationUI("貴社", false);
       }
@@ -1673,7 +1812,7 @@
 
     function saveDraftBeforeStock_() {
       try {
-        const draft = {
+        localStorage.setItem(DRAFT_KEY, JSON.stringify({
           customerId: customerIdInput.value.trim(),
           company: document.getElementById("company").value,
           tel: document.getElementById("tel").value,
@@ -1683,32 +1822,21 @@
           otherAddress: otherAddressInput.value,
           notes: document.getElementById("notes").value,
           rawItems: collectRawItemsForDraft()
-        };
-        localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+        }));
       } catch (e) {}
     }
 
     function applyReturnedStockItems_() {
       let draft = null;
-      try {
-        const rawDraft = localStorage.getItem(DRAFT_KEY);
-        if (rawDraft) draft = JSON.parse(rawDraft);
-      } catch (e) {}
-
+      try { const rawDraft = localStorage.getItem(DRAFT_KEY); if (rawDraft) draft = JSON.parse(rawDraft); } catch (e) {}
       let picked = [];
-      try {
-        const rawPicked = localStorage.getItem(SELECTED_STOCK_KEY);
-        if (rawPicked) picked = JSON.parse(rawPicked);
-      } catch (e) {}
+      try { const rawPicked = localStorage.getItem(SELECTED_STOCK_KEY); if (rawPicked) picked = JSON.parse(rawPicked); } catch (e) {}
 
       const hasPicked = Array.isArray(picked) && picked.length > 0;
       if (!draft && !hasPicked) return;
 
       if (draft) {
-        if (draft.customerId) {
-          customerIdInput.value = draft.customerId;
-          verifiedCustomerId = draft.customerId;
-        }
+        if (draft.customerId) { customerIdInput.value = draft.customerId; verifiedCustomerId = draft.customerId; }
         if (draft.company) document.getElementById("company").value = draft.company;
         if (draft.tel) document.getElementById("tel").value = draft.tel;
         if (draft.locationType) updateLocationUI(draft.locationType, false);
@@ -1719,10 +1847,7 @@
       }
 
       const combinedRows = [];
-      if (draft && Array.isArray(draft.rawItems)) {
-        combinedRows.push(...draft.rawItems);
-      }
-
+      if (draft && Array.isArray(draft.rawItems)) combinedRows.push(...draft.rawItems);
       if (hasPicked) {
         picked.forEach((p) => {
           const mapped = mapUnitToFields(p.unit);
@@ -1741,15 +1866,11 @@
         itemsContainer.innerHTML = "";
         combinedRows.forEach((rowInit) => createItemRow(rowInit));
       }
-
       if (hasPicked) {
         showBanner("success", `在庫一覧から ${picked.length} 件の商品を追加しました。数量や艶をご確認ください。`);
       }
 
-      try {
-        localStorage.removeItem(DRAFT_KEY);
-        localStorage.removeItem(SELECTED_STOCK_KEY);
-      } catch (e) {}
+      try { localStorage.removeItem(DRAFT_KEY); localStorage.removeItem(SELECTED_STOCK_KEY); } catch (e) {}
     }
 
     pickFromStockBtn.addEventListener("click", () => {
@@ -1759,13 +1880,12 @@
     });
 
     clearSavedBtn.addEventListener("click", () => {
-      try {
-        localStorage.removeItem(STORAGE_KEY);
-        localStorage.removeItem(DRAFT_KEY);
-      } catch (e) {}
+      try { localStorage.removeItem(STORAGE_KEY); localStorage.removeItem(DRAFT_KEY); } catch (e) {}
       verifiedCustomerId = "";
+      masterCustomerCache = null;
       historyByType = { "貴社": [], "現場": [], "倉庫": [], "その他": [] };
       loadedHistoryOrders = [];
+      recentColors = [...DEFAULT_COLOR_CHIPS];
       customerIdInput.value = "";
       setCustomerIdStatus("", "※IDをお持ちの方は入力するか、専用URLから開くと社名・連絡先・履歴を自動で読み込みます。");
       document.getElementById("company").value = "";
@@ -1777,6 +1897,7 @@
       if (historyFilterWrap) historyFilterWrap.style.display = "none";
       orderHistoryResult.innerHTML = "";
       updateLocationUI("貴社", false);
+      rebuildAllColorChips();
       showBanner("success", "前回入力・納品場所履歴をクリアしました。");
     });
 
@@ -1795,24 +1916,21 @@
         showBanner("error", "「貴社名・お名前」「電話番号」は必須です。");
         return;
       }
-
       if (locData.locationType === "その他") {
         if (!locData.description || !locData.address) {
           showBanner("error", "「その他」を選択した場合は、「説明」と「住所」の両方を入力してください。");
           return;
         }
       } else if (!locData.address) {
+        refreshAddressAlert();
         showBanner("error", `「${singleAddressLabel.textContent}」を入力してください。`);
         return;
       }
-
       if (items.length === 0) {
         showBanner("error", "ご注文商品を1点以上入力してください。");
         return;
       }
-
-      const missingField = items.find((it) => !it.name || !it.unit);
-      if (missingField) {
+      if (items.find((it) => !it.name || !it.unit)) {
         showBanner("error", "入力中の商品行について、「商品名」と「容量・単位」の両方を確認してください。");
         return;
       }
@@ -1830,58 +1948,30 @@
         notes
       };
 
-      const itemsHtml = items
-        .map((it, i) => {
-          const colorBadge = it.color ? ` ／ 色：<strong>${escapeHtml(it.color)}</strong>` : "";
-          const glossBadge = it.gloss && it.gloss !== "指定なし" ? ` 【${escapeHtml(it.gloss)}】` : "";
-          return `<li><strong>${i + 1}.</strong> ${escapeHtml(it.name)}${colorBadge}${glossBadge} ／ <strong>${escapeHtml(it.unit)}</strong> ／ 数量：<strong>${escapeHtml(it.qty)}</strong></li>`;
-        })
-        .join("");
+      const totalQty = items.reduce((sum, it) => sum + (Number(it.qty) || 1), 0);
+      const itemsHtml = items.map((it, i) => {
+        const colorBadge = it.color ? ` ／ 色：<strong>${escapeHtml(it.color)}</strong>` : "";
+        const glossBadge = it.gloss && it.gloss !== "指定なし" ? ` 【${escapeHtml(it.gloss)}】` : "";
+        return `<li><strong>${i + 1}.</strong> ${escapeHtml(it.name)}${colorBadge}${glossBadge} ／ <strong>${escapeHtml(it.unit)}</strong> ／ 数量：<strong>${escapeHtml(it.qty)}</strong></li>`;
+      }).join("");
 
       modalBody.innerHTML = `
-        ${customerId ? `
-        <div class="confirm-block">
-          <div class="confirm-block-title">お客様ID</div>
-          <div>${escapeHtml(customerId)}</div>
-        </div>` : ""}
-        <div class="confirm-block">
-          <div class="confirm-block-title">貴社名・お名前</div>
-          <div>${escapeHtml(company)}</div>
-        </div>
-        <div class="confirm-block">
-          <div class="confirm-block-title">電話番号</div>
-          <div>${escapeHtml(tel)}</div>
-        </div>
-        <div class="confirm-block">
-          <div class="confirm-block-title">納品場所（${escapeHtml(locData.locationType)}）</div>
-          <div>${escapeHtml(locData.formattedAddress)}</div>
-        </div>
-        <div class="confirm-block">
-          <div class="confirm-block-title">ご注文商品</div>
-          <ul class="confirm-item-list">${itemsHtml}</ul>
-        </div>
-        <div class="confirm-block">
-          <div class="confirm-block-title">ご希望納期・備考</div>
-          <div>${notes ? escapeHtml(notes).replace(/\n/g, "<br>") : "（なし）"}</div>
-        </div>
+        <div class="confirm-summary-badge">全 ${items.length} 行 ／ 合計 ${totalQty} 点</div>
+        ${customerId ? `<div class="confirm-block"><div class="confirm-block-title">お客様ID</div><div>${escapeHtml(customerId)}</div></div>` : ""}
+        <div class="confirm-block"><div class="confirm-block-title">貴社名・お名前</div><div>${escapeHtml(company)}</div></div>
+        <div class="confirm-block"><div class="confirm-block-title">電話番号</div><div>${escapeHtml(tel)}</div></div>
+        <div class="confirm-block"><div class="confirm-block-title">納品場所（${escapeHtml(locData.locationType)}）</div><div>${escapeHtml(locData.formattedAddress)}</div></div>
+        <div class="confirm-block"><div class="confirm-block-title">ご注文商品</div><ul class="confirm-item-list">${itemsHtml}</ul></div>
+        <div class="confirm-block"><div class="confirm-block-title">ご希望納期・備考</div><div>${notes ? escapeHtml(notes).replace(/\n/g, "<br>") : "（なし）"}</div></div>
       `;
-
       modal.classList.add("is-open");
     });
 
-    closeModalBtn.addEventListener("click", () => {
-      modal.classList.remove("is-open");
-    });
-
-    modal.addEventListener("click", (e) => {
-      if (e.target === modal) {
-        modal.classList.remove("is-open");
-      }
-    });
+    closeModalBtn.addEventListener("click", () => modal.classList.remove("is-open"));
+    modal.addEventListener("click", (e) => { if (e.target === modal) modal.classList.remove("is-open"); });
 
     finalSendBtn.addEventListener("click", async () => {
       if (!pendingPayload) return;
-
       finalSendBtn.disabled = true;
       closeModalBtn.disabled = true;
       finalSendBtn.textContent = "送信中...";
@@ -1899,25 +1989,13 @@
         saveCustomerAndLocation(
           pendingPayload.company,
           pendingPayload.tel,
-          {
-            locationType: pendingPayload.locationType,
-            description: pendingPayload.locationDescription,
-            address: pendingPayload.rawAddress
-          },
+          { locationType: pendingPayload.locationType, description: pendingPayload.locationDescription, address: pendingPayload.rawAddress },
           pendingPayload.customerId
         );
 
         const receiptText = buildReceiptText(pendingPayload);
-
         modal.classList.remove("is-open");
-        showBanner(
-          "success",
-          GAS_ENDPOINT_URL
-            ? "ご注文を送信しました。ありがとうございました。"
-            : "確認処理が完了しました（GAS_ENDPOINT_URL を設定すると実送信されます）。",
-          receiptText,
-          true
-        );
+        showBanner("success", "ご注文を送信しました。ありがとうございました。", receiptText, true);
 
         itemsContainer.innerHTML = "";
         createItemRow();
