@@ -128,6 +128,60 @@
       resize: vertical;
     }
 
+    /* 顧客ID照合エリア */
+    .customer-id-box {
+      border: 1px solid #b6d0e6;
+      background: #f4f9fd;
+      border-radius: 8px;
+      padding: 12px;
+      margin-bottom: 14px;
+    }
+
+    .customer-id-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .customer-id-row input {
+      flex: 1;
+      text-transform: uppercase;
+    }
+
+    .btn-lookup-id {
+      padding: 10px 14px;
+      min-height: 42px;
+      font-size: 13px;
+      font-weight: 700;
+      color: #fff;
+      background: var(--primary);
+      border: 1px solid var(--primary);
+      border-radius: 6px;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .btn-lookup-id:hover {
+      background: var(--primary-hover);
+    }
+
+    .customer-id-status {
+      margin-top: 6px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .customer-id-status.is-ok {
+      color: #116329;
+      font-weight: 700;
+    }
+
+    .customer-id-status.is-err {
+      color: var(--danger);
+      font-weight: 700;
+    }
+
     /* 納品場所区分タブ */
     .location-tabs {
       display: grid;
@@ -316,7 +370,6 @@
       margin-top: 8px;
     }
 
-    /* カード下部：複製ボタンエリア */
     .item-row-footer {
       margin-top: 12px;
       padding-top: 10px;
@@ -340,7 +393,6 @@
       background: var(--primary-soft);
     }
 
-    /* 艶タブ */
     .gloss-tabs-wrap {
       margin-top: 8px;
     }
@@ -531,7 +583,6 @@
       white-space: pre-wrap;
     }
 
-    /* 送信完了控えの下：LINE公式アカウントへ戻るボタン */
     .line-return-wrap {
       margin-top: 12px;
     }
@@ -566,7 +617,6 @@
       background: #05b34c;
     }
 
-    /* 確認モーダル */
     .modal-backdrop {
       display: none;
       position: fixed;
@@ -676,6 +726,24 @@
         <div class="section-title">
           <span>お客様情報</span>
           <button type="button" id="clearSavedBtn" class="btn btn-link-sm">前回入力を消去</button>
+        </div>
+
+        <!-- 顧客ID（URL ?id=... または手入力で自動呼び出し） -->
+        <div class="customer-id-box">
+          <label for="customerId">お客様ID（専用URL・QRコードから自動入力）</label>
+          <div class="customer-id-row">
+            <input
+              type="text"
+              id="customerId"
+              name="customerId"
+              autocomplete="off"
+              placeholder="例：TB-7K9M2P（お持ちの方）"
+            />
+            <button type="button" id="lookupCustomerIdBtn" class="btn-lookup-id">呼出</button>
+          </div>
+          <div id="customerIdStatus" class="customer-id-status">
+            ※IDをお持ちの方は入力するか、専用URLから開くと社名・連絡先・履歴を自動で読み込みます。
+          </div>
         </div>
 
         <div class="field">
@@ -804,6 +872,10 @@
     const clearSavedBtn = document.getElementById("clearSavedBtn");
     const statusBanner = document.getElementById("statusBanner");
 
+    const customerIdInput = document.getElementById("customerId");
+    const lookupCustomerIdBtn = document.getElementById("lookupCustomerIdBtn");
+    const customerIdStatus = document.getElementById("customerIdStatus");
+
     const fetchOrderHistoryBtn = document.getElementById("fetchOrderHistoryBtn");
     const historyFilterWrap = document.getElementById("historyFilterWrap");
     const orderHistoryKeyword = document.getElementById("orderHistoryKeyword");
@@ -832,6 +904,7 @@
     };
     let pendingPayload = null;
     let loadedHistoryOrders = [];
+    let verifiedCustomerId = "";
 
     function escapeHtml(str) {
       return String(str ?? "")
@@ -844,6 +917,11 @@
 
     function normalizeTel(tel) {
       return String(tel || "").replace(/[^0-9]/g, "");
+    }
+
+    function setCustomerIdStatus(type, text) {
+      customerIdStatus.className = "customer-id-status" + (type ? ` is-${type}` : "");
+      customerIdStatus.textContent = text;
     }
 
     function showBanner(type, message, receiptText = "", showLineReturn = false) {
@@ -1353,22 +1431,8 @@
       refreshFilteredOrderHistory();
     });
 
-    fetchOrderHistoryBtn.addEventListener("click", async () => {
-      hideBanner();
-
-      const company = document.getElementById("company").value.trim();
-      const tel = document.getElementById("tel").value.trim();
-      const telDigits = normalizeTel(tel);
-
-      if (!company || !telDigits) {
-        showBanner("error", "履歴を検索するには、「貴社名・お名前」と「電話番号」の両方を入力してください。");
-        return;
-      }
-
-      if (!GAS_ENDPOINT_URL) {
-        showBanner("error", "GAS_ENDPOINT_URL が設定されていません。");
-        return;
-      }
+    async function searchOrderHistory(company, telDigits) {
+      if (!company || !telDigits || !GAS_ENDPOINT_URL) return;
 
       fetchOrderHistoryBtn.disabled = true;
       fetchOrderHistoryBtn.textContent = "検索中...";
@@ -1401,11 +1465,124 @@
         fetchOrderHistoryBtn.disabled = false;
         fetchOrderHistoryBtn.textContent = "履歴を検索する";
       }
+    }
+
+    fetchOrderHistoryBtn.addEventListener("click", async () => {
+      hideBanner();
+
+      const company = document.getElementById("company").value.trim();
+      const tel = document.getElementById("tel").value.trim();
+      const telDigits = normalizeTel(tel);
+
+      if (!company || !telDigits) {
+        showBanner("error", "履歴を検索するには、「貴社名・お名前」と「電話番号」の両方を入力してください。");
+        return;
+      }
+
+      if (!GAS_ENDPOINT_URL) {
+        showBanner("error", "GAS_ENDPOINT_URL が設定されていません。");
+        return;
+      }
+
+      await searchOrderHistory(company, telDigits);
+    });
+
+    async function lookupCustomerById(rawId, options = {}) {
+      const { autoSearchHistory = true, silentError = false } = options;
+      const customerId = String(rawId || "").trim();
+
+      if (!customerId) {
+        setCustomerIdStatus("err", "お客様IDを入力してください。");
+        return false;
+      }
+
+      if (!GAS_ENDPOINT_URL) {
+        setCustomerIdStatus("err", "GAS_ENDPOINT_URL が設定されていません。");
+        return false;
+      }
+
+      lookupCustomerIdBtn.disabled = true;
+      lookupCustomerIdBtn.textContent = "照合中...";
+      setCustomerIdStatus("", `ID「${customerId}」を照合しています...`);
+
+      try {
+        const url = new URL(GAS_ENDPOINT_URL);
+        url.searchParams.set("action", "customer");
+        url.searchParams.set("id", customerId);
+
+        const res = await fetch(url.toString(), { method: "GET" });
+        const data = await res.json();
+
+        if (!data || data.ok === false || !data.customer) {
+          verifiedCustomerId = "";
+          setCustomerIdStatus("err", `ID「${customerId}」に一致する顧客情報が見つかりませんでした。`);
+          if (!silentError) {
+            showBanner("error", "入力されたお客様IDは登録されていません。手入力でもご注文いただけます。");
+          }
+          return false;
+        }
+
+        const c = data.customer;
+        verifiedCustomerId = String(c.id || customerId).trim();
+        customerIdInput.value = verifiedCustomerId;
+
+        const companyEl = document.getElementById("company");
+        const telEl = document.getElementById("tel");
+
+        if (c.company) companyEl.value = c.company;
+        if (c.tel) telEl.value = c.tel;
+
+        const locType = LOCATION_TYPES.includes(c.locationType) ? c.locationType : "貴社";
+        updateLocationUI(locType, false);
+
+        if (locType === "その他") {
+          if (c.locationDescription) otherDescInput.value = c.locationDescription;
+          if (c.address) otherAddressInput.value = c.address;
+        } else if (c.address) {
+          singleAddressInput.value = c.address;
+        }
+
+        saveCustomerAndLocation(
+          companyEl.value.trim(),
+          telEl.value.trim(),
+          getLocationInputData(),
+          verifiedCustomerId
+        );
+
+        setCustomerIdStatus("ok", `登録情報を反映しました：${c.company || verifiedCustomerId}`);
+
+        const telDigits = normalizeTel(telEl.value);
+        if (autoSearchHistory && companyEl.value.trim() && telDigits) {
+          await searchOrderHistory(companyEl.value.trim(), telDigits);
+        }
+
+        return true;
+      } catch (err) {
+        setCustomerIdStatus("err", "ID照合中にエラーが発生しました。時間をおいて再度お試しください。");
+        return false;
+      } finally {
+        lookupCustomerIdBtn.disabled = false;
+        lookupCustomerIdBtn.textContent = "呼出";
+      }
+    }
+
+    lookupCustomerIdBtn.addEventListener("click", () => {
+      hideBanner();
+      lookupCustomerById(customerIdInput.value, { autoSearchHistory: true, silentError: false });
+    });
+
+    customerIdInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        hideBanner();
+        lookupCustomerById(customerIdInput.value, { autoSearchHistory: true, silentError: false });
+      }
     });
 
     function buildReceiptText(payload) {
       const lines = [
         `【WEB注文控え】`,
+        ...(payload.customerId ? [`お客様ID：${payload.customerId}`] : []),
         `貴社名・お名前：${payload.company}`,
         `電話番号：${payload.tel}`,
         `納品場所（${payload.locationType}）：${payload.address}`,
@@ -1418,7 +1595,7 @@
       return lines.join("\n");
     }
 
-    function saveCustomerAndLocation(company, tel, locData) {
+    function saveCustomerAndLocation(company, tel, locData, customerId = "") {
       try {
         const entry =
           locData.locationType === "その他"
@@ -1447,6 +1624,7 @@
         localStorage.setItem(
           STORAGE_KEY,
           JSON.stringify({
+            customerId: customerId || verifiedCustomerId || customerIdInput.value.trim(),
             company,
             tel,
             lastLocationType: locData.locationType,
@@ -1469,6 +1647,10 @@
         const companyEl = document.getElementById("company");
         const telEl = document.getElementById("tel");
 
+        if (saved.customerId && !customerIdInput.value) {
+          customerIdInput.value = saved.customerId;
+          verifiedCustomerId = saved.customerId;
+        }
         if (companyEl && !companyEl.value && saved.company) companyEl.value = saved.company;
         if (telEl && !telEl.value && saved.tel) telEl.value = saved.tel;
 
@@ -1492,6 +1674,7 @@
     function saveDraftBeforeStock_() {
       try {
         const draft = {
+          customerId: customerIdInput.value.trim(),
           company: document.getElementById("company").value,
           tel: document.getElementById("tel").value,
           locationType: currentLocationType,
@@ -1522,6 +1705,10 @@
       if (!draft && !hasPicked) return;
 
       if (draft) {
+        if (draft.customerId) {
+          customerIdInput.value = draft.customerId;
+          verifiedCustomerId = draft.customerId;
+        }
         if (draft.company) document.getElementById("company").value = draft.company;
         if (draft.tel) document.getElementById("tel").value = draft.tel;
         if (draft.locationType) updateLocationUI(draft.locationType, false);
@@ -1576,8 +1763,11 @@
         localStorage.removeItem(STORAGE_KEY);
         localStorage.removeItem(DRAFT_KEY);
       } catch (e) {}
+      verifiedCustomerId = "";
       historyByType = { "貴社": [], "現場": [], "倉庫": [], "その他": [] };
       loadedHistoryOrders = [];
+      customerIdInput.value = "";
+      setCustomerIdStatus("", "※IDをお持ちの方は入力するか、専用URLから開くと社名・連絡先・履歴を自動で読み込みます。");
       document.getElementById("company").value = "";
       document.getElementById("tel").value = "";
       singleAddressInput.value = "";
@@ -1594,6 +1784,7 @@
       e.preventDefault();
       hideBanner();
 
+      const customerId = customerIdInput.value.trim();
       const company = document.getElementById("company").value.trim();
       const tel = document.getElementById("tel").value.trim();
       const locData = getLocationInputData();
@@ -1628,6 +1819,7 @@
 
       pendingPayload = {
         submittedAt: new Date().toISOString(),
+        customerId,
         company,
         tel,
         locationType: locData.locationType,
@@ -1647,6 +1839,11 @@
         .join("");
 
       modalBody.innerHTML = `
+        ${customerId ? `
+        <div class="confirm-block">
+          <div class="confirm-block-title">お客様ID</div>
+          <div>${escapeHtml(customerId)}</div>
+        </div>` : ""}
         <div class="confirm-block">
           <div class="confirm-block-title">貴社名・お名前</div>
           <div>${escapeHtml(company)}</div>
@@ -1699,11 +1896,16 @@
           });
         }
 
-        saveCustomerAndLocation(pendingPayload.company, pendingPayload.tel, {
-          locationType: pendingPayload.locationType,
-          description: pendingPayload.locationDescription,
-          address: pendingPayload.rawAddress
-        });
+        saveCustomerAndLocation(
+          pendingPayload.company,
+          pendingPayload.tel,
+          {
+            locationType: pendingPayload.locationType,
+            description: pendingPayload.locationDescription,
+            address: pendingPayload.rawAddress
+          },
+          pendingPayload.customerId
+        );
 
         const receiptText = buildReceiptText(pendingPayload);
 
@@ -1736,9 +1938,20 @@
       newRow.querySelector(".item-name").focus();
     });
 
-    createItemRow();
-    loadSavedData();
-    applyReturnedStockItems_();
+    async function initForm() {
+      createItemRow();
+      loadSavedData();
+      applyReturnedStockItems_();
+
+      const params = new URLSearchParams(window.location.search);
+      const urlId = (params.get("id") || "").trim();
+      if (urlId) {
+        customerIdInput.value = urlId;
+        await lookupCustomerById(urlId, { autoSearchHistory: true, silentError: false });
+      }
+    }
+
+    initForm();
   </script>
 </body>
 </html>
