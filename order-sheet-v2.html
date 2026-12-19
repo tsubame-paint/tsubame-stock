@@ -108,15 +108,8 @@
     .item-maker { font-size: 0.78rem; color: #1a73e8; font-weight: 700; margin-bottom: 2px; }
 
     .item-name {
-      font-size: 1.05rem; font-weight: 700; margin-bottom: 6px; word-break: break-all;
-    }
-    .item-name a {
-      color: #202124;
-      text-decoration: none;
-    }
-    .item-name a:hover {
-      color: #1a73e8;
-      text-decoration: underline;
+      font-size: 1.05rem; font-weight: 700; color: #202124; margin-bottom: 6px; word-break: break-all;
+      cursor: default;
     }
 
     .item-sub-info {
@@ -580,9 +573,6 @@
 
       const itemCode = item.code || item.id || '';
 
-      const searchKeywords = `${item.maker || ''} ${item.name || ''}`.trim();
-      const searchUrl = `https://www.google.com/search?q=${encodeURIComponent(searchKeywords)}`;
-
       const thumbUrl = convertDriveUrl(item.imageUrl);
       let imageHtml = '';
       if (thumbUrl) {
@@ -602,7 +592,7 @@
       card.innerHTML = `
         <div class="item-card-content">
           ${item.maker ? `<div class="item-maker">${escapeHtml(item.maker)}</div>` : ''}
-          <div class="item-name"><a href="${searchUrl}" target="_blank" rel="noopener noreferrer">${escapeHtml(item.name)} 🔍</a></div>
+          <div class="item-name">${escapeHtml(item.name)}</div>
           ${subInfoHtml}
           <div class="item-code">コード: ${escapeHtml(itemCode)}</div>
           <div class="item-details">
