@@ -24,9 +24,7 @@
       --danger-text: #991b1b;
     }
 
-    * {
-      box-sizing: border-box;
-    }
+    * { box-sizing: border-box; }
 
     body {
       margin: 0;
@@ -37,10 +35,7 @@
       line-height: 1.35;
     }
 
-    .container {
-      max-width: 1120px;
-      margin: 0 auto;
-    }
+    .container { max-width: 1120px; margin: 0 auto; }
 
     .top-meta-bar {
       display: flex;
@@ -51,12 +46,7 @@
       margin-bottom: 10px;
     }
 
-    .meta-badges {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      font-size: 12px;
-    }
+    .meta-badges { display: flex; flex-wrap: wrap; gap: 6px; font-size: 12px; }
 
     .badge {
       padding: 3px 9px;
@@ -65,21 +55,9 @@
       color: #1e293b;
       font-weight: 700;
     }
-
-    .badge.is-update {
-      background: #fef3c7;
-      color: #92400e;
-    }
-
-    .badge.is-in {
-      background: #dcfce7;
-      color: #166534;
-    }
-
-    .badge.is-out {
-      background: #fee2e2;
-      color: #991b1b;
-    }
+    .badge.is-update { background: #fef3c7; color: #92400e; }
+    .badge.is-in { background: #dcfce7; color: #166534; }
+    .badge.is-out { background: #fee2e2; color: #991b1b; }
 
     .sheet-scroll-wrap {
       width: 100%;
@@ -141,10 +119,7 @@
       white-space: nowrap;
     }
 
-    .voucher-title-gap {
-      display: inline-block;
-      width: 44px;
-    }
+    .voucher-title-gap { display: inline-block; width: 44px; }
 
     .voucher-stock-inline {
       font-size: 15px;
@@ -153,16 +128,8 @@
       padding: 2px 8px;
       border-radius: 4px;
     }
-
-    .voucher-stock-inline.is-in {
-      color: #166534;
-      background: #dcfce7;
-    }
-
-    .voucher-stock-inline.is-out {
-      color: #991b1b;
-      background: #fee2e2;
-    }
+    .voucher-stock-inline.is-in { color: #166534; background: #dcfce7; }
+    .voucher-stock-inline.is-out { color: #991b1b; background: #fee2e2; }
 
     .voucher-subhead {
       font-size: 13px;
@@ -172,12 +139,7 @@
       background: #ffffff;
     }
 
-    .voucher-top-val {
-      font-size: 14px;
-      font-weight: 700;
-      text-align: center;
-      height: 36px;
-    }
+    .voucher-top-val { font-size: 14px; font-weight: 700; text-align: center; height: 36px; }
 
     .voucher-customer-cell {
       border-top: 1px solid var(--line) !important;
@@ -194,24 +156,10 @@
       justify-content: space-between;
       gap: 16px;
     }
+    .voucher-code-left { padding-left: 26px; }
 
-    .voucher-code-left {
-      padding-left: 26px;
-    }
-
-    .voucher-user-line {
-      text-align: center;
-      font-size: 26px;
-      font-weight: 700;
-      padding: 2px 8px;
-      line-height: 1.25;
-    }
-
-    .voucher-user-sama {
-      font-size: 17px;
-      font-weight: 600;
-      margin-left: 24px;
-    }
+    .voucher-user-line { text-align: center; font-size: 26px; font-weight: 700; padding: 2px 8px; line-height: 1.25; }
+    .voucher-user-sama { font-size: 17px; font-weight: 600; margin-left: 24px; }
 
     .voucher-item-head th {
       font-size: 13px;
@@ -223,67 +171,18 @@
       background: #ffffff;
     }
 
-    .voucher-item-row td {
-      height: 54px;
-      font-size: 13.5px;
-      line-height: 1.3;
-    }
+    .voucher-item-row td { height: 54px; font-size: 13.5px; line-height: 1.3; }
+    .cell-center { text-align: center; }
+    .cell-maker { text-align: center; font-weight: 600; }
+    .cell-product { font-weight: 600; }
+    .cell-qty-unit { text-align: center; font-weight: 700; }
+    .cell-shikirii { text-align: center; vertical-align: middle !important; }
+    .shikirii-dash { display: inline-block; width: 78%; border-bottom: 1px dashed var(--dash); height: 1px; }
+    .cell-remark { text-align: left; vertical-align: top !important; font-size: 12.5px; }
 
-    .cell-center {
-      text-align: center;
-    }
-
-    .cell-maker {
-      text-align: center;
-      font-weight: 600;
-    }
-
-    .cell-product {
-      font-weight: 600;
-    }
-
-    .cell-qty-unit {
-      text-align: center;
-      font-weight: 700;
-    }
-
-    .cell-shikirii {
-      text-align: center;
-      vertical-align: middle !important;
-    }
-
-    .shikirii-dash {
-      display: inline-block;
-      width: 78%;
-      border-bottom: 1px dashed var(--dash);
-      height: 1px;
-    }
-
-    .cell-remark {
-      text-align: left;
-      vertical-align: top !important;
-      font-size: 12.5px;
-    }
-
-    .voucher-etc-row td {
-      height: 62px;
-      border-bottom: 2px solid var(--line);
-      padding: 6px 8px;
-    }
-
-    .voucher-etc-label {
-      text-align: center;
-      vertical-align: middle !important;
-      font-size: 14px;
-      font-weight: 600;
-    }
-
-    .voucher-etc-main {
-      vertical-align: top !important;
-      font-size: 14px;
-      font-weight: 700;
-    }
-
+    .voucher-etc-row td { height: 62px; border-bottom: 2px solid var(--line); padding: 6px 8px; }
+    .voucher-etc-label { text-align: center; vertical-align: middle !important; font-size: 14px; font-weight: 600; }
+    .voucher-etc-main { vertical-align: top !important; font-size: 14px; font-weight: 700; }
     .voucher-etc-request {
       text-align: right;
       vertical-align: bottom !important;
@@ -299,55 +198,15 @@
       border-radius: 8px;
       padding: 10px 14px;
     }
+    .direct-sub-title { font-size: 12px; font-weight: 700; color: #1e40af; margin-bottom: 6px; }
+    .direct-sub-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 14px; font-size: 13px; }
+    .direct-sub-label { font-size: 11px; color: var(--muted); font-weight: 600; }
+    .direct-sub-val { font-weight: 700; word-break: break-word; }
 
-    .direct-sub-title {
-      font-size: 12px;
-      font-weight: 700;
-      color: #1e40af;
-      margin-bottom: 6px;
-    }
-
-    .direct-sub-grid {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 8px 14px;
-      font-size: 13px;
-    }
-
-    .direct-sub-label {
-      font-size: 11px;
-      color: var(--muted);
-      font-weight: 600;
-    }
-
-    .direct-sub-val {
-      font-weight: 700;
-      word-break: break-word;
-    }
-
-    .muted-empty {
-      color: #94a3b8;
-      font-weight: 400;
-    }
-
-    .notice-box {
-      padding: 12px 14px;
-      border-radius: 8px;
-      font-size: 13px;
-      margin-bottom: 14px;
-    }
-
-    .notice-box.is-warn {
-      background: var(--warn-bg);
-      border: 1px solid var(--warn-border);
-      color: var(--warn-text);
-    }
-
-    .notice-box.is-error {
-      background: var(--danger-bg);
-      border: 1px solid var(--danger-border);
-      color: var(--danger-text);
-    }
+    .muted-empty { color: #94a3b8; font-weight: 400; }
+    .notice-box { padding: 12px 14px; border-radius: 8px; font-size: 13px; margin-bottom: 14px; }
+    .notice-box.is-warn { background: var(--warn-bg); border: 1px solid var(--warn-border); color: var(--warn-text); }
+    .notice-box.is-error { background: var(--danger-bg); border: 1px solid var(--danger-border); color: var(--danger-text); }
 
     .bottom-bar {
       position: fixed;
@@ -372,12 +231,7 @@
       gap: 8px;
     }
 
-    .btn-group {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      margin-left: auto;
-    }
+    .btn-group { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
 
     button {
       font-family: inherit;
@@ -389,70 +243,22 @@
       border: 1px solid transparent;
       transition: background-color 0.15s ease, opacity 0.15s ease;
     }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
 
-    button:disabled {
-      opacity: 0.5;
-      cursor: not-allowed;
-    }
-
-    .btn-back {
-      background: #ffffff;
-      color: #334155;
-      border-color: #cbd5e1;
-    }
-
-    .btn-back:hover:not(:disabled) {
-      background: #f1f5f9;
-    }
-
-    .btn-draft {
-      background: var(--draft);
-      color: #ffffff;
-    }
-
-    .btn-draft:hover:not(:disabled) {
-      background: var(--draft-hover);
-    }
-
-    .btn-submit {
-      background: var(--accent);
-      color: #ffffff;
-    }
-
-    .btn-submit:hover:not(:disabled) {
-      background: var(--accent-hover);
-    }
+    .btn-back { background: #ffffff; color: #334155; border-color: #cbd5e1; }
+    .btn-back:hover:not(:disabled) { background: #f1f5f9; }
+    .btn-draft { background: var(--draft); color: #ffffff; }
+    .btn-draft:hover:not(:disabled) { background: var(--draft-hover); }
+    .btn-submit { background: var(--accent); color: #ffffff; }
+    .btn-submit:hover:not(:disabled) { background: var(--accent-hover); }
 
     @media (max-width: 640px) {
-      body {
-        padding: 10px 10px calc(172px + env(safe-area-inset-bottom, 0px));
-      }
-
-      .direct-sub-grid {
-        grid-template-columns: 1fr;
-      }
-
-      .bottom-bar-inner {
-        flex-direction: column;
-        align-items: stretch;
-        gap: 6px;
-      }
-
-      .btn-group {
-        margin-left: 0;
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 6px;
-      }
-
-      .btn-group .btn-submit {
-        grid-column: 1 / -1;
-      }
-
-      .bottom-bar button {
-        padding: 8px 10px;
-        font-size: 12.5px;
-      }
+      body { padding: 10px 10px calc(172px + env(safe-area-inset-bottom, 0px)); }
+      .direct-sub-grid { grid-template-columns: 1fr; }
+      .bottom-bar-inner { flex-direction: column; align-items: stretch; gap: 6px; }
+      .btn-group { margin-left: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+      .btn-group .btn-submit { grid-column: 1 / -1; }
+      .bottom-bar button { padding: 8px 10px; font-size: 12.5px; }
     }
   </style>
 </head>
@@ -563,7 +369,6 @@
       const STORAGE_KEY_CONFIRM_RESULT = 'tsubame_confirm_result_v1';
       const DEFAULT_RETURN_URL = './order-form-draft.html';
       const MAX_ITEMS = 6;
-      const ITEM_FIELDS = ['メーカー', '品名', '詳細', '艶', '色', '容量', '数量', '単位', '摘要'];
 
       const metaBadgesEl = document.getElementById('metaBadges');
       const alertAreaEl = document.getElementById('alertArea');
@@ -598,6 +403,20 @@
           .replace(/>/g, '&gt;')
           .replace(/"/g, '&quot;')
           .replace(/'/g, '&#39;');
+      }
+
+      function cleanAddress_(str) {
+        return String(str || '').normalize('NFKC').replace(/[\s\u3000]+/g, '').trim();
+      }
+
+      function pickFirst_(payload, keys) {
+        for (const k of keys) {
+          const v = payload[k];
+          if (v !== undefined && v !== null && String(v).trim() !== '') {
+            return String(v).trim();
+          }
+        }
+        return '';
       }
 
       function formatWarekiNow(dateObj = new Date()) {
@@ -649,15 +468,27 @@
         return val ? `【${val}配達依頼】` : '';
       }
 
+      function parseStockState_(rawStock) {
+        const norm = String(rawStock || '').normalize('NFKC').replace(/\s+/g, '').trim();
+        if (!norm) return 'EMPTY';
+        if (norm.includes('在庫なし') || norm === 'なし' || norm.includes('欠品') || norm.includes('取寄') || norm.includes('不可')) {
+          return 'OUT_OF_STOCK';
+        }
+        if (norm.includes('在庫あり') || norm === 'あり' || norm.toLowerCase() === 'ok' || norm.includes('可')) {
+          return 'IN_STOCK';
+        }
+        return 'EMPTY';
+      }
+
       function buildGasLikeEtcAndGenba_(p) {
-        const todokesaki = String(p['届け先'] || '').trim();
-        const haitatsuIrai = String(p['配達依頼'] || '').trim();
-        const genbaName = String(p['現場名'] || '').trim();
-        const genbaJusho = String(p['現場住所'] || '').trim();
-        const masterAddr = String(p['住所'] || p['顧客住所'] || '').trim();
-        const masterSoukoAddr = String(p['倉庫住所'] || '').trim();
-        const finalTel = String(p['電話番号'] || p['顧客電話番号'] || '').trim();
-        let etc = String(p['etc.'] || p['備考'] || '').trim();
+        const todokesaki = pickFirst_(p, ['届け先', '届先']);
+        const haitatsuIrai = pickFirst_(p, ['配達依頼']);
+        const genbaName = pickFirst_(p, ['現場名']);
+        const genbaJusho = cleanAddress_(pickFirst_(p, ['現場住所']));
+        const masterAddr = cleanAddress_(pickFirst_(p, ['住所', '本社住所', '顧客住所']));
+        const masterSoukoAddr = cleanAddress_(pickFirst_(p, ['倉庫住所', '倉庫']));
+        const finalTel = pickFirst_(p, ['電話番号', '顧客電話番号', 'TEL']);
+        let etc = pickFirst_(p, ['etc', 'etc.', '備考', 'その他']);
 
         const isKishaChokusou = todokesaki.includes('貴社直送');
         const isGenbaChokusou = todokesaki.includes('現場直送') || todokesaki.includes('現場配送');
@@ -667,9 +498,21 @@
         const isSonota = todokesaki.includes('その他');
         const hasHaitatsuIrai = Boolean(haitatsuIrai);
 
-        const directName = String(p['直送先名称'] || '').trim();
-        const directAddr = String(p['直送住所'] || '').trim();
-        const directTel = String(p['直送先電話番号'] || '').trim();
+        if (isChokusou && masterAddr && etc) {
+          etc = etc
+            .split('\n')
+            .map((l) => l.trim())
+            .filter((l) => l && cleanAddress_(l) !== masterAddr)
+            .join('\n');
+        }
+
+        const directName = pickFirst_(p, ['直送先名称', '直送先名', '直送先']);
+        const directAddr = cleanAddress_(pickFirst_(p, ['直送住所', '直送先住所']));
+        const directTel = pickFirst_(p, ['直送先電話番号', '直送電話番号', '直送TEL']);
+
+        const otherName = pickFirst_(p, ['その他名称', 'その他名']);
+        const otherAddr = cleanAddress_(pickFirst_(p, ['その他住所', 'その他先住所']));
+        const otherTel = pickFirst_(p, ['その他電話番号', 'その他TEL']);
 
         if (isSouko && masterSoukoAddr) {
           etc = etc ? `${masterSoukoAddr}\n${etc}` : masterSoukoAddr;
@@ -682,6 +525,16 @@
           if (directLines.length > 0) {
             const directBlock = directLines.join('\n');
             etc = etc ? `${directBlock}\n${etc}` : directBlock;
+          }
+        } else if (isSonota || otherName || otherAddr || otherTel) {
+          const otherLines = [
+            otherName ? `その他: ${otherName}` : '',
+            otherAddr ? `その他住所: ${otherAddr}` : '',
+            otherTel ? `その他TEL: ${otherTel}` : ''
+          ].filter(Boolean);
+          if (otherLines.length > 0) {
+            const otherBlock = otherLines.join('\n');
+            etc = etc ? `${otherBlock}\n${etc}` : otherBlock;
           }
         } else if (isKishaChokusou || (isKishaSimple && hasHaitatsuIrai)) {
           let chokusouInfo = masterAddr || '';
@@ -705,7 +558,7 @@
         return {
           pdfGenba,
           pdfBikou,
-          combinedEtcCell: `${pdfGenba}${pdfBikou}`
+          combinedEtcCell: [pdfGenba, pdfBikou].filter(Boolean).join('\n')
         };
       }
 
@@ -718,9 +571,7 @@
         if (!raw) return DEFAULT_RETURN_URL;
         try {
           const u = new URL(raw, window.location.href);
-          if (u.origin === window.location.origin) {
-            return u.href;
-          }
+          if (u.origin === window.location.origin) return u.href;
         } catch (e) {}
         return DEFAULT_RETURN_URL;
       }
@@ -736,20 +587,15 @@
           if (action === 'submit' && sessionData && sessionData.payload) {
             if (asDraft) {
               const draftId = sessionData.sourceDraftId || generateDraftId_();
-              const resultObj = {
+              localStorage.setItem(STORAGE_KEY_CONFIRM_RESULT, JSON.stringify({
                 action: 'save_draft',
                 draftId,
                 keepCustomer: Boolean(sessionData.keepCustomer),
-                payload: {
-                  ...sessionData.payload,
-                  draftId
-                },
+                payload: { ...sessionData.payload, draftId },
                 savedAt: Date.now()
-              };
-              localStorage.setItem(STORAGE_KEY_CONFIRM_RESULT, JSON.stringify(resultObj));
-              localStorage.removeItem(STORAGE_KEY_CONFIRM_SESSION);
+              }));
             } else {
-              const resultObj = {
+              localStorage.setItem(STORAGE_KEY_CONFIRM_RESULT, JSON.stringify({
                 action: 'submit',
                 asDraft: false,
                 sourceDraftId: sessionData.sourceDraftId || '',
@@ -758,10 +604,9 @@
                 targetMode: sessionData.targetMode || sessionData.payload.mode || 'create',
                 payload: sessionData.payload,
                 confirmedAt: Date.now()
-              };
-              localStorage.setItem(STORAGE_KEY_CONFIRM_RESULT, JSON.stringify(resultObj));
-              localStorage.removeItem(STORAGE_KEY_CONFIRM_SESSION);
+              }));
             }
+            localStorage.removeItem(STORAGE_KEY_CONFIRM_SESSION);
           } else {
             const backPayload = sessionData && sessionData.payload ? sessionData.payload : null;
             const backDraftId = sessionData && sessionData.sourceDraftId
@@ -781,43 +626,37 @@
       }
 
       function renderAlert(type, message) {
-        alertAreaEl.innerHTML = `
-          <div class="notice-box is-${escapeHtml(type)}">
-            ${escapeHtml(message)}
-          </div>
-        `;
+        alertAreaEl.innerHTML = `<div class="notice-box is-${escapeHtml(type)}">${escapeHtml(message)}</div>`;
       }
 
       function extractSixRowsFromPayload(payload) {
         const rows = [];
         for (let i = 1; i <= MAX_ITEMS; i++) {
-          const row = {};
-          ITEM_FIELDS.forEach((f) => {
-            row[f] = String(payload[`${f}${i}`] ?? '').trim();
+          rows.push({
+            メーカー: pickFirst_(payload, [`メーカー${i}`, `メーカー名${i}`]),
+            品名: pickFirst_(payload, [`品名${i}`, `商品名${i}`]),
+            詳細: pickFirst_(payload, [`詳細${i}`]),
+            艶: pickFirst_(payload, [`艶${i}`, `つや${i}`, `ツヤ${i}`]),
+            色: pickFirst_(payload, [`色${i}`, `カラー${i}`]),
+            容量: pickFirst_(payload, [`容量${i}`, `荷姿${i}`]),
+            数量: pickFirst_(payload, [`数量${i}`]),
+            単位: pickFirst_(payload, [`単位${i}`]),
+            摘要: pickFirst_(payload, [`摘要${i}`])
           });
-          rows.push(row);
         }
         return rows;
       }
 
       function renderSession() {
         let raw = '';
-        try {
-          raw = localStorage.getItem(STORAGE_KEY_CONFIRM_SESSION) || '';
-        } catch (e) {
-          raw = '';
-        }
+        try { raw = localStorage.getItem(STORAGE_KEY_CONFIRM_SESSION) || ''; } catch (e) { raw = ''; }
 
         if (!raw) {
           renderAlert('error', '確認対象のデータが見つかりませんでした。「戻って修正」から入力画面へ戻ってください。');
           return;
         }
 
-        try {
-          sessionData = JSON.parse(raw);
-        } catch (e) {
-          sessionData = null;
-        }
+        try { sessionData = JSON.parse(raw); } catch (e) { sessionData = null; }
 
         if (!sessionData || !sessionData.payload || typeof sessionData.payload !== 'object') {
           renderAlert('error', '確認データの読み込みに失敗しました。「戻って修正」から入力画面へ戻ってください。');
@@ -827,7 +666,9 @@
         const p = sessionData.payload;
         const mode = sessionData.targetMode || p.mode || 'create';
         const orderId = sessionData.targetOrderId || p.orderId || '';
-        const stockVal = String(p['在庫確認'] || '').trim();
+        const isTest = String(p['処理ステータス'] || '').trim() === 'テスト発行';
+        const stockRaw = pickFirst_(p, ['在庫確認', '在庫有無', '在庫状況']);
+        const stockState = parseStockState_(stockRaw);
 
         metaBadgesEl.innerHTML = '';
         const modeBadge = document.createElement('span');
@@ -853,22 +694,33 @@
           sessionData.createdAt ? new Date(sessionData.createdAt) : new Date()
         );
 
-        vStockInlineEl.textContent = stockVal || '';
-        vStockInlineEl.className = 'voucher-stock-inline ' + (
-          stockVal === '在庫なし' ? 'is-out' : stockVal ? 'is-in' : ''
-        );
+        if (isTest) {
+          vStockInlineEl.textContent = '';
+          vStockInlineEl.className = 'voucher-stock-inline';
+        } else if (stockState === 'IN_STOCK') {
+          vStockInlineEl.textContent = '在庫';
+          vStockInlineEl.className = 'voucher-stock-inline is-in';
+        } else if (stockState === 'OUT_OF_STOCK') {
+          vStockInlineEl.textContent = stockRaw || '在庫なし';
+          vStockInlineEl.className = 'voucher-stock-inline is-out';
+        } else {
+          vStockInlineEl.textContent = stockRaw;
+          vStockInlineEl.className = 'voucher-stock-inline';
+        }
 
-        vIssuerEl.textContent = String(p['発行者'] || '').trim();
-        vDeliveryDateEl.textContent = formatGasLikeNouki_(p['希望納期'], p['納期時間帯']);
-        vDestinationEl.textContent = String(p['届け先'] || '').trim();
-        vOrderSourceEl.textContent = String(p['発注先'] || '').trim();
+        vIssuerEl.textContent = pickFirst_(p, ['発行者', '担当者']);
+        vDeliveryDateEl.textContent = formatGasLikeNouki_(pickFirst_(p, ['希望納期', '納期']), pickFirst_(p, ['納期時間帯']));
+        vDestinationEl.textContent = pickFirst_(p, ['届け先', '届先']);
+        vOrderSourceEl.textContent = pickFirst_(p, ['発注先', '発注先名', '仕入先']);
 
-        const regNo = String(p['登録番号'] || '').trim();
-        const closingVal = String(p['締日'] || '').trim();
-        vCustomerCodeEl.textContent = regNo ? `コード ${regNo}` : 'コード ';
-        vClosingInfoEl.textContent = closingVal ? `〆 ${closingVal}` : '〆 ';
+        const regNo = pickFirst_(p, ['得意先コード', '顧客コード', '登録番号', 'コード']);
+        const closingVal = pickFirst_(p, ['締め日', '締日']);
+        vCustomerCodeEl.textContent = regNo ? `コード ${regNo}` : 'コード';
+        vClosingInfoEl.textContent = closingVal ? `〆 ${closingVal}` : '〆';
 
-        vUserNameEl.textContent = String(p['ユーザー名'] || '').trim();
+        const baseUser = pickFirst_(p, ['ユーザー名', '得意先名', 'お客様名']);
+        const contactPerson = pickFirst_(p, ['担当者']);
+        vUserNameEl.textContent = contactPerson && baseUser ? `${baseUser} (${contactPerson})` : baseUser;
 
         const rows = extractSixRowsFromPayload(p);
         voucherItemsBodyEl.innerHTML = '';
@@ -881,11 +733,12 @@
             item['メーカー'] || item['品名'] || item['詳細'] || item['艶'] ||
             item['色'] || item['容量'] || item['数量'] || item['単位'] || item['摘要']
           );
+
           const prodMain = item['品名'] || '';
-          const detailPart = item['詳細'] ? `（${item['詳細']}）` : '';
           const glossPart = item['艶'] ? `\n《${item['艶']}》` : '';
+          const detailPart = item['詳細'] ? `\n（${item['詳細']}）` : '';
           const productCellHtml = hasAnyItemData
-            ? escapeHtml(prodMain + detailPart + glossPart).replace(/\n/g, '<br>')
+            ? escapeHtml(prodMain + glossPart + detailPart).replace(/\n/g, '<br>')
             : '';
 
           const qtyVal = item['数量'] || '';
@@ -899,7 +752,7 @@
             <td class="cell-product">${productCellHtml}</td>
             <td class="cell-center">${escapeHtml(item['色'])}</td>
             <td class="cell-center">${escapeHtml(item['容量'])}</td>
-            <td class="cell-qty-unit">${qtyUnitText}</td>
+            <td class="cell-qty-unit">${escapeHtml(qtyUnitText)}</td>
             <td class="cell-center"></td>
             <td class="cell-shikirii"><span class="shikirii-dash" aria-hidden="true"></span></td>
             <td class="cell-remark">${escapeHtml(item['摘要'])}</td>
@@ -909,12 +762,14 @@
 
         const etcInfo = buildGasLikeEtcAndGenba_(p);
         vEtcMainEl.innerHTML = escapeHtml(etcInfo.combinedEtcCell).replace(/\n/g, '<br>');
-        vDeliveryRequestEl.textContent = formatGasLikeHaitatsu_(p['配達依頼']);
+        vDeliveryRequestEl.textContent = formatGasLikeHaitatsu_(pickFirst_(p, ['配達依頼']));
 
-        const isDirect = String(p['届け先'] || '').trim() === '直送';
-        const dName = String(p['直送先名称'] || '').trim();
-        const dAddr = String(p['直送住所'] || '').trim();
-        const dPhone = String(p['直送先電話番号'] || '').trim();
+        const dest = pickFirst_(p, ['届け先', '届先']);
+        const isDirect = dest.includes('直送') && !dest.includes('貴社直送') && !dest.includes('現場直送');
+        const dName = pickFirst_(p, ['直送先名称', '直送先名', '直送先']);
+        const dAddr = pickFirst_(p, ['直送住所', '直送先住所']);
+        const dPhone = pickFirst_(p, ['直送先電話番号', '直送電話番号', '直送TEL']);
+
         if (isDirect || dName || dAddr || dPhone) {
           directGridEl.innerHTML = `
             <div>
@@ -940,17 +795,9 @@
         finalSubmitBtn.disabled = false;
       }
 
-      backBtn.addEventListener('click', () => {
-        navigateBackWithAction('back', false);
-      });
-
-      draftSubmitBtn.addEventListener('click', () => {
-        navigateBackWithAction('submit', true);
-      });
-
-      finalSubmitBtn.addEventListener('click', () => {
-        navigateBackWithAction('submit', false);
-      });
+      backBtn.addEventListener('click', () => navigateBackWithAction('back', false));
+      draftSubmitBtn.addEventListener('click', () => navigateBackWithAction('submit', true));
+      finalSubmitBtn.addEventListener('click', () => navigateBackWithAction('submit', false));
 
       renderSession();
     })();
