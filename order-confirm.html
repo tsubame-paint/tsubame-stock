@@ -736,14 +736,17 @@ vUserNameEl.textContent = contactPerson && baseUser ? `${baseUser} (${contactPer
         const dest = pickFirst_(p, ['届け先', '届先']);
         const isDirect = dest.includes('直送') && !dest.includes('貴社直送') && !dest.includes('現場直送');
         const dName = pickFirst_(p, ['直送先名称', '直送先名', '直送先']);
-        const dAddr = pickFirst_(p, [
-          '配達先住所', '納品先住所', '住所', '得意先住所', '顧客住所',
-          '直送住所', '直送先住所'
-        ]);
-        const dPhone = pickFirst_(p, [
-          '配達先電話番号', '納品先電話番号', '電話番号', 'TEL', '得意先TEL',
-          '直送先電話番号', '直送電話番号', '直送TEL'
-        ]);
+        const customerCode = pickFirst_(p, ['得意先コード', '顧客コード', '登録番号', 'コード']);
+const customerName = pickFirst_(p, ['ユーザー名', '得意先名', 'お客様名']);
+
+const dAddr = pickFirst_(p, [
+  '直送先住所', '直送住所', '配達先住所', '納品先住所', '現場住所',
+  '顧客住所', '得意先住所', '住所'
+]);
+const dPhone = pickFirst_(p, [
+  '直送先電話番号', '直送電話番号', '直送TEL',
+  '配達先電話番号', '納品先電話番号', '顧客TEL', '得意先TEL', '電話番号', 'TEL'
+]);
 
         vEtcMainEl.textContent = buildSheetLikeEtc_(p, {
           enabled: hasDeliveryRequest || isDirect,
