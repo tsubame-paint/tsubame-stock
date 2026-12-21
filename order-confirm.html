@@ -736,8 +736,8 @@ vUserNameEl.textContent = contactPerson && baseUser ? `${baseUser} (${contactPer
         const dest = pickFirst_(p, ['届け先', '届先']);
         const isKishaSimple = dest.includes('貴社') && !dest.includes('貴社直送');
         const isDirect = dest.includes('直送') && !dest.includes('貴社直送') && !dest.includes('現場直送');
+
         const dName = pickFirst_(p, ['直送先名称', '直送先名', '直送先']);
-        const customerCode = pickFirst_(p, ['得意先コード', '顧客コード', '登録番号', 'コード']);
         const customerName = pickFirst_(p, ['ユーザー名', '得意先名', 'お客様名']);
 
         const addressByUser =
@@ -749,13 +749,18 @@ vUserNameEl.textContent = contactPerson && baseUser ? `${baseUser} (${contactPer
           (baseUser && addressByUser[baseUser]) ||
           '';
 
-        const rawDAddr = pickFirst_(p, [
-          '直送先住所', '直送住所', '配達先住所', '納品先住所', '現場住所',
+        const directAddr = pickFirst_(p, [
+          '直送先住所', '直送住所', '配達先住所', '納品先住所', '現場住所'
+        ]);
+        const customerAddr = pickFirst_(p, [
           '顧客住所', '得意先住所', '住所'
         ]);
-        const dAddr = (isKishaSimple && hasDeliveryRequest)
-          ? (masterAddress || rawDAddr)
-          : rawDAddr;
+
+        // 貴社＋配達依頼：顧客マスター住所優先 → なければ顧客/直送住所
+        // 直送：直送先住所優先
+        const effectiveAddr = isKishaSimple
+          ? (masterAddress || customerAddr || directAddr)
+          : (directAddr || masterAddress || customerAddr);
 
         const dPhone = pickFirst_(p, [
           '直送先電話番号', '直送電話番号', '直送TEL',
@@ -765,11 +770,12 @@ vUserNameEl.textContent = contactPerson && baseUser ? `${baseUser} (${contactPer
         vEtcMainEl.textContent = buildSheetLikeEtc_(p, {
           enabled: hasDeliveryRequest || isDirect,
           name: isKishaSimple ? '' : dName,
-          addr: dAddr,
-          phone: dPhone
+          addr: effectiveAddr,
+          phone: isKishaSimple ? '' : dPhone
         });
 
-        if (isDirect || dName || dAddr || dPhone) {
+        // 貴社（通常・配達依頼とも）は「直送先情報」カードを出さない
+        if (!isKishaSimple && (isDirect || dName || directAddr || dPhone)) {
           directGridEl.innerHTML = `
             <div>
               <div class="direct-sub-label">直送先名称</div>
@@ -781,7 +787,7 @@ vUserNameEl.textContent = contactPerson && baseUser ? `${baseUser} (${contactPer
             </div>
             <div>
               <div class="direct-sub-label">直送住所</div>
-              <div class="direct-sub-val">${dAddr ? escapeHtml(dAddr) : '<span class="muted-empty">（未入力）</span>'}</div>
+              <div class="direct-sub-val">${directAddr ? escapeHtml(directAddr) : '<span class="muted-empty">（未入力）</span>'}</div>
             </div>
           `;
           directCardEl.style.display = 'block';
