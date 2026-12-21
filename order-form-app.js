@@ -2346,7 +2346,10 @@ function applyCatalogData(data) {
     rankedUsers: Array.isArray(data.rankedUsers) ? uniqueValues(data.rankedUsers) : [],
     customerOrders: Array.isArray(data.customerOrders) ? data.customerOrders : [],
     contactsByUser: data.contactsByUser || {},
-    furiganaByUser: mergedFuriganaByUser
+    furiganaByUser: mergedFuriganaByUser,
+    addressByUser: data.addressByUser && typeof data.addressByUser === 'object'
+      ? data.addressByUser
+      : {}
   };
 }
 
@@ -2474,6 +2477,7 @@ function getAllUserCandidates() {
   (catalogState.customerOrders || []).forEach((r) => add(r.userName));
   Object.keys(catalogState.contactsByUser || {}).forEach(add);
   Object.keys(catalogState.furiganaByUser || {}).forEach(add);
+  Object.keys(catalogState.addressByUser || {}).forEach(add);
 
   return out;
 }
@@ -2644,9 +2648,9 @@ function getAddressesForContext(userName, siteName) {
   const cleanSite = String(siteName || '').trim();
   if (!cleanUser) return [];
 
-  const rows = catalogState.customerOrders || [];
   const normUser = normalizeText(cleanUser);
   const normSite = normalizeText(cleanSite);
+  const rows = catalogState.customerOrders || [];
 
   const exact = rows
     .filter(
@@ -2656,13 +2660,24 @@ function getAddressesForContext(userName, siteName) {
     )
     .map((r) => r.siteAddress);
 
-  if (exact.length > 0) return uniqueValues(exact);
+  const addrMap = catalogState.addressByUser || {};
+  const matchedKey = Object.keys(addrMap).find((k) => normalizeText(k) === normUser);
+  const rawByUser = matchedKey ? addrMap[matchedKey] : [];
+  const fromMap = Array.isArray(rawByUser)
+    ? rawByUser
+    : (rawByUser && typeof rawByUser === 'object'
+        ? Object.values(rawByUser).flat()
+        : [rawByUser]);
 
-  return uniqueValues(
-    rows
-      .filter((r) => normalizeText(r.userName) === normUser)
-      .map((r) => r.siteAddress)
-  );
+  if (exact.length > 0) {
+    return uniqueValues([...exact, ...fromMap]);
+  }
+
+  const fallbackRows = rows
+    .filter((r) => normalizeText(r.userName) === normUser)
+    .map((r) => r.siteAddress);
+
+  return uniqueValues([...fromMap, ...fallbackRows]);
 }
 
 function findBestCustomerRow(userName, contactPerson = '', siteName = '') {
