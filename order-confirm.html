@@ -373,6 +373,11 @@
               </div>
             </td>
           </tr>
+          <tr id="voucherAddressRow" style="display:none;">
+            <td colspan="8" style="padding: 4px 10px; font-size: 13px; font-weight: 600;">
+              <span id="vAddressText"></span>
+            </td>
+          </tr>
           <tr class="voucher-item-head">
             <th>メーカー</th>
             <th>商 品 名《艶》</th>
@@ -719,13 +724,38 @@ vUserNameEl.textContent = contactPerson && baseUser ? `${baseUser} (${contactPer
         });
 
         vEtcMainEl.textContent = buildSheetLikeEtc_(p);
-        vDeliveryRequestEl.textContent = formatGasLikeHaitatsu_(pickFirst_(p, ['配達依頼']));
+
+        const haitatsuRaw = pickFirst_(p, ['配達依頼']);
+        const hasDeliveryRequest = Boolean(haitatsuRaw);
+        vDeliveryRequestEl.textContent = formatGasLikeHaitatsu_(haitatsuRaw);
 
         const dest = pickFirst_(p, ['届け先', '届先']);
         const isDirect = dest.includes('直送') && !dest.includes('貴社直送') && !dest.includes('現場直送');
         const dName = pickFirst_(p, ['直送先名称', '直送先名', '直送先']);
-        const dAddr = pickFirst_(p, ['直送住所', '直送先住所']);
-        const dPhone = pickFirst_(p, ['直送先電話番号', '直送電話番号', '直送TEL']);
+        const dAddr = pickFirst_(p, [
+          '配達先住所', '納品先住所', '住所', '得意先住所', '顧客住所',
+          '直送住所', '直送先住所'
+        ]);
+        const dPhone = pickFirst_(p, [
+          '配達先電話番号', '納品先電話番号', '電話番号', 'TEL', '得意先TEL',
+          '直送先電話番号', '直送電話番号', '直送TEL'
+        ]);
+
+        const voucherAddressRowEl = document.getElementById('voucherAddressRow');
+        const voucherAddressTextEl = document.getElementById('vAddressText');
+
+        if (voucherAddressRowEl && voucherAddressTextEl) {
+          if (hasDeliveryRequest || isDirect) {
+            const parts = [];
+            if (dName) parts.push(`宛先: ${dName}`);
+            if (dAddr) parts.push(`住所: ${dAddr}`);
+            if (dPhone) parts.push(`TEL: ${dPhone}`);
+            voucherAddressTextEl.textContent = parts.join(' / ') || '（住所・電話番号データなし）';
+            voucherAddressRowEl.style.display = '';
+          } else {
+            voucherAddressRowEl.style.display = 'none';
+          }
+        }
 
         if (isDirect || dName || dAddr || dPhone) {
           directGridEl.innerHTML = `
