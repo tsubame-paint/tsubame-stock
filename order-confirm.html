@@ -373,11 +373,6 @@
               </div>
             </td>
           </tr>
-          <tr id="voucherAddressRow" style="display:none;">
-            <td colspan="8" style="padding: 4px 10px; font-size: 13px; font-weight: 600;">
-              <span id="vAddressText"></span>
-            </td>
-          </tr>
           <tr class="voucher-item-head">
             <th>メーカー</th>
             <th>商 品 名《艶》</th>
@@ -529,11 +524,22 @@
         return 'EMPTY';
       }
 
-      // テンプレシート「受注書」の {{現場名}}{{備考}} に準拠
-      function buildSheetLikeEtc_(p) {
+      // テンプレシート「受注書」の {{現場名}}{{備考}} に準拠（配達依頼・直送時は住所/TELも etc へ集約）
+      function buildSheetLikeEtc_(p, deliveryInfo = null) {
         const siteName = pickFirst_(p, ['現場名']);
         const note = pickFirst_(p, ['etc', 'etc.', '備考', 'その他']);
-        return [siteName, note].filter(Boolean).join(' ');
+        const base = [siteName, note].filter(Boolean).join(' ');
+
+        if (!deliveryInfo || !deliveryInfo.enabled) return base;
+
+        const contactParts = [];
+        if (deliveryInfo.name) contactParts.push(deliveryInfo.name);
+        if (deliveryInfo.addr) contactParts.push(deliveryInfo.addr);
+        if (deliveryInfo.phone) contactParts.push(`TEL:${deliveryInfo.phone}`);
+
+        if (!contactParts.length) return base;
+        const contactLine = contactParts.join(' ');
+        return base ? `${base} / ${contactLine}` : contactLine;
       }
 
       function generateDraftId_() {
@@ -723,8 +729,6 @@ vUserNameEl.textContent = contactPerson && baseUser ? `${baseUser} (${contactPer
           voucherItemsBodyEl.appendChild(tr);
         });
 
-        vEtcMainEl.textContent = buildSheetLikeEtc_(p);
-
         const haitatsuRaw = pickFirst_(p, ['配達依頼']);
         const hasDeliveryRequest = Boolean(haitatsuRaw);
         vDeliveryRequestEl.textContent = formatGasLikeHaitatsu_(haitatsuRaw);
@@ -741,21 +745,12 @@ vUserNameEl.textContent = contactPerson && baseUser ? `${baseUser} (${contactPer
           '直送先電話番号', '直送電話番号', '直送TEL'
         ]);
 
-        const voucherAddressRowEl = document.getElementById('voucherAddressRow');
-        const voucherAddressTextEl = document.getElementById('vAddressText');
-
-        if (voucherAddressRowEl && voucherAddressTextEl) {
-          if (hasDeliveryRequest || isDirect) {
-            const parts = [];
-            if (dName) parts.push(`宛先: ${dName}`);
-            if (dAddr) parts.push(`住所: ${dAddr}`);
-            if (dPhone) parts.push(`TEL: ${dPhone}`);
-            voucherAddressTextEl.textContent = parts.join(' / ') || '（住所・電話番号データなし）';
-            voucherAddressRowEl.style.display = '';
-          } else {
-            voucherAddressRowEl.style.display = 'none';
-          }
-        }
+        vEtcMainEl.textContent = buildSheetLikeEtc_(p, {
+          enabled: hasDeliveryRequest || isDirect,
+          name: dName,
+          addr: dAddr,
+          phone: dPhone
+        });
 
         if (isDirect || dName || dAddr || dPhone) {
           directGridEl.innerHTML = `
