@@ -5465,12 +5465,46 @@ orderForm.addEventListener('keydown', (e) => {
 /**
  * 仮受注書（order-confirm.html / GAS側）へ流し込みやすい形式にペイロードを正規化・拡張する
  */
+function findCustomerMasterMeta_(userName, contactPerson = '', siteName = '') {
+  const row = typeof findBestCustomerRow === 'function'
+    ? findBestCustomerRow(userName, contactPerson, siteName)
+    : null;
+  if (!row || typeof row !== 'object') {
+    return { customerCode: '', closingDay: '' };
+  }
+  return {
+    customerCode: String(
+      row.customerCode ?? row.code ?? row['コード'] ?? row['得意先コード'] ?? ''
+    ).trim(),
+    closingDay: String(
+      row.closingDay ?? row.cutoff ?? row['〆'] ?? row['締日'] ?? ''
+    ).trim()
+  };
+}
+
+function formatPdfOrderDateJp_(isoOrSlashDate) {
+  const raw = String(isoOrSlashDate || '').trim();
+  const m = raw.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})/);
+  if (!m) return raw;
+  const y = Number(m[1]);
+  const mo = Number(m[2]);
+  const d = Number(m[3]);
+  const dt = new Date(y, mo - 1, d);
+  const w = ['日', '月', '火', '水', '木', '金', '土'][dt.getDay()] || '';
+  return `${mo}/${d}(${w})`;
+}
+
 function normalizePayloadForConfirm_(rawPayload, { isDraft = false, draftId = '' } = {}) {
   const base = rawPayload && typeof rawPayload === 'object' ? { ...rawPayload } : {};
   const dest = String(base['届け先'] ?? '').trim() || '貴社';
   const modeType = typeof getDestinationMode_ === 'function' ? getDestinationMode_(dest) : 'none';
   const isDirect = modeType === 'direct';
   const isOther = modeType === 'other';
+
+  const userName = String(base['ユーザー名'] ?? '').trim();
+  const contactPerson = String(base['担当者'] ?? '').trim();
+  const siteName = String(base['現場名'] ?? '').trim();
+  const masterMeta = findCustomerMasterMeta_(userName, contactPerson, siteName);
 
   const items = [];
   for (let i = 1; i <= MAX_ITEMS; i++) {
@@ -5483,12 +5517,18 @@ function normalizePayloadForConfirm_(rawPayload, { isDraft = false, draftId = ''
     const rawQty = String(base[`数量${i}`] ?? '').trim();
     const unit = String(base[`単位${i}`] ?? '').trim();
     const remark = String(base[`摘要${i}`] ?? '').trim();
+    const unitPrice = String(base[`単価${i}`] ?? '').trim();
+    const split = String(base[`仕切り${i}`] ?? '').trim();
 
-    const hasContent = Boolean(maker || name || detail || gloss || color || size || remark);
+    const hasContent = Boolean(
+      maker || name || detail || gloss || color || size || remark || unitPrice || split
+    );
     if (!hasContent && i > 1) continue;
 
     const parsedQty = parseInt(rawQty, 10);
-    const qty = !Number.isNaN(parsedQty) && parsedQty >= 1 ? String(parsedQty) : (hasContent ? '1' : '');
+    const qty = !Number.isNaN(parsedQty) && parsedQty >= 1
+      ? String(parsedQty)
+      : (hasContent ? '1' : '');
 
     items.push({
       lineNo: i,
@@ -5500,11 +5540,27 @@ function normalizePayloadForConfirm_(rawPayload, { isDraft = false, draftId = ''
       size,
       qty: hasContent ? qty : '',
       unit: hasContent ? (unit || '缶') : '',
+      unitPrice,
+      split,
       remark
     });
   }
 
   const resolvedDraftId = String(draftId || base.draftId || '').trim();
+  const deliveryDateRaw = String(base['希望納期'] ?? '').trim();
+  const stockCheck = String(base['在庫確認'] ?? '').trim();
+
+  const pdfMeta = {
+    template: 'kumagai_order_sheet_v1',
+    generatePdf: !isDraft,
+    stockRoute: stockCheck === '在庫なし' ? 'order_required' : 'in_stock',
+    customerCode: String(base['コード'] ?? masterMeta.customerCode ?? '').trim(),
+    closingDay: String(base['〆'] ?? masterMeta.closingDay ?? '').trim(),
+    deliveryDateLabel: formatPdfOrderDateJp_(deliveryDateRaw),
+    issuer: String(base['発行者'] ?? '').trim(),
+    userName,
+    siteName
+  };
 
   return {
     ...base,
@@ -5512,13 +5568,15 @@ function normalizePayloadForConfirm_(rawPayload, { isDraft = false, draftId = ''
     mode: base.mode || 'create',
     orderId: String(base.orderId || '').trim(),
     deviceId: String(base.deviceId || deviceId || '').trim(),
-    '発行者': String(base['発行者'] ?? '').trim(),
-    'ユーザー名': String(base['ユーザー名'] ?? '').trim(),
-    '担当者': String(base['担当者'] ?? '').trim(),
+    'コード': pdfMeta.customerCode,
+    '〆': pdfMeta.closingDay,
+    '発行者': pdfMeta.issuer,
+    'ユーザー名': userName,
+    '担当者': contactPerson,
     '電話番号': String(base['電話番号'] ?? '').trim(),
-    '現場名': String(base['現場名'] ?? '').trim(),
+    '現場名': siteName,
     '現場住所': String(base['現場住所'] ?? '').trim(),
-    '希望納期': String(base['希望納期'] ?? '').trim(),
+    '希望納期': deliveryDateRaw,
     '納期時間帯': String(base['納期時間帯'] ?? '').trim(),
     '届け先': dest,
     '配達依頼': String(base['配達依頼'] ?? '').trim(),
@@ -5529,13 +5587,14 @@ function normalizePayloadForConfirm_(rawPayload, { isDraft = false, draftId = ''
     'その他名称': isOther ? String(base['その他名称'] ?? '').trim() : '',
     'その他住所': isOther ? String(base['その他住所'] ?? '').trim() : '',
     'その他電話番号': isOther ? String(base['その他電話番号'] ?? '').trim() : '',
-    '在庫確認': String(base['在庫確認'] ?? '').trim(),
+    '在庫確認': stockCheck,
     'etc.': String(base['etc.'] ?? '').trim(),
     '登録番号': String(base['登録番号'] ?? '').trim(),
     isDraft: Boolean(isDraft),
     ...(resolvedDraftId ? { draftId: resolvedDraftId } : {}),
     itemCount: items.filter((it) => it.maker || it.name).length,
-    items
+    items,
+    pdfMeta
   };
 }
 
