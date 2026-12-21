@@ -63,16 +63,18 @@
       width: 100%;
       overflow-x: auto;
       -webkit-overflow-scrolling: touch;
-      background: var(--paper);
-      border: 1px solid #cbd5e1;
+      background: #cbd5e1;
+      border: 1px solid #94a3b8;
       border-radius: 6px;
       box-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
-      padding: 10px;
+      padding: 12px;
     }
 
     .voucher-sheet {
-      width: 100%;
-      min-width: 860px;
+      width: 960px;
+      min-width: 960px;
+      max-width: none;
+      margin: 0 auto;
       border-collapse: collapse;
       table-layout: fixed;
       background: var(--paper);
@@ -83,9 +85,10 @@
     .voucher-sheet th,
     .voucher-sheet td {
       border: 1px solid var(--line);
-      padding: 4px 6px;
+      padding: 3px 5px;
       vertical-align: middle;
-      overflow-wrap: anywhere;
+      overflow-wrap: normal;
+      word-break: break-word;
     }
 
     .voucher-dt-cell {
@@ -253,14 +256,52 @@
     .btn-submit:hover:not(:disabled) { background: var(--accent-hover); }
 
     @media (max-width: 640px) {
-      body { padding: 10px 10px calc(172px + env(safe-area-inset-bottom, 0px)); }
-      .direct-sub-grid { grid-template-columns: 1fr; }
-      .bottom-bar-inner { flex-direction: column; align-items: stretch; gap: 6px; }
-      .btn-group { margin-left: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-      .btn-group .btn-submit { grid-column: 1 / -1; }
-      .bottom-bar button { padding: 8px 10px; font-size: 12.5px; }
+    body { padding: 10px 10px calc(172px + env(safe-area-inset-bottom, 0px)); }
+    .direct-sub-grid { grid-template-columns: 1fr; }
+    .bottom-bar-inner { flex-direction: column; align-items: stretch; gap: 6px; }
+    .btn-group { margin-left: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .btn-group .btn-submit { grid-column: 1 / -1; }
+    .bottom-bar button { padding: 8px 10px; font-size: 12.5px; }
+  }
+
+  @page {
+    size: B5 landscape;
+    margin: 6mm;
+  }
+
+  @media print {
+    * {
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
     }
-  </style>
+    body {
+      margin: 0 !important;
+      padding: 0 !important;
+      background: #ffffff !important;
+    }
+    .top-meta-bar,
+    #alertArea,
+    .direct-sub-card,
+    .bottom-bar {
+      display: none !important;
+    }
+    .sheet-scroll-wrap {
+      overflow: visible !important;
+      border: none !important;
+      border-radius: 0 !important;
+      box-shadow: none !important;
+      padding: 0 !important;
+      background: #ffffff !important;
+    }
+    .voucher-sheet {
+      width: 100% !important;
+      min-width: 0 !important;
+      max-width: 100% !important;
+      page-break-inside: avoid;
+      break-inside: avoid;
+    }
+  }
+</style>
 </head>
 <body>
   <div class="container">
