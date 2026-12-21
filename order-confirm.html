@@ -740,14 +740,26 @@ vUserNameEl.textContent = contactPerson && baseUser ? `${baseUser} (${contactPer
         const dName = pickFirst_(p, ['直送先名称', '直送先名', '直送先']);
         const customerName = pickFirst_(p, ['ユーザー名', '得意先名', 'お客様名']);
 
-        const addressByUser =
-          (sessionData && sessionData.addressByUser) ||
-          (p && p.addressByUser) ||
-          {};
-        const masterAddress =
-          (customerName && addressByUser[customerName]) ||
-          (baseUser && addressByUser[baseUser]) ||
-          '';
+        const customerCode = pickFirst_(p, ['得意先コード', '顧客コード', '登録番号', 'コード']);
+const addressByUser =
+  (sessionData && sessionData.addressByUser) ||
+  (p && p.addressByUser) ||
+  {};
+const addressByCode =
+  (sessionData && sessionData.addressByCode) ||
+  (p && p.addressByCode) ||
+  {};
+
+// 貴社＋配達依頼時は「顧客マスターの住所」を最優先で引く
+const masterAddress =
+  (customerCode && addressByCode[customerCode]) ||
+  (customerName && addressByUser[customerName]) ||
+  (baseUser && addressByUser[baseUser]) ||
+  '';
+
+const effectiveAddr = (isKishaSimple && hasDeliveryRequest)
+  ? (masterAddress || customerAddr || directAddr)
+  : (isKishaSimple ? '' : (directAddr || masterAddress || customerAddr));
 
         const directAddr = pickFirst_(p, [
           '直送先住所', '直送住所', '配達先住所', '納品先住所', '現場住所'
