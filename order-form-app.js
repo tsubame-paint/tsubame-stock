@@ -5719,6 +5719,37 @@ function openSubmitConfirmModal_({ keepCustomer = false } = {}) {
     saveBackupPayload(payload, 'before-confirm-page');
   }
 
+  const buildCustomerLookupMaps_ = () => {
+    const addressByUser = Object.assign(
+      {},
+      (typeof catalogState !== 'undefined' && catalogState && catalogState.addressByUser) || {}
+    );
+    const addressByCode = {};
+    const telByUser = {};
+    const telByCode = {};
+
+    const rows = (typeof catalogState !== 'undefined' && Array.isArray(catalogState.customerOrders))
+      ? catalogState.customerOrders
+      : [];
+
+    rows.forEach((row) => {
+      if (!row || typeof row !== 'object') return;
+      const code = String(row.customerCode ?? row.code ?? row['得意先コード'] ?? row['コード'] ?? '').trim();
+      const user = String(row.userName ?? row['ユーザー名'] ?? row['得意先名'] ?? '').trim();
+      const addr = String(row.address ?? row.siteAddress ?? row['住所'] ?? '').trim();
+      const tel = String(row.phone ?? row.tel ?? row['電話番号'] ?? row['TEL'] ?? '').trim();
+
+      if (code && addr && !addressByCode[code]) addressByCode[code] = addr;
+      if (user && addr && !addressByUser[user]) addressByUser[user] = addr;
+      if (code && tel && !telByCode[code]) telByCode[code] = tel;
+      if (user && tel && !telByUser[user]) telByUser[user] = tel;
+    });
+
+    return { addressByUser, addressByCode, telByUser, telByCode };
+  };
+
+  const lookupMaps = buildCustomerLookupMaps_();
+
   const sessionData = {
     createdAt: Date.now(),
     returnUrl: window.location.href,
@@ -5726,7 +5757,11 @@ function openSubmitConfirmModal_({ keepCustomer = false } = {}) {
     targetOrderId,
     targetMode,
     payload,
-    sourceDraftId: activeDraftId || ''
+    sourceDraftId: activeDraftId || '',
+    addressByUser: lookupMaps.addressByUser,
+    addressByCode: lookupMaps.addressByCode,
+    telByUser: lookupMaps.telByUser,
+    telByCode: lookupMaps.telByCode
   };
 
   try {
