@@ -757,22 +757,18 @@ const masterAddress =
   (baseUser && addressByUser[baseUser]) ||
   '';
 
+const directAddr = pickFirst_(p, [
+  '直送先住所', '直送住所', '配達先住所', '納品先住所', '現場住所'
+]);
+const customerAddr = pickFirst_(p, [
+  '顧客住所', '得意先住所', '住所'
+]);
+
+// 貴社＋配達依頼：顧客マスター住所優先 → なければ顧客/直送住所
+// 直送：直送先住所優先
 const effectiveAddr = (isKishaSimple && hasDeliveryRequest)
   ? (masterAddress || customerAddr || directAddr)
   : (isKishaSimple ? '' : (directAddr || masterAddress || customerAddr));
-
-        const directAddr = pickFirst_(p, [
-          '直送先住所', '直送住所', '配達先住所', '納品先住所', '現場住所'
-        ]);
-        const customerAddr = pickFirst_(p, [
-          '顧客住所', '得意先住所', '住所'
-        ]);
-
-        // 貴社＋配達依頼：顧客マスター住所優先 → なければ顧客/直送住所
-        // 直送：直送先住所優先
-        const effectiveAddr = isKishaSimple
-          ? (masterAddress || customerAddr || directAddr)
-          : (directAddr || masterAddress || customerAddr);
 
         const dPhone = pickFirst_(p, [
           '直送先電話番号', '直送電話番号', '直送TEL',
