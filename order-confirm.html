@@ -735,8 +735,9 @@ vUserNameEl.textContent = contactPerson && baseUser ? `${baseUser} (${contactPer
 
         const dest = pickFirst_(p, ['届け先', '届先']);
         const isKishaSimple = dest.includes('貴社') && !dest.includes('貴社直送');
-        const isDirect = dest.includes('直送') && !dest.includes('貴社直送') && !dest.includes('現場直送');
-        const isKishaDelivery = isKishaSimple && hasDeliveryRequest;
+const isGenbaDirect = dest.includes('現場直送');
+const isDirect = isGenbaDirect || (dest.includes('直送') && !dest.includes('貴社直送'));
+const isKishaDelivery = isKishaSimple && hasDeliveryRequest;
 
         const dName = pickFirst_(p, ['直送先名称', '直送先名', '直送先']);
         const customerName = pickFirst_(p, ['ユーザー名', '得意先名', 'お客様名']);
@@ -793,12 +794,16 @@ vUserNameEl.textContent = contactPerson && baseUser ? `${baseUser} (${contactPer
           ? (masterTel || dPhone)
           : (isKishaSimple ? '' : dPhone);
 
-        vEtcMainEl.textContent = buildSheetLikeEtc_(p, {
-          enabled: isKishaDelivery || isDirect,
-          name: isKishaSimple ? '' : dName,
-          addr: effectiveAddr,
-          phone: effectivePhone
-        });
+        const etcDeliveryName = isKishaSimple
+  ? ''
+  : (dName || (isGenbaDirect ? pickFirst_(p, ['現場名']) : ''));
+
+vEtcMainEl.textContent = buildSheetLikeEtc_(p, {
+  enabled: isKishaDelivery || isDirect,
+  name: etcDeliveryName,
+  addr: effectiveAddr,
+  phone: effectivePhone
+});
 
         // 貴社（通常・配達依頼とも）は「直送先情報」カードを出さない
         if (!isKishaSimple && (isDirect || dName || directAddr || dPhone)) {
