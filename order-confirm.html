@@ -184,15 +184,15 @@
     .voucher-item-row td { min-height: 54px; height: 54px; font-size: 13px; line-height: 1.25; }
     .cell-center { text-align: center; }
     .cell-maker { text-align: center; font-weight: 600; }
-    .cell-product { font-weight: 600; }
+    .cell-product { font-weight: 600; white-space: pre-line; }
     .cell-qty-unit { text-align: center; font-weight: 700; white-space: normal; }
     .cell-shikirii { text-align: center; vertical-align: middle !important; }
     .shikirii-dash { display: inline-block; width: 78%; border-bottom: 1px dashed var(--dash); height: 1px; }
-    .cell-remark { text-align: left; vertical-align: top !important; font-size: 12.5px; }
+    .cell-remark { text-align: left; vertical-align: top !important; font-size: 12.5px; white-space: pre-line; }
 
     .voucher-etc-row td { min-height: 62px; height: 62px; border-bottom: 2px solid var(--line); padding: 6px 8px; }
     .voucher-etc-label { text-align: center; vertical-align: middle !important; font-size: 14px; font-weight: 600; }
-    .voucher-etc-main { vertical-align: top !important; font-size: 13.5px; font-weight: 700; white-space: normal; }
+    .voucher-etc-main { vertical-align: top !important; font-size: 13px; font-weight: 700; line-height: 1.4; white-space: pre-line; }
     .voucher-etc-request {
       text-align: right;
       vertical-align: bottom !important;
@@ -463,6 +463,17 @@
         return '';
       }
 
+      function normalizeText_(val) {
+        return String(val ?? '')
+          .normalize('NFKC')
+          .replace(/\r\n?/g, '\n')
+          .trim();
+      }
+
+      function cleanAddress_(val) {
+        return normalizeText_(val).replace(/[\s\u3000]+/g, '');
+      }
+
       function formatWarekiNow(dateObj = new Date()) {
         const y = dateObj.getFullYear();
         const m = dateObj.getMonth() + 1;
@@ -524,22 +535,79 @@
         return 'EMPTY';
       }
 
-      // テンプレシート「受注書」の {{現場名}}{{備考}} に準拠（配達依頼・直送時は住所/TELも etc へ集約）
-      function buildSheetLikeEtc_(p, deliveryInfo = null) {
-        const siteName = pickFirst_(p, ['現場名']);
-        const note = pickFirst_(p, ['etc', 'etc.', '備考', 'その他']);
-        const base = [siteName, note].filter(Boolean).join(' ');
+      // GAS (processSingleRow / buildOrderPreviewModel_) と同一の etc / pdfBikou 組み立て
+      function buildGasLikeEtcAndBikou_(p, ctx) {
+        const todokesaki = normalizeText_(pickFirst_(p, ['届け先', '届先']));
+        const haitatsuIrai = normalizeText_(pickFirst_(p, ['配達依頼']));
+        const hasHaitatsuIrai = Boolean(haitatsuIrai);
 
-        if (!deliveryInfo || !deliveryInfo.enabled) return base;
+        const isKishaChokusou = todokesaki.includes('貴社直送');
+        const isGenbaChokusou = todokesaki.includes('現場直送') || todokesaki.includes('現場配送');
+        const isChokusou = todokesaki.includes('直送') && !isKishaChokusou && !isGenbaChokusou;
+        const isKishaSimple = todokesaki.includes('貴社') && !isKishaChokusou;
+        const isSouko = todokesaki.includes('倉庫');
+        const isSonota = todokesaki.includes('その他');
 
-        const contactParts = [];
-        if (deliveryInfo.name) contactParts.push(deliveryInfo.name);
-        if (deliveryInfo.addr) contactParts.push(deliveryInfo.addr);
-        if (deliveryInfo.phone) contactParts.push(`TEL:${deliveryInfo.phone}`);
+        const currentMasterAddress = cleanAddress_(ctx.masterAddress || '');
+        const masterSoukoAddr = cleanAddress_(ctx.masterSoukoAddr || '');
+        const finalTel = normalizeText_(pickFirst_(p, ['電話番号', 'TEL']) || ctx.customerTel || '');
 
-        if (!contactParts.length) return base;
-        const contactLine = contactParts.join(' ');
-        return base ? `${base} / ${contactLine}` : contactLine;
+        let genbaJusho = cleanAddress_(pickFirst_(p, ['現場住所', '住所']) || ctx.siteAddress || '');
+        if (isChokusou && currentMasterAddress && genbaJusho === currentMasterAddress) {
+          genbaJusho = '';
+        }
+
+        let etc = normalizeText_(pickFirst_(p, ['etc', 'etc.', '備考', 'その他']));
+        if (isChokusou && currentMasterAddress && etc) {
+          etc = etc
+            .split('\n')
+            .map(line => line.trim())
+            .filter(line => line && cleanAddress_(line) !== currentMasterAddress)
+            .join('\n');
+        }
+
+        const directName = normalizeText_(pickFirst_(p, ['直送先名称', '直送先名', '直送先']));
+        const directAddr = cleanAddress_(pickFirst_(p, ['直送住所', '直送先住所']));
+        const directTel = normalizeText_(pickFirst_(p, ['直送先電話番号', '直送電話番号', '直送TEL']));
+
+        const otherName = normalizeText_(pickFirst_(p, ['その他名称', 'その他名']));
+        const otherAddr = cleanAddress_(pickFirst_(p, ['その他住所', 'その他先住所']));
+        const otherTel = normalizeText_(pickFirst_(p, ['その他電話番号', 'その他TEL']));
+
+        const prependBlock = (block) => {
+          if (!block) return;
+          etc = etc ? `${block}\n${etc}` : block;
+        };
+
+        if (isSouko && masterSoukoAddr) {
+          prependBlock(masterSoukoAddr);
+        } else if (isChokusou) {
+          const directLines = [
+            directName ? `直送先: ${directName}` : '',
+            directAddr ? `直送住所: ${directAddr}` : '',
+            directTel ? `直送TEL: ${directTel}` : ''
+          ].filter(Boolean);
+          prependBlock(directLines.join('\n'));
+        } else if (isSonota || otherName || otherAddr || otherTel) {
+          const otherLines = [
+            otherName ? `その他: ${otherName}` : '',
+            otherAddr ? `その他住所: ${otherAddr}` : '',
+            otherTel ? `その他TEL: ${otherTel}` : ''
+          ].filter(Boolean);
+          prependBlock(otherLines.join('\n'));
+        } else if (isKishaChokusou || (isKishaSimple && hasHaitatsuIrai)) {
+          const info = [currentMasterAddress, finalTel].filter(Boolean).join('\n');
+          prependBlock(info);
+        } else if (isGenbaChokusou || (hasHaitatsuIrai && genbaJusho)) {
+          prependBlock(finalTel);
+        }
+
+        const isNoAddressTarget = Boolean(isChokusou) || (isKishaSimple && !hasHaitatsuIrai) || Boolean(isSonota);
+        const pdfBikou = [(!isNoAddressTarget && genbaJusho) ? genbaJusho : '', etc]
+          .filter(Boolean)
+          .join('\n');
+
+        return { etc, pdfBikou };
       }
 
       function generateDraftId_() {
@@ -699,8 +767,8 @@
         vClosingInfoEl.textContent = closingVal ? `〆 ${closingVal}` : '〆';
 
         const baseUser = pickFirst_(p, ['ユーザー名', '得意先名', 'お客様名']);
-const contactPerson = pickFirst_(p, ['担当者']);
-vUserNameEl.textContent = contactPerson && baseUser ? `${baseUser} (${contactPerson})` : baseUser;
+        const contactPerson = pickFirst_(p, ['担当者']);
+        vUserNameEl.textContent = contactPerson && baseUser ? `${baseUser} (${contactPerson})` : baseUser;
 
         const rows = extractSixRowsFromPayload(p);
         voucherItemsBodyEl.innerHTML = '';
@@ -709,7 +777,11 @@ vUserNameEl.textContent = contactPerson && baseUser ? `${baseUser} (${contactPer
           const tr = document.createElement('tr');
           tr.className = 'voucher-item-row';
 
-          const prodText = `${item['品名'] || ''}${item['詳細'] || ''}`;
+          const prodCore = item['品名'] || '';
+          const glossText = item['艶'] ? `\n《${item['艶']}》` : '';
+          const detailText = item['詳細'] ? `\n（${item['詳細']}）` : '';
+          const prodText = `${prodCore}${glossText}${detailText}`;
+
           const qtyVal = item['数量'] || '';
           const unitVal = item['単位'] || '';
           const qtyUnitText = (qtyVal || unitVal)
@@ -730,82 +802,59 @@ vUserNameEl.textContent = contactPerson && baseUser ? `${baseUser} (${contactPer
         });
 
         const haitatsuRaw = pickFirst_(p, ['配達依頼']);
-        const hasDeliveryRequest = Boolean(haitatsuRaw);
         vDeliveryRequestEl.textContent = formatGasLikeHaitatsu_(haitatsuRaw);
 
         const dest = pickFirst_(p, ['届け先', '届先']);
         const isKishaSimple = dest.includes('貴社') && !dest.includes('貴社直送');
-const isGenbaDirect = dest.includes('現場直送');
-const isDirect = isGenbaDirect || (dest.includes('直送') && !dest.includes('貴社直送'));
-const isKishaDelivery = isKishaSimple && hasDeliveryRequest;
+        const isGenbaDirect = dest.includes('現場直送') || dest.includes('現場配送');
+        const isDirect = isGenbaDirect || (dest.includes('直送') && !dest.includes('貴社直送'));
 
-        const dName = pickFirst_(p, ['直送先名称', '直送先名', '直送先']);
         const customerName = pickFirst_(p, ['ユーザー名', '得意先名', 'お客様名']);
         const customerCode = pickFirst_(p, ['得意先コード', '顧客コード', '登録番号', 'コード']);
 
-        const addressByUser =
-          (sessionData && sessionData.addressByUser) ||
-          (p && p.addressByUser) ||
-          {};
-        const addressByCode =
-          (sessionData && sessionData.addressByCode) ||
-          (p && p.addressByCode) ||
-          {};
+        const addressByUser = (sessionData && sessionData.addressByUser) || (p && p.addressByUser) || {};
+        const addressByCode = (sessionData && sessionData.addressByCode) || (p && p.addressByCode) || {};
+        const telByUser = (sessionData && (sessionData.telByUser || sessionData.phoneByUser)) || (p && (p.telByUser || p.phoneByUser)) || {};
+        const telByCode = (sessionData && (sessionData.telByCode || sessionData.phoneByCode)) || (p && (p.telByCode || p.phoneByCode)) || {};
+        const soukoByUser = (sessionData && sessionData.soukoByUser) || (p && p.soukoByUser) || {};
 
-        const telByUser =
-          (sessionData && (sessionData.telByUser || sessionData.phoneByUser)) ||
-          (p && (p.telByUser || p.phoneByUser)) ||
-          {};
-        const telByCode =
-          (sessionData && (sessionData.telByCode || sessionData.phoneByCode)) ||
-          (p && (p.telByCode || p.phoneByCode)) ||
-          {};
-
-        // 貴社＋配達依頼時は「顧客マスターの住所・電話」を最優先で引く
         const masterAddress =
           (customerCode && addressByCode[customerCode]) ||
           (customerName && addressByUser[customerName]) ||
           (baseUser && addressByUser[baseUser]) ||
+          pickFirst_(p, ['顧客住所', '得意先住所', '住所']) ||
           '';
 
         const masterTel =
           (customerCode && telByCode[customerCode]) ||
           (customerName && telByUser[customerName]) ||
           (baseUser && telByUser[baseUser]) ||
+          pickFirst_(p, ['顧客TEL', '得意先TEL', 'TEL']) ||
           '';
 
-        const directAddr = pickFirst_(p, [
-          '直送先住所', '直送住所', '配達先住所', '納品先住所', '現場住所'
-        ]);
-        const customerAddr = pickFirst_(p, [
-          '顧客住所', '得意先住所', '住所'
-        ]);
+        const masterSoukoAddr =
+          (customerName && soukoByUser[customerName]) ||
+          (baseUser && soukoByUser[baseUser]) ||
+          pickFirst_(p, ['倉庫住所', '倉庫']) ||
+          '';
 
-        const dPhone = pickFirst_(p, [
-          '直送先電話番号', '直送電話番号', '直送TEL',
-          '配達先電話番号', '納品先電話番号', '顧客TEL', '得意先TEL', '電話番号', 'TEL'
-        ]);
+        const siteName = pickFirst_(p, ['現場名']);
+        const isSouko = dest.includes('倉庫');
+        const pdfGenba = (siteName && !isSouko) ? `現場名(${siteName})` : '';
 
-        const effectiveAddr = isKishaDelivery
-          ? (masterAddress || customerAddr || directAddr)
-          : (isKishaSimple ? '' : (directAddr || masterAddress || customerAddr));
+        const { pdfBikou } = buildGasLikeEtcAndBikou_(p, {
+          masterAddress,
+          masterSoukoAddr,
+          customerTel: masterTel,
+          siteAddress: pickFirst_(p, ['現場住所', '住所'])
+        });
 
-        const effectivePhone = isKishaDelivery
-          ? (masterTel || dPhone)
-          : (isKishaSimple ? '' : dPhone);
+        vEtcMainEl.textContent = [pdfGenba, pdfBikou].filter(Boolean).join('\n');
 
-        const etcDeliveryName = isKishaSimple
-  ? ''
-  : (dName || (isGenbaDirect ? pickFirst_(p, ['現場名']) : ''));
+        const dName = pickFirst_(p, ['直送先名称', '直送先名', '直送先']);
+        const directAddr = pickFirst_(p, ['直送先住所', '直送住所', '配達先住所', '納品先住所']);
+        const dPhone = pickFirst_(p, ['直送先電話番号', '直送電話番号', '直送TEL', '配達先電話番号', '納品先電話番号']);
 
-vEtcMainEl.textContent = buildSheetLikeEtc_(p, {
-  enabled: isKishaDelivery || isDirect,
-  name: etcDeliveryName,
-  addr: effectiveAddr,
-  phone: effectivePhone
-});
-
-        // 貴社（通常・配達依頼とも）は「直送先情報」カードを出さない
         if (!isKishaSimple && (isDirect || dName || directAddr || dPhone)) {
           directGridEl.innerHTML = `
             <div>
