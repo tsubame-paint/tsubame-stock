@@ -6208,6 +6208,7 @@ renderDraftOrders();
 /* =========================================================
  * 軽量化補助：全履歴キャッシュ / 検索デバウンス / レイアウト抑制
  * ========================================================= */
+let allHistorySheetCache_ = null;
 let cachedAllOrderGroups_ = null;
 let allHistorySearchTimer_ = null;
 
@@ -6262,7 +6263,7 @@ const reloadAllHistoryBtnEl = document.getElementById('reloadAllHistoryBtn');
 
 const ALL_HISTORY_SHEET_FETCH_LIMIT_ = 5000; // 検索対象として読み込む全件側の上限（必要に応じて調整）
 const ALL_HISTORY_DISPLAY_LIMIT_ = 300;    // 一覧表示する件数上限
-let allHistorySheetCache_ = null;
+
 let allHistorySheetCacheQuery_ = null;
 let allHistoryFetchSeq_ = 0;
 
