@@ -93,6 +93,9 @@ const stockCheckSelect =
   document.getElementById('stockCheck') || document.querySelector('[name="在庫確認"]');
 
 let remoteIssuerOrders = [];
+var allHistorySheetCache_ = null;
+var allHistorySheetCacheQuery_ = null;
+var allHistoryFetchSeq_ = 0;
 let issuerFetchSeq = 0;
 let reloadBtnResetTimer = null;
 let catalogFetchSeq = 0;
@@ -6208,7 +6211,6 @@ renderDraftOrders();
 /* =========================================================
  * 軽量化補助：全履歴キャッシュ / 検索デバウンス / レイアウト抑制
  * ========================================================= */
-let allHistorySheetCache_ = null;
 let cachedAllOrderGroups_ = null;
 let allHistorySearchTimer_ = null;
 
