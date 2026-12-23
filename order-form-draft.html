@@ -247,8 +247,10 @@
                 <option value="">-- 端末の控えから呼出 --</option>
               </select>
               <button type="button" class="btn-ghost" id="copyFromSiteBtn">現場・電話を反映</button>
+              <button type="button" class="btn-ghost" data-clear-delivery="direct" title="直送先情報を一括クリア">クリア</button>
             </div>
           </div>
+          <!-- 直送の3項目（directName / directAddress / directPhone）はそのまま -->
           <div class="grid-3">
             <div class="field">
               <div class="label-row">
@@ -302,8 +304,10 @@
                 <option value="">-- 端末の控えから呼出 --</option>
               </select>
               <button type="button" class="btn-ghost" id="copyFromSiteToOtherBtn">現場・電話を反映</button>
+              <button type="button" class="btn-ghost" data-clear-delivery="other" title="その他届け先情報を一括クリア">クリア</button>
             </div>
           </div>
+          <!-- その他の3項目（otherName / otherAddress / otherPhone）はそのまま -->
           <div class="grid-3">
             <div class="field">
               <div class="label-row">
