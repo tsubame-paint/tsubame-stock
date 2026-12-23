@@ -6266,9 +6266,6 @@ const reloadAllHistoryBtnEl = document.getElementById('reloadAllHistoryBtn');
 const ALL_HISTORY_SHEET_FETCH_LIMIT_ = 5000; // 検索対象として読み込む全件側の上限（必要に応じて調整）
 const ALL_HISTORY_DISPLAY_LIMIT_ = 300;    // 一覧表示する件数上限
 
-let allHistorySheetCacheQuery_ = null;
-let allHistoryFetchSeq_ = 0;
-
 function getOrderHistoryGasUrl_() {
   if (typeof getGasUrl === 'function') {
     return String(getGasUrl() || '').trim();
