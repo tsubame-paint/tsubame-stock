@@ -1316,6 +1316,75 @@ function findMatchingDeliveryRecord_(mode, userName, targetName, currentAddress 
 const findMatchingDirectRecord_ = (u, n, a = '') => findMatchingDeliveryRecord_('direct', u, n, a);
 const findMatchingOtherRecord_ = (u, n, a = '') => findMatchingDeliveryRecord_('other', u, n, a);
 
+// ★ ここに入れる
+function applyDeliveryPresetByIndex_(mode, rawIndex) {
+  const cfg = DELIVERY_HISTORY_CONFIG_[mode];
+  if (!cfg || rawIndex === '') return;
+  const idx = Number(rawIndex);
+  if (Number.isNaN(idx)) return;
+
+  const activeUser = userNameInput ? userNameInput.value.trim() : '';
+  const targetUserNorm = normalizeText(resolveCanonicalUserName(activeUser));
+  const scoped = getDeliveryHistoryList_(mode, activeUser, { fallbackToAll: false });
+  const list = (targetUserNorm && scoped.length === 0)
+    ? getDeliveryHistoryList_(mode, '', { fallbackToAll: false })
+    : scoped;
+
+  const item = list[idx];
+  if (!item) return;
+
+  if (destinationSelect && getDestinationMode_(destinationSelect.value) !== mode) {
+    destinationSelect.value = cfg.destValue;
+    syncDirectDeliveryVisibility({ clearWhenHidden: false });
+  }
+
+  const nameEl = cfg.nameEl && cfg.nameEl();
+  const addrEl = cfg.addressEl && cfg.addressEl();
+  const phoneEl = cfg.phoneEl && cfg.phoneEl();
+
+  if (nameEl && item.name) { nameEl.value = item.name; flashAutoField(nameEl); }
+  if (addrEl && item.address) { addrEl.value = item.address; flashAutoField(addrEl); }
+  if (phoneEl && item.phone) { phoneEl.value = item.phone; flashAutoField(phoneEl); }
+
+  setStatus(`${cfg.label}履歴を呼び出しました`, 'success');
+}
+
+function clearDeliveryFieldsBulk_(mode) {
+  const cfg = DELIVERY_HISTORY_CONFIG_[mode];
+  if (!cfg) return;
+
+  const nameEl = cfg.nameEl && cfg.nameEl();
+  const addrEl = cfg.addressEl && cfg.addressEl();
+  const phoneEl = cfg.phoneEl && cfg.phoneEl();
+  const selectEl = cfg.selectEl && cfg.selectEl();
+
+  [nameEl, addrEl, phoneEl].forEach((el) => {
+    if (!el) return;
+    el.value = '';
+    flashAutoField(el);
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+
+  if (selectEl) {
+    selectEl.value = '';
+  }
+
+  setStatus(`${cfg.label}の入力内容を一括クリアしました`);
+}
+
+function initDeliveryBulkClearButtons_() {
+  document.querySelectorAll('[data-clear-delivery]').forEach((btn) => {
+    if (btn.dataset.bound === '1') return;
+    btn.dataset.bound = '1';
+    btn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const mode = btn.dataset.clearDelivery === 'other' ? 'other' : 'direct';
+      clearDeliveryFieldsBulk_(mode);
+    });
+  });
+}
+
 function saveDeviceIssuer(name) {
   const clean = String(name || '').trim();
   try {
@@ -6185,6 +6254,7 @@ initThumbNavFeature();
 initHistoryAutoAdvanceSetting();
 initLineMemoFeature();
 initZipAddressFeature();
+initDeliveryBulkClearButtons_(); // ★ ここに入れる
 refreshRestoreDraftButton();
 renderPendingQueue();
 resetAllItemsToSingleRow();
