@@ -838,16 +838,56 @@
           pickFirst_(p, ['倉庫住所', '倉庫']) ||
           '';
 
-        const siteName = pickFirst_(p, ['現場名']);
-        const isSouko = dest.includes('倉庫');
-        const pdfGenba = (siteName && !isSouko) ? `現場名(${siteName})` : '';
+        // renderSession() 内：genbaJusho 解決の直前〜呼び出し部分
+const siteName = pickFirst_(p, ['現場名']);
+const isSouko = dest.includes('倉庫');
+const pdfGenba = (siteName && !isSouko) ? `現場名(${siteName})` : '';
 
-        const { pdfBikou } = buildGasLikeEtcAndBikou_(p, {
-          masterAddress,
-          masterSoukoAddr,
-          customerTel: masterTel,
-          siteAddress: pickFirst_(p, ['現場住所', '住所'])
-        });
+const siteAddressByUserSite =
+  (sessionData && sessionData.siteAddressByUserSite) ||
+  (p && p.siteAddressByUserSite) ||
+  {};
+const customerOrders =
+  (sessionData && sessionData.customerOrders) ||
+  (p && p.customerOrders) ||
+  [];
+
+function resolveGasLikeSiteAddress_(payload, userNameVal, siteNameVal) {
+  const direct = cleanAddress_(pickFirst_(payload, ['現場住所', '住所']));
+  if (direct) return direct;
+
+  const uKey = String(userNameVal || '').trim();
+  const sKey = String(siteNameVal || '').trim();
+  if (!uKey || !sKey) return '';
+
+  // 1. マップがあれば優先
+  const mapKey = `${uKey}::${sKey}`;
+  if (siteAddressByUserSite[mapKey]) {
+    return cleanAddress_(siteAddressByUserSite[mapKey]);
+  }
+
+  // 2. customerOrders 配列があれば GAS と同じく (userName, siteName) で一致検索
+  if (Array.isArray(customerOrders)) {
+    const hit = customerOrders.find(row =>
+      row &&
+      String(row.userName || '').trim() === uKey &&
+      String(row.siteName || '').trim() === sKey &&
+      row.siteAddress
+    );
+    if (hit) return cleanAddress_(hit.siteAddress);
+  }
+
+  return '';
+}
+
+const resolvedSiteAddress = resolveGasLikeSiteAddress_(p, baseUser, siteName);
+
+const { pdfBikou } = buildGasLikeEtcAndBikou_(p, {
+  masterAddress,
+  masterSoukoAddr,
+  customerTel: masterTel,
+  siteAddress: resolvedSiteAddress
+});
 
         vEtcMainEl.textContent = [pdfGenba, pdfBikou].filter(Boolean).join('\n');
 
