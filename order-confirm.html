@@ -595,9 +595,12 @@
             otherTel ? `その他TEL: ${otherTel}` : ''
           ].filter(Boolean);
           prependBlock(otherLines.join('\n'));
-        } else if (isKishaChokusou || (isKishaSimple && hasHaitatsuIrai)) {
+        } else if (isKishaChokusou) {
           const info = [currentMasterAddress, finalTel].filter(Boolean).join('\n');
           prependBlock(info);
+        } else if (isKishaSimple && hasHaitatsuIrai) {
+          // 貴社＋配達依頼ありのときは住所を勝手に出さず、TEL のみ（必要なら）
+          if (finalTel) prependBlock(finalTel);
         } else if (isGenbaChokusou || (hasHaitatsuIrai && genbaJusho)) {
           prependBlock(finalTel);
         }
@@ -843,56 +846,14 @@
         const isSouko = dest.includes('倉庫');
         const pdfGenba = (siteName && !isSouko) ? `現場名(${siteName})` : '';
 
-        const siteAddressByUserSite =
-          (sessionData && sessionData.siteAddressByUserSite) ||
-          (p && p.siteAddressByUserSite) ||
-          {};
-        const customerOrders =
-          (sessionData && sessionData.customerOrders) ||
-          (p && p.customerOrders) ||
-          [];
-
-        function normalizeMatchKey_(val) {
-          return String(val || '')
-            .normalize('NFKC')
-            .replace(/[\s\u3000]+/g, '')
-            .trim()
-            .toLowerCase();
-        }
-
-        function resolveGasLikeSiteAddress_(payload, userNameVal, siteNameVal) {
-          const direct = cleanAddress_(pickFirst_(payload, ['現場住所', '住所']));
-          if (direct) return direct;
-
-          const uKey = normalizeMatchKey_(userNameVal);
-          const sKey = normalizeMatchKey_(siteNameVal);
-          if (!uKey || !sKey) return '';
-
-          const mapKey = `${uKey}::${sKey}`;
-          if (siteAddressByUserSite && siteAddressByUserSite[mapKey]) {
-            return cleanAddress_(siteAddressByUserSite[mapKey]);
-          }
-
-          if (Array.isArray(customerOrders)) {
-            const hit = customerOrders.find(row =>
-              row &&
-              normalizeMatchKey_(row.userName) === uKey &&
-              normalizeMatchKey_(row.siteName) === sKey &&
-              cleanAddress_(row.siteAddress)
-            );
-            if (hit) return cleanAddress_(hit.siteAddress);
-          }
-
-          return '';
-        }
-
-        const resolvedSiteAddress = resolveGasLikeSiteAddress_(p, baseUser, siteName);
+        // 入力 payload に明示された現場住所のみ使う（顧客マスター/過去履歴からの勝手な補完を停止）
+        const explicitSiteAddress = cleanAddress_(pickFirst_(p, ['現場住所']));
 
         const { pdfBikou } = buildGasLikeEtcAndBikou_(p, {
           masterAddress,
           masterSoukoAddr,
           customerTel: masterTel,
-          siteAddress: resolvedSiteAddress
+          siteAddress: explicitSiteAddress
         });
 
         vEtcMainEl.textContent = [pdfGenba, pdfBikou].filter(Boolean).join('\n');
