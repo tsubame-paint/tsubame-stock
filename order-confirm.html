@@ -839,55 +839,61 @@
           '';
 
         // renderSession() 内：genbaJusho 解決の直前〜呼び出し部分
-const siteName = pickFirst_(p, ['現場名']);
-const isSouko = dest.includes('倉庫');
-const pdfGenba = (siteName && !isSouko) ? `現場名(${siteName})` : '';
+        const siteName = pickFirst_(p, ['現場名']);
+        const isSouko = dest.includes('倉庫');
+        const pdfGenba = (siteName && !isSouko) ? `現場名(${siteName})` : '';
 
-const siteAddressByUserSite =
-  (sessionData && sessionData.siteAddressByUserSite) ||
-  (p && p.siteAddressByUserSite) ||
-  {};
-const customerOrders =
-  (sessionData && sessionData.customerOrders) ||
-  (p && p.customerOrders) ||
-  [];
+        const siteAddressByUserSite =
+          (sessionData && sessionData.siteAddressByUserSite) ||
+          (p && p.siteAddressByUserSite) ||
+          {};
+        const customerOrders =
+          (sessionData && sessionData.customerOrders) ||
+          (p && p.customerOrders) ||
+          [];
 
-function resolveGasLikeSiteAddress_(payload, userNameVal, siteNameVal) {
-  const direct = cleanAddress_(pickFirst_(payload, ['現場住所', '住所']));
-  if (direct) return direct;
+        function normalizeMatchKey_(val) {
+          return String(val || '')
+            .normalize('NFKC')
+            .replace(/[\s\u3000]+/g, '')
+            .trim()
+            .toLowerCase();
+        }
 
-  const uKey = String(userNameVal || '').trim();
-  const sKey = String(siteNameVal || '').trim();
-  if (!uKey || !sKey) return '';
+        function resolveGasLikeSiteAddress_(payload, userNameVal, siteNameVal) {
+          const direct = cleanAddress_(pickFirst_(payload, ['現場住所', '住所']));
+          if (direct) return direct;
 
-  // 1. マップがあれば優先
-  const mapKey = `${uKey}::${sKey}`;
-  if (siteAddressByUserSite[mapKey]) {
-    return cleanAddress_(siteAddressByUserSite[mapKey]);
-  }
+          const uKey = normalizeMatchKey_(userNameVal);
+          const sKey = normalizeMatchKey_(siteNameVal);
+          if (!uKey || !sKey) return '';
 
-  // 2. customerOrders 配列があれば GAS と同じく (userName, siteName) で一致検索
-  if (Array.isArray(customerOrders)) {
-    const hit = customerOrders.find(row =>
-      row &&
-      String(row.userName || '').trim() === uKey &&
-      String(row.siteName || '').trim() === sKey &&
-      row.siteAddress
-    );
-    if (hit) return cleanAddress_(hit.siteAddress);
-  }
+          const mapKey = `${uKey}::${sKey}`;
+          if (siteAddressByUserSite && siteAddressByUserSite[mapKey]) {
+            return cleanAddress_(siteAddressByUserSite[mapKey]);
+          }
 
-  return '';
-}
+          if (Array.isArray(customerOrders)) {
+            const hit = customerOrders.find(row =>
+              row &&
+              normalizeMatchKey_(row.userName) === uKey &&
+              normalizeMatchKey_(row.siteName) === sKey &&
+              cleanAddress_(row.siteAddress)
+            );
+            if (hit) return cleanAddress_(hit.siteAddress);
+          }
 
-const resolvedSiteAddress = resolveGasLikeSiteAddress_(p, baseUser, siteName);
+          return '';
+        }
 
-const { pdfBikou } = buildGasLikeEtcAndBikou_(p, {
-  masterAddress,
-  masterSoukoAddr,
-  customerTel: masterTel,
-  siteAddress: resolvedSiteAddress
-});
+        const resolvedSiteAddress = resolveGasLikeSiteAddress_(p, baseUser, siteName);
+
+        const { pdfBikou } = buildGasLikeEtcAndBikou_(p, {
+          masterAddress,
+          masterSoukoAddr,
+          customerTel: masterTel,
+          siteAddress: resolvedSiteAddress
+        });
 
         vEtcMainEl.textContent = [pdfGenba, pdfBikou].filter(Boolean).join('\n');
 
