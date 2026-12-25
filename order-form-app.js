@@ -3286,20 +3286,63 @@ function createSuggestDropdownController({
     render();
   };
 
-  const handleInput = (e) => {
-    if (isMobileViewport()) return;
-    if (e && e.isComposing) return;
-    hasCommittedSelection = false;
-    if (typeof onInput === 'function') {
-      onInput(inputEl.value || '');
-    }
+  const scheduleInputRender_ = (delayMs = 140) => {
     if (inputRenderTimer_) {
       clearTimeout(inputRenderTimer_);
+      inputRenderTimer_ = null;
     }
     inputRenderTimer_ = setTimeout(() => {
       inputRenderTimer_ = null;
+      if (isComposingInput_) return;
       render();
-    }, 90);
+    }, delayMs);
+  };
+
+  const handleCompositionStart = () => {
+    isComposingInput_ = true;
+    if (inputRenderTimer_) {
+      clearTimeout(inputRenderTimer_);
+      inputRenderTimer_ = null;
+    }
+  };
+
+  const handleCompositionEnd = () => {
+    isComposingInput_ = false;
+    if (isMobileViewport()) return;
+    hasCommittedSelection = false;
+    const val = inputEl.value || '';
+    if (typeof onInput === 'function') {
+      onInput(val);
+    }
+    // 確定直後の文字列で絞り込み（空白なら全体候補）
+    scheduleInputRender_(30);
+  };
+
+  const handleInput = (e) => {
+    if (isMobileViewport()) return;
+    hasCommittedSelection = false;
+    const val = inputEl.value || '';
+    if (typeof onInput === 'function') {
+      onInput(val);
+    }
+
+    if (e && e.isComposing) {
+      isComposingInput_ = true;
+      return;
+    }
+    if (isComposingInput_) return;
+
+    // 空白に戻ったときは全体候補をすぐ表示
+    if (val.trim() === '') {
+      if (inputRenderTimer_) {
+        clearTimeout(inputRenderTimer_);
+        inputRenderTimer_ = null;
+      }
+      render();
+      return;
+    }
+
+    scheduleInputRender_(140);
   };
 
   const handleBlur = () => {
