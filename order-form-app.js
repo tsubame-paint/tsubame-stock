@@ -3281,22 +3281,6 @@ function createSuggestDropdownController({
       clearTimeout(inputRenderTimer_);
       inputRenderTimer_ = null;
     }
-  };
-
-  const handleCompositionEnd = () => {
-    if (isMobileViewport()) return;
-    hasCommittedSelection = false;
-    if (typeof onInput === 'function') {
-      onInput(inputEl.value || '');
-    }
-    render();
-  };
-
-  const scheduleInputRender_ = (delayMs = 140) => {
-    if (inputRenderTimer_) {
-      clearTimeout(inputRenderTimer_);
-      inputRenderTimer_ = null;
-    }
     inputRenderTimer_ = setTimeout(() => {
       inputRenderTimer_ = null;
       if (isComposingInput_) return;
