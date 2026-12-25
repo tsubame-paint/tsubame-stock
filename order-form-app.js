@@ -1093,7 +1093,7 @@ function getDeliveryHistoryList_(mode, userName = '', { fallbackToAll = true } =
     });
   };
 
-  // 1. 受注履歴一覧シート（全履歴キャッシュ・最優先）
+  // 1. 受注履歴一覧シート（キャッシュがある場合のみ参照し、入力中の自動 fetch はしない）
   if (typeof allHistorySheetCache_ !== 'undefined' && Array.isArray(allHistorySheetCache_)) {
     allHistorySheetCache_.forEach((grp) => {
       if (!grp) return;
@@ -1106,13 +1106,6 @@ function getDeliveryHistoryList_(mode, userName = '', { fallbackToAll = true } =
         updatedAt: formatShortMonthDay(grp.timestamp || '') || ''
       });
     });
-  } else if (typeof fetchOrderHistoryFromSheet_ === 'function') {
-    void fetchOrderHistoryFromSheet_({ query: '', force: false })
-      .then(() => {
-        renderSavedDirectPresetSelect();
-        renderSavedOtherPresetSelect();
-      })
-      .catch(() => {});
   }
 
   // 2. 端末控え
@@ -3275,13 +3268,38 @@ function createSuggestDropdownController({
     }, 0);
   };
 
-  const handleInput = () => {
+  let inputRenderTimer_ = null;
+
+  const handleCompositionStart = () => {
+    if (inputRenderTimer_) {
+      clearTimeout(inputRenderTimer_);
+      inputRenderTimer_ = null;
+    }
+  };
+
+  const handleCompositionEnd = () => {
     if (isMobileViewport()) return;
     hasCommittedSelection = false;
     if (typeof onInput === 'function') {
       onInput(inputEl.value || '');
     }
     render();
+  };
+
+  const handleInput = (e) => {
+    if (isMobileViewport()) return;
+    if (e && e.isComposing) return;
+    hasCommittedSelection = false;
+    if (typeof onInput === 'function') {
+      onInput(inputEl.value || '');
+    }
+    if (inputRenderTimer_) {
+      clearTimeout(inputRenderTimer_);
+    }
+    inputRenderTimer_ = setTimeout(() => {
+      inputRenderTimer_ = null;
+      render();
+    }, 90);
   };
 
   const handleBlur = () => {
@@ -4120,6 +4138,15 @@ function refreshGlobalSuggestions() {
   });
 
   const userList = getAllUserCandidates();
+  const userItemsCache = userList.map((u) => {
+    const furiganas = getUserFuriganaList(u);
+    return {
+      label: u,
+      value: u,
+      searchText: `${u} ${furiganas.join(' ')}`
+    };
+  });
+
   registerDropdown('userName', {
     inputEl: userNameInput,
     dropdownEl: document.getElementById('userSuggestList'),
@@ -4128,16 +4155,7 @@ function refreshGlobalSuggestions() {
     sheetPlaceholder: '顧客名・ひらがな・カタカナ・半角カナで検索...',
     showUserQuickChips: false,
     trackUserUsage: true,
-    getItems: () => {
-      return userList.map((u) => {
-        const furiganas = getUserFuriganaList(u);
-        return {
-          label: u,
-          value: u,
-          searchText: `${u} ${furiganas.join(' ')}`
-        };
-      });
-    },
+    getItems: () => userItemsCache,
     onSelect: () => {
       applyCustomerHistoryAutofill();
     },
@@ -6060,8 +6078,15 @@ userNameInput.addEventListener('change', () => {
   syncDeliveryInputsWithActiveUser_();
 });
 
+let userNameInputTimer_ = null;
 userNameInput.addEventListener('input', () => {
-  syncDeliveryInputsWithActiveUser_();
+  if (userNameInputTimer_) {
+    clearTimeout(userNameInputTimer_);
+  }
+  userNameInputTimer_ = setTimeout(() => {
+    userNameInputTimer_ = null;
+    renderCustomerHistoryLookup();
+  }, 180);
 });
 contactPersonInput.addEventListener('change', applyContactAutofill);
 siteNameInput.addEventListener('change', applyAddressBySiteAutofill);
