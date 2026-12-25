@@ -3276,9 +3276,7 @@ function createSuggestDropdownController({
     }, 0);
   };
 
-  let inputRenderTimer_ = null;
-
-  const handleCompositionStart = () => {
+  const scheduleInputRender_ = (delayMs = 140) => {
     if (inputRenderTimer_) {
       clearTimeout(inputRenderTimer_);
       inputRenderTimer_ = null;
