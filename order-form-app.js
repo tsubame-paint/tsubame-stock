@@ -3092,11 +3092,19 @@ function createSuggestDropdownController({
     }
   };
 
+  let inputRenderTimer_ = null;
+  let isComposingInput_ = false;
+
   const close = () => {
     if (blurTimer) {
       clearTimeout(blurTimer);
       blurTimer = null;
     }
+    if (inputRenderTimer_) {
+      clearTimeout(inputRenderTimer_);
+      inputRenderTimer_ = null;
+    }
+    isComposingInput_ = false;
     isOpen = false;
     isTouchingDropdown = false;
     didScrollDropdown = false;
@@ -3379,6 +3387,8 @@ function createSuggestDropdownController({
 
   inputEl.addEventListener('click', handleClick);
   inputEl.addEventListener('focus', handleFocus);
+  inputEl.addEventListener('compositionstart', handleCompositionStart);
+  inputEl.addEventListener('compositionend', handleCompositionEnd);
   inputEl.addEventListener('input', handleInput);
   inputEl.addEventListener('blur', handleBlur);
   dropdownEl.addEventListener('touchstart', handleDropdownTouchStart, { passive: true });
@@ -3404,6 +3414,8 @@ function createSuggestDropdownController({
       close();
       inputEl.removeEventListener('click', handleClick);
       inputEl.removeEventListener('focus', handleFocus);
+      inputEl.removeEventListener('compositionstart', handleCompositionStart);
+      inputEl.removeEventListener('compositionend', handleCompositionEnd);
       inputEl.removeEventListener('input', handleInput);
       inputEl.removeEventListener('blur', handleBlur);
       dropdownEl.removeEventListener('touchstart', handleDropdownTouchStart);
